@@ -44,8 +44,8 @@ class SseServiceTest {
         when(hubs.findAll()).thenReturn(List.of(mainGate));
         assertThat(service.list()).containsExactly(
                 new ScooterLive(1L, ScooterStatus.AVAILABLE, 87, 40.612, -8.7175, PositionStatus.AT_HUB, "Main Gate",
-                        false, RECEIVED),
-                new ScooterLive(2L, ScooterStatus.MAINTENANCE, null, null, null, null, null, false, null));
+                        false, RECEIVED, false),
+                new ScooterLive(2L, ScooterStatus.MAINTENANCE, null, null, null, null, null, false, null, false));
     }
 
     @Test

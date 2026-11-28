@@ -22,7 +22,6 @@ import java.util.stream.Stream;
 
 @Service
 public class FleetService {
-    private static final int MINIMUM_BATTERY_PERCENT = 10;
     private static final Set<String> SCOOTER_TYPES = Set.of("standard", "cargo", "patrol");
     private static final Logger LOG = LoggerFactory.getLogger(FleetService.class);
     private final ScooterRepository scooters;
@@ -54,7 +53,7 @@ public class FleetService {
         if (normalizedType != null && !SCOOTER_TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
             throw new BadRequestException("Unsupported scooter type");
         }
-        return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, MINIMUM_BATTERY_PERCENT);
+        return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, Scooter.MINIMUM_BATTERY_PERCENT);
     }
 
     public Scooter get(Long id) {
