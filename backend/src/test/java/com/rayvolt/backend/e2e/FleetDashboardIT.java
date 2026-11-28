@@ -78,6 +78,7 @@ class FleetDashboardIT {
     }
 
     @Test
+    @Tag("PT-36")
     void faultShowsToTheOperatorWithoutReloadingThePage(Page page) {
         Long scooter = addScooterAtMainGate();
         telemetry.record(reading(scooter, Instant.now(), 80, PositionStatus.AT_HUB, 40.612, -8.7175));
@@ -89,6 +90,7 @@ class FleetDashboardIT {
 
         assertThat(row).containsText("Maintenance");
         assertThat(row).containsText("Fault");
+        assertThat(page.getByText("1 fault", new Page.GetByTextOptions().setExact(true))).isVisible();
         Assertions.assertThat(page.evaluate("() => window.sameDocument")).as("Page was not reloaded").isEqualTo(true);
     }
 
