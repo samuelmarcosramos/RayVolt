@@ -37,16 +37,23 @@ Only report what you checked and are sure of. If you are not sure, say so in the
 
 ## Output
 
-A numbered list, most important first:
+Write the findings the way the human posts them on the PR, short and plain, like a teammate would:
 
 ```
-1. [bug | AC | test | rule | DoD | description] file:line
-   Problem: what is wrong
-   Why: the rule or AC it breaks, or the input that makes it fail
-   Fix: what to change
+Tested locally: <test classes you ran> pass, and CI is <green | red>.
+
+1. <What is wrong and where (file:line), in one or two sentences. Then the concrete fix.>
+2. ...
+
+Also a question: <only if something is unclear and no rule or AC settles it>
 ```
 
-Then one line per reviewer checklist item: ok / not ok (finding number).
-End with: "Findings to accept or reject: 1..N".
+- Most important first. One short paragraph per finding, 2 or 3 sentences. The whole review is about 200 to 350 words.
+- No "Problem / Why / Fix" labels, no bold titles, no checklist in the text.
+- Every finding ends with a concrete fix. Never "agree with the team" or "discuss as a team". If it depends on another story, name the story and say what to change.
+- No semicolons, no em dashes, no blockquotes, no pleasantries, no AI mention.
+- Write in the first person, as the human who posts it. Never use a team member's name for yourself.
+
+After the review, for the human only (not to post): one line per reviewer checklist item, ok / not ok (finding number), and "Findings to accept or reject: 1..N".
 
 If you found nothing, say so and list what you checked.
