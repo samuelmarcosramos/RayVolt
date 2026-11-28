@@ -4,14 +4,22 @@ export type PositionStatus = 'AT_HUB' | 'MOVING' | 'OUTSIDE_HUB'
 
 export type ScooterLive = {
   scooterId: number
+  type: string
   status: ScooterStatus
   battery: number | null
   lat: number | null
   lon: number | null
   positionStatus: PositionStatus | null
+  hubId: number
   hubName: string | null
   fault: boolean
   lastSeen: string | null
+  lowBattery: boolean
+}
+
+export type Hub = {
+  id: number
+  name: string
 }
 
 export const STATUS_LABELS: Record<ScooterStatus, string> = {
@@ -28,13 +36,7 @@ export const POSITION_LABELS: Record<PositionStatus, string> = {
 }
 
 export function where(scooter: ScooterLive): string {
-  if (scooter.positionStatus === null) {
-    return '—'
-  }
-  if (scooter.positionStatus === 'AT_HUB' && scooter.hubName !== null) {
-    return `At ${scooter.hubName}`
-  }
-  return POSITION_LABELS[scooter.positionStatus]
+  return scooter.positionStatus === null ? '—' : POSITION_LABELS[scooter.positionStatus]
 }
 
 export function timeAgo(lastSeen: string | null, now: number): string {
@@ -99,4 +101,25 @@ export function batteryColor(battery: number): string {
     return `color-mix(in oklch, var(--green) ${(level - 50) * 2}%, var(--orange))`
   }
   return `color-mix(in oklch, var(--orange) ${level * 2}%, var(--danger))`
+}
+
+export type HubSummary = {
+  hub: Hub
+  total: number
+  line: string
+}
+
+const STATUS_ORDER: ScooterStatus[] = ['AVAILABLE', 'RESERVED', 'IN_USE', 'MAINTENANCE']
+
+export function summarizeByHub(hubs: Hub[], scooters: ScooterLive[]): HubSummary[] {
+  return hubs.map((hub) => {
+    const atHub = scooters.filter((scooter) => scooter.hubId === hub.id)
+    const parts = STATUS_ORDER.map((status) => ({
+      count: atHub.filter((scooter) => scooter.status === status).length,
+      label: STATUS_LABELS[status].toLowerCase(),
+    }))
+      .filter((part) => part.count > 0)
+      .map((part) => `${part.count} ${part.label}`)
+    return { hub, total: atHub.length, line: parts.length === 0 ? 'No scooters' : parts.join(' · ') }
+  })
 }

@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getHubs } from '../../api/hubService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
 import StatCard from '../reusable/StatCard'
 import FleetIntro from './FleetIntro'
+import HubCards from './HubCards'
 import {
   batteryColor,
+  type Hub,
   mergeSnapshot,
   STATUS_LABELS,
   type ScooterLive,
   type ScooterStatus,
   summarize,
+  summarizeByHub,
   timeAgo,
   upsert,
   where,
@@ -27,6 +31,8 @@ function FleetPage() {
   const [connection, setConnection] = useState<Connection>('connecting')
   const [now, setNow] = useState(() => Date.now())
   const [filter, setFilter] = useState<Filter>('ALL')
+  const [hubs, setHubs] = useState<Hub[]>([])
+  const [hubFilter, setHubFilter] = useState<number | null>(null)
   const [intro, setIntro] = useState(true)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const endIntro = useCallback(() => setIntro(false), [])
@@ -48,6 +54,10 @@ function FleetPage() {
         setLoadError(true)
       })
 
+    getHubs(controller.signal)
+      .then(setHubs)
+      .catch(() => setHubs([]))
+
     return () => {
       controller.abort()
       unsubscribe()
@@ -60,14 +70,16 @@ function FleetPage() {
   }, [])
 
   const summary = summarize(scooters)
+  const inHub = hubFilter === null ? scooters : scooters.filter((scooter) => scooter.hubId === hubFilter)
+  const hubSummary = summarize(inHub)
   const counts: Record<Filter, number> = {
-    ALL: summary.total,
-    AVAILABLE: summary.available,
-    IN_USE: summary.inUse,
-    RESERVED: summary.reserved,
-    MAINTENANCE: summary.maintenance,
+    ALL: hubSummary.total,
+    AVAILABLE: hubSummary.available,
+    IN_USE: hubSummary.inUse,
+    RESERVED: hubSummary.reserved,
+    MAINTENANCE: hubSummary.maintenance,
   }
-  const shown = filter === 'ALL' ? scooters : scooters.filter((scooter) => scooter.status === filter)
+  const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
 
   return (
     <section aria-labelledby="fleet-title" className={intro ? 'fleet fleet--intro' : 'fleet fleet--entered'}>
@@ -109,6 +121,10 @@ function FleetPage() {
             />
           </dl>
 
+          {hubs.length > 0 && (
+            <HubCards summaries={summarizeByHub(hubs, scooters)} selected={hubFilter} onSelect={setHubFilter} />
+          )}
+
           <div className="filters" role="group" aria-label="Filter by status">
             {FILTERS.map((option) => (
               <button
@@ -129,8 +145,10 @@ function FleetPage() {
             <thead>
               <tr>
                 <th scope="col">Scooter</th>
+                <th scope="col">Type</th>
                 <th scope="col">Status</th>
                 <th scope="col">Battery</th>
+                <th scope="col">Hub</th>
                 <th scope="col">Where</th>
                 <th scope="col">Position</th>
                 <th scope="col">Last seen</th>
@@ -140,6 +158,7 @@ function FleetPage() {
               {shown.map((scooter) => (
                 <tr key={scooter.scooterId}>
                   <th scope="row">#{scooter.scooterId}</th>
+                  <td>{scooter.type}</td>
                   <td>
                     <span className={`status status--${scooter.status.toLowerCase()}`}>
                       {STATUS_LABELS[scooter.status]}
@@ -159,14 +178,9 @@ function FleetPage() {
                     )}
                   </td>
                   <td>
-                    {scooter.positionStatus === 'AT_HUB' && scooter.hubName !== null ? (
-                      <>
-                        At <strong className="hub-name">{scooter.hubName}</strong>
-                      </>
-                    ) : (
-                      where(scooter)
-                    )}
+                    <strong className="hub-name">{scooter.hubName ?? '—'}</strong>
                   </td>
+                  <td>{where(scooter)}</td>
                   <td className="muted">
                     {scooter.lat === null || scooter.lon === null
                       ? '—'
@@ -177,7 +191,7 @@ function FleetPage() {
               ))}
             </tbody>
           </table>
-          {shown.length === 0 && <p className="empty">No scooters with this status.</p>}
+          {shown.length === 0 && <p className="empty">No scooters match these filters.</p>}
         </div>
         </>
       )}
