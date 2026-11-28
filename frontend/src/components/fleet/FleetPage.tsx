@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
 import StatCard from '../reusable/StatCard'
-import FleetIntro from './FleetIntro'
 import HubCards from './HubCards'
 import {
   batteryColor,
@@ -32,9 +31,6 @@ function FleetPage() {
   const [filter, setFilter] = useState<Filter>('ALL')
   const [hubs, setHubs] = useState<Hub[]>([])
   const [hubFilter, setHubFilter] = useState<number | null>(null)
-  const [intro, setIntro] = useState(true)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const endIntro = useCallback(() => setIntro(false), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -81,22 +77,15 @@ function FleetPage() {
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
 
   return (
-    <section aria-labelledby="fleet-title" className={intro ? 'fleet fleet--intro' : 'fleet fleet--entered'}>
+    <section aria-labelledby="fleet-title" className="fleet">
       <div className="page-header">
-        <h1 id="fleet-title" ref={titleRef}>
-          <span className="fleet-letter">F</span>
-          <span className="fleet-letter">l</span>
-          <span className="fleet-e">e</span>
-          <span className="fleet-e">e</span>
-          <span className="fleet-letter">t</span>
-        </h1>
+        <h1 id="fleet-title">Fleet</h1>
         {!loadError && (
           <span className={`live live--${connection}`} role="status">
             {connection === 'reconnecting' ? 'Reconnecting…' : connection === 'live' ? 'Live' : 'Connecting…'}
           </span>
         )}
       </div>
-      {intro && <FleetIntro title={titleRef} onDone={endIntro} />}
 
       {loadError && (
         <p className="error-message" role="alert">
