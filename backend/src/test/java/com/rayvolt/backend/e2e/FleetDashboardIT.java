@@ -148,6 +148,19 @@ class FleetDashboardIT {
         assertThat(scooterRow(page, scooter)).containsText("Warehouse");
     }
 
+    @Test
+    @Tag("PT-36")
+    void scooterBelowTheMinimumBatteryIsMarkedLow(Page page) {
+        Long low = addScooterAtMainGate();
+        Long atMinimum = addScooterAtMainGate();
+        telemetry.record(reading(low, Instant.now(), 9, PositionStatus.AT_HUB, 40.612, -8.7175));
+        telemetry.record(reading(atMinimum, Instant.now(), 10, PositionStatus.AT_HUB, 40.612, -8.7175));
+        openFleetPage(page);
+        assertThat(scooterRow(page, low).getByText("Low", new Locator.GetByTextOptions().setExact(true))).isVisible();
+        assertThat(scooterRow(page, atMinimum).getByText("Low", new Locator.GetByTextOptions().setExact(true)))
+                .not().isVisible();
+    }
+
     private void openFleetPage(Page page) {
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();

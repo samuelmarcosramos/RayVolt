@@ -174,6 +174,7 @@ function FleetPage() {
                           <span style={{ width: `${scooter.battery}%`, background: batteryColor(scooter.battery) }} />
                         </span>
                         {scooter.battery}%
+                        {scooter.lowBattery && <span className="low-battery">Low</span>}
                       </span>
                     )}
                   </td>
