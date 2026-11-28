@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getHubs } from '../../api/hubService'
+import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
 import StatCard from '../reusable/StatCard'
 import FleetIntro from './FleetIntro'
 import HubCards from './HubCards'
 import {
   batteryColor,
-  type Hub,
   mergeSnapshot,
   STATUS_LABELS,
   type ScooterLive,

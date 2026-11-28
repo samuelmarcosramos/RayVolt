@@ -1,20 +1,9 @@
-export type Hub = {
-  id: number
-  name: string
-}
-
 export type AvailableScooter = {
   id: number
   type: string
   hubId: number
   status: string
   batteryPercent: number | null
-}
-
-function isHub(value: unknown): value is Hub {
-  return typeof value === 'object' && value !== null &&
-    'id' in value && typeof value.id === 'number' &&
-    'name' in value && typeof value.name === 'string'
 }
 
 function isScooter(value: unknown): value is AvailableScooter {
@@ -41,11 +30,6 @@ async function getJson<T>(
     throw new Error('The service returned an unexpected response.')
   }
   return body
-}
-
-export function getHubs(signal: AbortSignal): Promise<Hub[]> {
-  return getJson('/api/hubs', signal, (value): value is Hub[] =>
-    Array.isArray(value) && value.every(isHub))
 }
 
 export function getAvailableScooters(

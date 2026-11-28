@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAvailableScooters, getHubs, type AvailableScooter, type Hub } from '../../api/availabilityService'
+import { getAvailableScooters, type AvailableScooter } from '../../api/availabilityService'
+import { getHubs, type Hub } from '../../api/hubService'
 import './ScooterAvailabilityPage.css'
 
 type RequestState = 'idle' | 'loading' | 'ready' | 'error'

@@ -1,3 +1,5 @@
+import type { Hub } from '../api/hubService'
+
 export type ScooterStatus = 'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'MAINTENANCE'
 
 export type PositionStatus = 'AT_HUB' | 'MOVING' | 'OUTSIDE_HUB'
@@ -15,11 +17,6 @@ export type ScooterLive = {
   fault: boolean
   lastSeen: string | null
   lowBattery: boolean
-}
-
-export type Hub = {
-  id: number
-  name: string
 }
 
 export const STATUS_LABELS: Record<ScooterStatus, string> = {

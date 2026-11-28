@@ -1,4 +1,7 @@
-import type { Hub } from '../utils/fleet'
+export type Hub = {
+  id: number
+  name: string
+}
 
 export async function getHubs(signal?: AbortSignal): Promise<Hub[]> {
   const response = await fetch('/api/hubs', { signal })
