@@ -35,7 +35,7 @@ class TelemetryServiceTest {
     private final ScooterLifecycleService lifecycle = new ScooterLifecycleService(scooters, hubs, history,
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final TelemetryService service = new TelemetryService(scooters, states, Clock.fixed(NOW, ZoneOffset.UTC),
-            sse, lifecycle);
+            sse, lifecycle, hubs);
 
     @BeforeEach
     void prepareLifecycle() {
@@ -234,5 +234,63 @@ class TelemetryServiceTest {
         verify(sse, times(1)).publish(sent.capture(), eq(state));
         assertThat(sent.getValue().getStatus()).isEqualTo(ScooterStatus.IN_USE);
         assertThat(state.isFault()).isTrue();
+    }
+
+    private TelemetryReading atHub(int second, Long hubId) {
+        return new TelemetryReading(7L, Instant.parse("2026-11-24T10:00:00Z").plusSeconds(second), 80, true, 0,
+                hubId, 40.601, -8.714, PositionStatus.AT_HUB, false);
+    }
+
+    @Test
+    @Tag("PT-36")
+    void arrivingAtAnotherHubChangesTheScooterHub() {
+        Scooter scooter = scooterIs(ScooterStatus.IN_USE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        when(hubs.existsById(3L)).thenReturn(true);
+        service.record(atHub(0, 3L));
+        assertThat(scooter.getHubId()).isEqualTo(3L);
+        verify(scooters).save(scooter);
+    }
+
+    @Test
+    @Tag("PT-36")
+    void movingKeepsTheHubTheScooterLeft() {
+        Scooter scooter = scooterIs(ScooterStatus.IN_USE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        service.record(reading(0, 40.612, PositionStatus.MOVING));
+        assertThat(scooter.getHubId()).isEqualTo(1L);
+        verify(scooters, never()).save(any());
+    }
+
+    @Test
+    @Tag("PT-36")
+    void parkingOutsideAHubKeepsTheHubTheScooterLeft() {
+        Scooter scooter = scooterIs(ScooterStatus.IN_USE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        service.record(reading(0, 40.612, PositionStatus.OUTSIDE_HUB));
+        assertThat(scooter.getHubId()).isEqualTo(1L);
+        verify(scooters, never()).save(any());
+    }
+
+    @Test
+    @Tag("PT-36")
+    void stayingAtTheSameHubSavesNothing() {
+        Scooter scooter = scooterIs(ScooterStatus.AVAILABLE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        service.record(atHub(0, 1L));
+        assertThat(scooter.getHubId()).isEqualTo(1L);
+        verify(scooters, never()).save(any());
+    }
+
+    @Test
+    @Tag("PT-36")
+    void unknownHubLeavesTheHubButKeepsTheReading() {
+        Scooter scooter = scooterIs(ScooterStatus.IN_USE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        when(hubs.existsById(99L)).thenReturn(false);
+        service.record(atHub(0, 99L));
+        assertThat(scooter.getHubId()).isEqualTo(1L);
+        verify(scooters, never()).save(any());
+        verify(states).save(any());
     }
 }

@@ -1,10 +1,12 @@
 package com.rayvolt.backend.service;
 
+import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.ScooterState;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.model.TelemetryReading;
+import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
 import org.slf4j.Logger;
@@ -22,14 +24,16 @@ public class TelemetryService {
     private final Clock clock;
     private final SseService sse;
     private final ScooterLifecycleService lifecycle;
+    private final HubRepository hubs;
 
     public TelemetryService(ScooterRepository scooters, ScooterStateRepository states, Clock clock,
-            SseService sse, ScooterLifecycleService lifecycle) {
+            SseService sse, ScooterLifecycleService lifecycle, HubRepository hubs) {
         this.scooters = scooters;
         this.states = states;
         this.clock = clock;
         this.sse = sse;
         this.lifecycle = lifecycle;
+        this.hubs = hubs;
     }
 
     @Transactional
@@ -53,6 +57,9 @@ public class TelemetryService {
         }
         states.save(state);
         Scooter scooter = active.get();
+        if (reading.status() == PositionStatus.AT_HUB) {
+            updateHub(scooter, reading.hubId());
+        }
         if (reading.fault()) {
             markFaulty(scooter);
         }
@@ -79,6 +86,19 @@ public class TelemetryService {
         if (statusChanged || flagChanged) {
             AfterCommit.run(() -> sse.publish(scooter, state));
         }
+    }
+
+    private void updateHub(Scooter scooter, Long hubId) {
+        if (hubId == null || hubId.equals(scooter.getHubId())) {
+            return;
+        }
+        if (!hubs.existsById(hubId)) {
+            LOG.warn("Scooter {} reported unknown hub {}, hub not changed", scooter.getId(), hubId);
+            return;
+        }
+        scooter.arriveAt(hubId);
+        scooters.save(scooter);
+        LOG.info("Scooter {} arrived at hub {}", scooter.getId(), hubId);
     }
 
     private boolean markFaulty(Scooter scooter) {
