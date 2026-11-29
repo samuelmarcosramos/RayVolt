@@ -45,15 +45,26 @@
 }
 
 .ride-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-  align-items: start;
-  gap: 1rem;
+  position: relative;
+  margin-inline: calc(50% - min(50vw - 1rem, 48rem));
+}
+
+.ride-layout .ride-panel {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1000;
+  width: min(21rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
 }
 
 .site-map {
   position: relative;
-  aspect-ratio: 4 / 3;
+  height: clamp(30rem, 82vh, 60rem);
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 1rem;
@@ -309,14 +320,17 @@
 }
 
 @media (max-width: 860px) {
-  .ride-layout {
-    grid-template-columns: 1fr;
+  .ride-layout .ride-panel {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 1rem;
   }
 }
 
 @media (max-width: 480px) {
   .site-map {
-    aspect-ratio: 4 / 3.4;
+    height: 26rem;
   }
 
   .map-hub-count {

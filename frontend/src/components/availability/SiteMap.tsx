@@ -38,7 +38,11 @@ function hubIcon(hub: MapHub, selected: boolean) {
 }
 
 const SITE_BOUNDS = latLngBounds(SITE_OUTLINE)
-const PAN_LIMIT = SITE_BOUNDS.pad(0.4)
+const PADDED_BOUNDS = SITE_BOUNDS.pad(0.4)
+const PAN_LIMIT = latLngBounds(
+  PADDED_BOUNDS.getSouthWest(),
+  [PADDED_BOUNDS.getNorth(), SITE_BOUNDS.getEast() + (SITE_BOUNDS.getEast() - SITE_BOUNDS.getWest()) * 1.2],
+)
 
 function hubZoneClass(hub: MapHub, selected: boolean) {
   const classes = ['hub-zone']

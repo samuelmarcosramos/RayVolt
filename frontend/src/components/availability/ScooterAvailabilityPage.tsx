@@ -59,6 +59,56 @@ function ScooterAvailabilityPage() {
 
   const typeCount = (type: string) => scooters.filter((scooter) => isOfType(scooter, type)).length
 
+  const panel = (
+    <aside className="ride-panel" aria-live="polite">
+      {selectedHub === null ? (
+        <div className="ride-panel-hint">
+          <h2>Choose a hub</h2>
+          <p>Tap a hub on the map to see its available scooters.</p>
+        </div>
+      ) : (
+        <>
+          <header className="ride-panel-header">
+            <h2>{selectedHub.name}</h2>
+            <span className="ride-panel-count">
+              {hubScooters.length} available
+              {selectedType === 'All' ? '' : ` · ${selectedType}`}
+            </span>
+          </header>
+          {hubScooters.length === 0 ? (
+            <p className="ride-panel-empty">No scooters of this type here right now.</p>
+          ) : (
+            <ul className="ride-list" aria-label={`Available scooters at ${selectedHub.name}`}>
+              {hubScooters.map((scooter) => {
+                const battery = scooter.batteryPercent ?? 0
+                return (
+                  <li className="ride-scooter" key={scooter.id}>
+                    <div className="ride-scooter-info">
+                      <span className="ride-scooter-id">Scooter #{scooter.id}</span>
+                      <span className="ride-scooter-type">{scooter.type}</span>
+                    </div>
+                    <span className="ride-battery">
+                      <span className="ride-battery-bar" aria-hidden="true">
+                        <span style={{ width: `${battery}%`, background: batteryColor(battery) }} />
+                      </span>
+                      {battery}%
+                    </span>
+                    <button className="ride-book" type="button" disabled>
+                      Book
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
+      )}
+      <p className="ride-panel-note">
+        Only scooters with at least 10% battery are shown.
+      </p>
+    </aside>
+  )
+
   return (
     <section className="availability" aria-labelledby="availability-title">
       <p className="eyebrow">Move your workplace forward</p>
@@ -88,54 +138,7 @@ function ScooterAvailabilityPage() {
 
       <div className="ride-layout">
         <SiteMap hubs={mapHubs} selectedHubId={selectedHubId} onSelect={setSelectedHubId} />
-
-        <aside className="ride-panel" aria-live="polite">
-          {selectedHub === null ? (
-            <div className="ride-panel-hint">
-              <h2>Choose a hub</h2>
-              <p>Tap a hub on the map to see its available scooters.</p>
-            </div>
-          ) : (
-            <>
-              <header className="ride-panel-header">
-                <h2>{selectedHub.name}</h2>
-                <span className="ride-panel-count">
-                  {hubScooters.length} available
-                  {selectedType === 'All' ? '' : ` · ${selectedType}`}
-                </span>
-              </header>
-              {hubScooters.length === 0 ? (
-                <p className="ride-panel-empty">No scooters of this type here right now.</p>
-              ) : (
-                <ul className="ride-list" aria-label={`Available scooters at ${selectedHub.name}`}>
-                  {hubScooters.map((scooter) => {
-                    const battery = scooter.batteryPercent ?? 0
-                    return (
-                      <li className="ride-scooter" key={scooter.id}>
-                        <div className="ride-scooter-info">
-                          <span className="ride-scooter-id">Scooter #{scooter.id}</span>
-                          <span className="ride-scooter-type">{scooter.type}</span>
-                        </div>
-                        <span className="ride-battery">
-                          <span className="ride-battery-bar" aria-hidden="true">
-                            <span style={{ width: `${battery}%`, background: batteryColor(battery) }} />
-                          </span>
-                          {battery}%
-                        </span>
-                        <button className="ride-book" type="button" disabled>
-                          Book
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </>
-          )}
-          <p className="ride-panel-note">
-            Only scooters with at least 10% battery are shown.
-          </p>
-        </aside>
+        {panel}
       </div>
     </section>
   )
