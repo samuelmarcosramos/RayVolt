@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useRide } from './useRide'
+import RidePanel from './RidePanel'
+import ActionButton from '../reusable/ActionButton'
 import { getAvailableScooters, type AvailableScooter } from '../../api/availabilityService'
 import { getHubs, type Hub } from '../../api/hubService'
 import './ScooterAvailabilityPage.css'
@@ -6,7 +10,6 @@ import './ScooterAvailabilityPage.css'
 type RequestState = 'idle' | 'loading' | 'ready' | 'error'
 
 const SCOOTER_TYPES = ['Standard', 'Cargo', 'Patrol']
-const DEFAULT_MINIMUM_BATTERY_PERCENT = 10
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
@@ -17,25 +20,32 @@ function errorMessage(error: unknown): string {
 }
 
 function ScooterAvailabilityPage() {
+  const ride = useRide()
+  const [parameters, setParameters] = useSearchParams()
   const [hubs, setHubs] = useState<Hub[]>([])
   const [hubState, setHubState] = useState<RequestState>('loading')
   const [hubError, setHubError] = useState('')
-  const [selectedHubId, setSelectedHubId] = useState('')
-  const [selectedType, setSelectedType] = useState('')
-  const [scooters, setScooters] = useState<AvailableScooter[]>([])
-  const [searchState, setSearchState] = useState<RequestState>('idle')
-  const [searchError, setSearchError] = useState('')
-  const availabilityRequest = useRef<AbortController | null>(null)
+  const selectedHubId = parameters.get('hub') ?? ''
+  const selectedType = parameters.get('type') ?? ''
+  const [retry, setRetry] = useState(0)
+  const query = `${selectedHubId}/${selectedType}/${ride.revision}/${retry}`
+  const [result, setResult] = useState<{ query: string; scooters: AvailableScooter[]; error: string }>({
+    query: '', scooters: [], error: '',
+  })
+  const searchState = !selectedHubId ? 'idle' : result.query !== query ? 'loading' : result.error ? 'error' : 'ready'
+  const scooters = result.query === query ? result.scooters : []
+  const searchError = result.query === query ? result.error : ''
 
   useEffect(() => {
     const controller = new AbortController()
     void getHubs(controller.signal)
       .then((availableHubs) => {
+        if (controller.signal.aborted) return
         setHubs(availableHubs)
         setHubState('ready')
       })
       .catch((error: unknown) => {
-        if (!isAbortError(error)) {
+        if (!controller.signal.aborted && !isAbortError(error)) {
           setHubError(errorMessage(error))
           setHubState('error')
         }
@@ -44,50 +54,32 @@ function ScooterAvailabilityPage() {
     return () => controller.abort()
   }, [])
 
-  useEffect(
-    () => () => {
-      availabilityRequest.current?.abort()
-    },
-    [],
-  )
+  useEffect(() => { document.title = 'Find your ride | RayVolt' }, [])
 
-  const searchScooters = (hubId: string, type: string) => {
-    availabilityRequest.current?.abort()
-    setScooters([])
-    setSearchError('')
-
-    if (!hubId) {
-      setSearchState('idle')
-      return
-    }
-
+  useEffect(() => {
+    if (!selectedHubId) return
     const controller = new AbortController()
-    availabilityRequest.current = controller
-    setSearchState('loading')
-    void getAvailableScooters(hubId, type, controller.signal)
-      .then((availableScooters) => {
-        setScooters(availableScooters)
-        setSearchState('ready')
+    void getAvailableScooters(selectedHubId, selectedType, controller.signal)
+      .then(available => {
+        if (!controller.signal.aborted) setResult({ query, scooters: available, error: '' })
       })
       .catch((error: unknown) => {
-        if (!isAbortError(error)) {
-          setSearchError(errorMessage(error))
-          setSearchState('error')
-        }
+        if (!controller.signal.aborted) setResult({ query, scooters: [], error: errorMessage(error) })
       })
-  }
+    return () => controller.abort()
+  }, [selectedHubId, selectedType, query])
 
   const handleHubChange = (hubId: string) => {
-    setSelectedHubId(hubId)
-    searchScooters(hubId, selectedType)
+    const next = new URLSearchParams(parameters)
+    if (hubId) next.set('hub', hubId); else next.delete('hub')
+    setParameters(next, { replace: true })
   }
-
   const handleTypeChange = (type: string) => {
-    setSelectedType(type)
-    searchScooters(selectedHubId, type)
+    const next = new URLSearchParams(parameters)
+    if (type) next.set('type', type); else next.delete('type')
+    setParameters(next, { replace: true })
   }
-
-  const retrySearch = () => searchScooters(selectedHubId, selectedType)
+  const retrySearch = () => setRetry(value => value + 1)
 
   return (
     <section className="availability" aria-labelledby="availability-title">
@@ -97,13 +89,14 @@ function ScooterAvailabilityPage() {
         Choose a hub and find an available scooter with the range you need.
       </p>
 
+      <RidePanel ride={ride} />
       <div className="availability-panel">
         <div className="availability-fields">
           <label className="availability-field">
             <span>Hub</span>
             <select
               aria-label="Hub"
-              disabled={hubState !== 'ready' || hubs.length === 0}
+              disabled={hubState !== 'ready' || hubs.length === 0 || !!ride.busy}
               onChange={(event) => handleHubChange(event.target.value)}
               value={selectedHubId}
             >
@@ -122,7 +115,7 @@ function ScooterAvailabilityPage() {
             <span>Scooter type</span>
             <select
               aria-label="Scooter type"
-              disabled={hubState !== 'ready' || hubs.length === 0}
+              disabled={hubState !== 'ready' || hubs.length === 0 || !!ride.busy}
               onChange={(event) => handleTypeChange(event.target.value)}
               value={selectedType}
             >
@@ -137,7 +130,7 @@ function ScooterAvailabilityPage() {
         </div>
 
         <p className="availability-hint">
-          Showing available scooters with at least {DEFAULT_MINIMUM_BATTERY_PERCENT}% battery.
+          Available scooters at this hub.
         </p>
 
         {hubState === 'loading' && (
@@ -180,6 +173,12 @@ function ScooterAvailabilityPage() {
                 <span className="availability-battery">
                   {scooter.batteryPercent === null ? 'Unknown' : `${scooter.batteryPercent}%`}
                 </span>
+                <div className="ride-actions">
+                  <ActionButton disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip}
+                    aria-label={`Book scooter #${scooter.id}`} pending={ride.busy === 'book'} onClick={() => { void ride.book(scooter.id) }}>Book</ActionButton>
+                  <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip}
+                    aria-label={`Start trip on scooter #${scooter.id}`} pending={ride.busy === 'start'} onClick={() => ride.requestStart(scooter.id)}>Start trip</ActionButton>
+                </div>
               </li>
             ))}
           </ul>
