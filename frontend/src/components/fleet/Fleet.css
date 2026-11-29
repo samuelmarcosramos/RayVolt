@@ -244,7 +244,8 @@
 }
 
 .view-switch {
-  margin-bottom: 1rem;
+  align-self: center;
+  margin-bottom: 0;
 }
 
 .fleet-map {

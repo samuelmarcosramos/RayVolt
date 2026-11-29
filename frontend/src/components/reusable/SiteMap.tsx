@@ -1,5 +1,5 @@
 import { divIcon, latLngBounds } from 'leaflet'
-import { Circle, CircleMarker, MapContainer, Marker, Polygon, TileLayer, Tooltip } from 'react-leaflet'
+import { Circle, CircleMarker, MapContainer, Marker, Pane, Polygon, TileLayer, Tooltip } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { HUB_RADIUS_METERS, SITE_OUTLINE, WORLD_RING } from '../../utils/siteArea'
 import './SiteMap.css'
@@ -102,18 +102,20 @@ function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps)
             />
           )
         })}
-        {scooters.map((scooter) => (
-          <CircleMarker
-            key={`scooter-${scooter.id}-${scooter.alert}`}
-            center={[scooter.lat, scooter.lon]}
-            radius={7}
-            pathOptions={{ className: scooter.alert ? 'map-scooter map-scooter--alert' : 'map-scooter' }}
-          >
-            <Tooltip direction="top" offset={[0, -8]}>
-              {scooter.label}
-            </Tooltip>
-          </CircleMarker>
-        ))}
+        <Pane name="scooters" style={{ zIndex: 640 }}>
+          {scooters.map((scooter) => (
+            <CircleMarker
+              key={`scooter-${scooter.id}-${scooter.alert}`}
+              center={[scooter.lat, scooter.lon]}
+              radius={7}
+              pathOptions={{ className: scooter.alert ? 'map-scooter map-scooter--alert' : 'map-scooter' }}
+            >
+              <Tooltip direction="top" offset={[0, -8]}>
+                {scooter.label}
+              </Tooltip>
+            </CircleMarker>
+          ))}
+        </Pane>
       </MapContainer>
     </div>
   )

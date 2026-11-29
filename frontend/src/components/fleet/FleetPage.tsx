@@ -125,6 +125,19 @@ function FleetPage() {
             {connection === 'reconnecting' ? 'Reconnecting…' : connection === 'live' ? 'Live' : 'Connecting…'}
           </span>
         )}
+        <div className="filters view-switch" role="group" aria-label="Fleet view">
+          {(['dashboard', 'map'] as View[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="filter"
+              aria-pressed={view === option}
+              onClick={() => setView(option)}
+            >
+              {option === 'dashboard' ? 'Dashboard' : 'Map'}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loadError && (
@@ -148,20 +161,6 @@ function FleetPage() {
               note={summary.faults > 0 && `${summary.faults} ${summary.faults === 1 ? 'fault' : 'faults'}`}
             />
           </dl>
-
-          <div className="filters view-switch" role="group" aria-label="Fleet view">
-            {(['dashboard', 'map'] as View[]).map((option) => (
-              <button
-                key={option}
-                type="button"
-                className="filter"
-                aria-pressed={view === option}
-                onClick={() => setView(option)}
-              >
-                {option === 'dashboard' ? 'Dashboard' : 'Map'}
-              </button>
-            ))}
-          </div>
 
           {view === 'dashboard' && hubs.length > 0 && (
             <HubCards summaries={summarizeByHub(hubs, scooters)} selected={hubFilter} onSelect={setHubFilter} />
