@@ -1,11 +1,12 @@
 package com.rayvolt.backend.acceptance;
 
-import com.rayvolt.backend.billing.*;
-import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.*;
+import com.rayvolt.backend.errors.ConflictException;
 import io.cucumber.java.en.*;
+import io.cucumber.java.Before;
+import io.cucumber.java.After;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.*;
@@ -37,6 +38,15 @@ public class BookingSteps {
     private Long firstScooter;
     private Long secondScooter;
     private ResultActions response;
+    private List<Boolean> raceResults;
+    private long activeUseCount;
+
+    @Before(value = "@PT-15", order = -100)
+    @After("@PT-15")
+    public void cleanBookingData() {
+        ((AdjustableClock) clock).set(NOW);
+        RideTestData.clear(jdbc, commands);
+    }
 
     @Given("two synthetic riders and two available scooters for bookings")
     public void fixture() {
@@ -78,6 +88,15 @@ public class BookingSteps {
         assertThat(booking.getRiderId()).isEqualTo(8201L);
         assertThat(booking.getExpiresAt()).isEqualTo(NOW.plusSeconds(600));
         assertThat(scooters.findById(firstScooter).orElseThrow().getStatus()).isEqualTo(ScooterStatus.RESERVED);
+    }
+
+    @Then("the current booking can be reloaded by its owner only")
+    public void reloadOwnBooking() throws Exception {
+        mvc.perform(get("/api/bookings/current").principal(() -> "8201"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scooterId").value(firstScooter))
+                .andExpect(jsonPath("$.riderId").value(8201));
+        mvc.perform(get("/api/bookings/current").principal(() -> "8202"))
+                .andExpect(status().isNoContent());
     }
 
     @Then("booking and cancellation have not charged or unlocked either scooter")
@@ -162,10 +181,16 @@ public class BookingSteps {
             Future<Boolean> a = executor.submit(() -> attempt(start, first));
             Future<Boolean> b = executor.submit(() -> attempt(start, second));
             start.countDown();
-            assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS)))
-                    .as("Only one competing reservation or trip succeeds").containsExactlyInAnyOrder(true, false);
+            raceResults = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
         }
-        assertThat(bookings.count() + trips.count()).as("One active booking or trip").isEqualTo(1);
+        activeUseCount = bookings.count() + trips.count();
+    }
+
+    @Then("exactly one reservation or trip succeeds and the other is rejected")
+    public void oneRaceWinner() {
+        assertThat(raceResults).as("Only one competing reservation or trip succeeds")
+                .containsExactlyInAnyOrder(true, false);
+        assertThat(activeUseCount).as("One active booking or trip").isEqualTo(1);
     }
 
     private boolean attempt(CountDownLatch start, Runnable action) throws Exception {

@@ -69,4 +69,10 @@ class BookingControllerTest {
         mvc.perform(post("/api/bookings").principal(() -> "1").contentType("application/json")
                 .content("{\"scooterId\":7}")).andExpect(status().isConflict());
     }
+
+    @Test
+    void currentBookingRequiresLoginAndIsEmptyWhenThereIsNoBooking() throws Exception {
+        mvc.perform(get("/api/bookings/current")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/bookings/current").principal(() -> "1")).andExpect(status().isNoContent());
+    }
 }

@@ -7,6 +7,7 @@ Feature: Book an available scooter for ten minutes
     When the first rider books the first scooter
     Then booking request returns 201
     And the first scooter is reserved by the first rider until exactly ten minutes after booking
+    And the current booking can be reloaded by its owner only
     And booking and cancellation have not charged or unlocked either scooter
 
   Scenario Outline: Expiry includes the exact ten-minute boundary
@@ -58,14 +59,17 @@ Feature: Book an available scooter for ten minutes
 
   Scenario: Two riders cannot reserve the same scooter
     When two riders book the same scooter concurrently
-    Then booking and cancellation have not charged or unlocked either scooter
+    Then exactly one reservation or trip succeeds and the other is rejected
+    And booking and cancellation have not charged or unlocked either scooter
 
   Scenario: Concurrent requests cannot give one rider two bookings
     When one rider books two scooters concurrently
-    Then booking and cancellation have not charged or unlocked either scooter
+    Then exactly one reservation or trip succeeds and the other is rejected
+    And booking and cancellation have not charged or unlocked either scooter
 
   Scenario: A booking and a trip cannot start concurrently for one rider
     When one rider books and starts different scooters concurrently
+    Then exactly one reservation or trip succeeds and the other is rejected
 
   Scenario: An expiry check cannot undo a started trip
     Given the first rider has booked the first scooter

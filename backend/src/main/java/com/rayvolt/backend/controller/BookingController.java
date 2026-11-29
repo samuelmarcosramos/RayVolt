@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 
@@ -16,6 +17,14 @@ public class BookingController {
     private final BookingService service;
 
     public BookingController(BookingService service) { this.service = service; }
+
+    @GetMapping("/current")
+    @Operation(summary = "Read the authenticated rider's active booking", description = "Returns the owner and exact "
+            + "expiry for a page refresh, or 204 if there is no unexpired booking. Requires the PT-9 principal mapping.")
+    public ResponseEntity<TripBooking> current(Principal principal) {
+        return service.current(RiderIdentity.requireId(principal)).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

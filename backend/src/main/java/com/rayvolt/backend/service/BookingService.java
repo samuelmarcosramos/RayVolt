@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class BookingService {
@@ -33,6 +34,12 @@ public class BookingService {
         this.lifecycle = lifecycle;
         this.sse = sse;
         this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<TripBooking> current(Long riderId) {
+        if (!riders.existsById(riderId)) throw new ForbiddenException("Rider account not found");
+        return bookings.findByRiderIdAndExpiresAtAfter(riderId, clock.instant()).stream().findFirst();
     }
 
     @Transactional
