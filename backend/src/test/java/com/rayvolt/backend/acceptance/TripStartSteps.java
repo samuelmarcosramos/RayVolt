@@ -1,11 +1,11 @@
 package com.rayvolt.backend.acceptance;
 
-import com.rayvolt.backend.billing.*;
-import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.*;
+import com.rayvolt.backend.errors.ConflictException;
 import io.cucumber.java.Before;
+import io.cucumber.java.After;
 import io.cucumber.java.en.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,14 +33,17 @@ public class TripStartSteps {
     @Autowired ScooterStateRepository states;
     @Autowired DepositAccountRepository accounts;
     @Autowired CommandService commands;
+    @Autowired StubScooterGateway gateway;
     private RiderCategory category;
     private Long scooterId;
     private Long hubId;
     private ScooterStatus originalStatus;
     private ResultActions response;
 
-    @Before(order = -100)
+    @Before(value = "@PT-16", order = -100)
+    @After("@PT-16")
     public void clearTripData() {
+        gateway.rejectNextUnlock(null);
         for (String table : List.of("deposit_holds", "deposit_accounts", "trip_bookings", "trips",
                 "trip_riders", "trip_policy_types", "trip_policies")) {
             jdbc.sql("DELETE FROM " + table).update();
@@ -90,6 +93,21 @@ public class TripStartSteps {
     @Given("the rider account expired yesterday")
     public void expired() {
         riders.save(new TripRider(8101L, category, true, LocalDate.of(2026, 11, 24)));
+    }
+
+    @Given("the scooter rejects the next unlock with {string}")
+    public void rejectUnlock(String reason) { gateway.rejectNextUnlock(reason); }
+
+    @Then("the rejected attempt is cancelled, the hold is released and the scooter is {word}")
+    public void rejectedAttempt(String state) {
+        Trip trip = trips.findAll().getFirst();
+        assertThat(trip.getCancelledAt()).isEqualTo(NOW);
+        assertThat(trip.isUnlockConfirmed()).isFalse();
+        assertThat(trips.existsByRiderIdAndEndedAtIsNull(8101L)).isFalse();
+        assertThat(scooters.findById(scooterId).orElseThrow().getStatus()).isEqualTo(ScooterStatus.valueOf(state));
+        assertThat(accounts.findById(8101L).orElseThrow().getAvailableBalance()).isEqualByComparingTo("40.00");
+        assertThat(jdbc.sql("SELECT status FROM deposit_holds WHERE trip_id = :id")
+                .param("id", trip.getId()).query(String.class).single()).isEqualTo("RELEASED");
     }
 
     @When("the authenticated rider starts the scooter")

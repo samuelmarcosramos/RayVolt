@@ -131,4 +131,11 @@ class TripServiceTest {
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
         verifyNoInteractions(commands);
     }
+
+    @Test
+    void anotherRiderCannotEndTheTrip() {
+        when(trips.findRiderIdById(3L)).thenReturn(Optional.of(2L));
+        assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(lifecycle, commands, sse);
+    }
 }

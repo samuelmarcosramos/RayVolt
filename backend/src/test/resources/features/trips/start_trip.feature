@@ -92,3 +92,15 @@ Feature: Start a trip using server-owned rider, policy and telemetry data
     Given a startable CONTRACTOR rider and a scooter in state AVAILABLE with battery 80
     When the same rider starts two scooters concurrently
     Then the sandbox contains 1 holds totalling "20.00" EUR
+
+  Scenario Outline: Rejected unlocks cancel the attempt and refund its hold
+    Given a startable CONTRACTOR rider and a scooter in state AVAILABLE with battery 80
+    And the scooter rejects the next unlock with "<reason>"
+    When the authenticated rider starts the scooter
+    Then trip start returns 409
+    And the rejected attempt is cancelled, the hold is released and the scooter is <state>
+
+    Examples:
+      | reason        | state       |
+      | SCOOTER_FAULT | MAINTENANCE |
+      | NO_BATTERY    | AVAILABLE   |

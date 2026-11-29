@@ -1,4 +1,4 @@
-package com.rayvolt.backend.billing;
+package com.rayvolt.backend.model;
 
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.*;
@@ -28,6 +28,13 @@ public class DepositAccount {
             throw new ConflictException("Deposit hold failed: insufficient sandbox balance");
         }
         availableBalance = availableBalance.subtract(amount);
+    }
+
+    public void release(BigDecimal amount) {
+        if (amount == null || amount.signum() < 0) {
+            throw new IllegalArgumentException("Released amount must not be negative");
+        }
+        availableBalance = availableBalance.add(amount);
     }
 
     public BigDecimal getAvailableBalance() { return availableBalance; }

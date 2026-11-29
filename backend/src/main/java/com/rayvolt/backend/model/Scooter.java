@@ -15,7 +15,6 @@ import java.util.Objects;
 @Table(name = "scooters")
 public class Scooter {
     public static final int MINIMUM_BATTERY_PERCENT = 10;
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

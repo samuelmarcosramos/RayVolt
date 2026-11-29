@@ -1,4 +1,4 @@
-package com.rayvolt.backend.billing;
+package com.rayvolt.backend.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -12,10 +12,12 @@ public class DepositHold {
     private Long tripId;
     private BigDecimal amount;
     private Instant heldAt;
+    private String status = "HELD";
+    private BigDecimal capturedAmount = BigDecimal.ZERO;
 
     protected DepositHold() { }
 
-    DepositHold(Long riderId, BigDecimal amount, Instant heldAt) {
+    public DepositHold(Long riderId, BigDecimal amount, Instant heldAt) {
         this.riderId = riderId;
         this.amount = amount;
         this.heldAt = heldAt;
@@ -28,6 +30,18 @@ public class DepositHold {
         this.tripId = tripId;
     }
 
+    public boolean isHeld() { return "HELD".equals(status); }
+
+    public void release() { status = "RELEASED"; }
+
+    public void capture(BigDecimal captured) {
+        capturedAmount = captured;
+        status = "CAPTURED";
+    }
+
+    public Long getRiderId() { return riderId; }
+    public String getStatus() { return status; }
+    public BigDecimal getCapturedAmount() { return capturedAmount; }
     public Long getId() { return id; }
     public Long getTripId() { return tripId; }
     public BigDecimal getAmount() { return amount; }

@@ -64,6 +64,8 @@ public class TripPolicy {
     }
 
     public ZoneId zone() { return ZoneId.of(timeZone); }
+    public int getMinimumBattery() { return minimumBattery; }
+    public boolean allowsType(String type) { return allowedTypes.contains(type.toLowerCase(Locale.ROOT)); }
     public int getMaxMinutes() { return maxMinutes; }
     public BigDecimal getOvertimeRate() { return overtimeRate; }
 }

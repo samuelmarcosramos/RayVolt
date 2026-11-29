@@ -1,5 +1,6 @@
-package com.rayvolt.backend.billing;
+package com.rayvolt.backend.repository;
 
+import com.rayvolt.backend.model.DepositAccount;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
 import java.util.Optional;

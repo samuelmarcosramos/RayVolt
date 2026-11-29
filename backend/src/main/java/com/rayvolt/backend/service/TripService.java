@@ -2,6 +2,7 @@ package com.rayvolt.backend.service;
 
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,13 @@ public class TripService {
         this.commands = commands;
         this.sse = sse;
         this.clock = clock;
+    }
+
+    @Transactional
+    public Trip endForRider(Long id, Long riderId) {
+        Long owner = trips.findRiderIdById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
+        if (!owner.equals(riderId)) throw new ForbiddenException("Only the rider can end this trip");
+        return end(id);
     }
 
     @Transactional

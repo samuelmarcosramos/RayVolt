@@ -1,0 +1,19 @@
+{
+  "com.rayvolt.backend.service.RiderPolicyServiceTest": [
+    "PT-16"
+  ],
+  "com.rayvolt.backend.service.TripReadServiceTest": [
+    "PT-16",
+    "PT-17"
+  ],
+  "com.rayvolt.backend.controller.TripReadControllerTest": [
+    "PT-16",
+    "PT-17"
+  ],
+  "com.rayvolt.backend.config.DevRideDataTest": [
+    "PT-16"
+  ],
+  "com.rayvolt.backend.controller.FleetControllerTest": [
+    "PT-16"
+  ]
+}

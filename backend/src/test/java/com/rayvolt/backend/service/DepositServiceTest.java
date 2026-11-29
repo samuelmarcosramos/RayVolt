@@ -1,4 +1,7 @@
-package com.rayvolt.backend.billing;
+package com.rayvolt.backend.service;
+
+import com.rayvolt.backend.model.*;
+import com.rayvolt.backend.repository.*;
 
 import com.rayvolt.backend.errors.ConflictException;
 import org.junit.jupiter.api.*;
@@ -41,5 +44,32 @@ class DepositServiceTest {
     void missingSandboxAccountRejectsTheHold() {
         assertThatThrownBy(() -> service.hold(1L)).isInstanceOf(ConflictException.class);
         verifyNoInteractions(holds);
+    }
+
+    @Test
+    void releasingTheSameHoldTwiceRefundsItOnlyOnce() {
+        DepositAccount account = new DepositAccount(1L, new BigDecimal("20.00"));
+        DepositHold hold = new DepositHold(1L, new BigDecimal("20.00"), now);
+        hold.attachTo(3L);
+        when(accounts.findByRiderIdForUpdate(1L)).thenReturn(Optional.of(account));
+        when(holds.findByTripIdForUpdate(3L)).thenReturn(Optional.of(hold));
+        service.release(3L);
+        service.release(3L);
+        assertThat(account.getAvailableBalance()).isEqualByComparingTo("40.00");
+        assertThat(hold.getStatus()).isEqualTo("RELEASED");
+        verify(accounts, times(1)).save(account);
+    }
+
+    @Test
+    void captureKeepsTheChargeAndReleasesOnlyTheRemainder() {
+        DepositAccount account = new DepositAccount(1L, new BigDecimal("20.00"));
+        DepositHold hold = new DepositHold(1L, new BigDecimal("20.00"), now);
+        when(accounts.findByRiderIdForUpdate(1L)).thenReturn(Optional.of(account));
+        when(holds.findByTripIdForUpdate(3L)).thenReturn(Optional.of(hold));
+        service.capture(3L, new BigDecimal("5.00"));
+        service.capture(3L, new BigDecimal("5.00"));
+        assertThat(account.getAvailableBalance()).isEqualByComparingTo("35.00");
+        assertThat(hold.getCapturedAmount()).isEqualByComparingTo("5.00");
+        verify(accounts, times(1)).save(account);
     }
 }
