@@ -94,7 +94,7 @@ function ScooterAvailabilityPage() {
                       <span className="ride-battery-bar" aria-hidden="true">
                         <span style={{ width: `${battery}%`, background: batteryColor(battery) }} />
                       </span>
-                      {battery}%
+                      {scooter.batteryPercent === null ? 'Unknown' : `${battery}%`}
                     </span>
                     <button className="ride-book" type="button" disabled>
                       Book
