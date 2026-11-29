@@ -74,8 +74,8 @@ function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps)
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <Polygon positions={[WORLD_RING, SITE_OUTLINE]} interactive={false} pathOptions={{ className: 'site-mask' }} />
-        <Polygon positions={SITE_OUTLINE} interactive={false} pathOptions={{ className: 'site-outline' }} />
+        <Polygon positions={[WORLD_RING, SITE_OUTLINE]} interactive={false} className="site-mask" />
+        <Polygon positions={SITE_OUTLINE} interactive={false} className="site-outline" />
         {hubs.map((hub) => {
           const selected = selectedHubId === hub.id
           return (
@@ -83,7 +83,7 @@ function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps)
               key={`zone-${hub.id}-${selected}-${hub.count === 0}`}
               center={[hub.lat, hub.lon]}
               radius={HUB_RADIUS_METERS}
-              pathOptions={{ className: hubZoneClass(hub, selected) }}
+              className={hubZoneClass(hub, selected)}
               eventHandlers={{ click: () => onSelect(selected ? null : hub.id) }}
             />
           )
@@ -92,7 +92,7 @@ function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps)
           const selected = selectedHubId === hub.id
           return (
             <Marker
-              key={hub.id}
+              key={`hub-${hub.id}-${hub.countLabel}`}
               position={[hub.lat, hub.lon]}
               icon={hubIcon(hub, selected)}
               title={`${hub.name}, ${hub.countLabel}`}
@@ -108,7 +108,7 @@ function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps)
               key={`scooter-${scooter.id}-${scooter.alert}`}
               center={[scooter.lat, scooter.lon]}
               radius={7}
-              pathOptions={{ className: scooter.alert ? 'map-scooter map-scooter--alert' : 'map-scooter' }}
+              className={scooter.alert ? 'map-scooter map-scooter--alert' : 'map-scooter'}
             >
               <Tooltip direction="top" offset={[0, -8]}>
                 {scooter.label}

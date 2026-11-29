@@ -96,6 +96,50 @@ class ScooterAvailabilityIT {
                 .isVisible();
     }
 
+    @Test
+    @Tag("PT-426")
+    void mapShowsTheFourHubsWithAvailableScootersOfTheChosenType(Page page) {
+        addScooter("Standard", 1, "AVAILABLE", 80);
+        addScooter("Patrol", 1, "AVAILABLE", 80);
+        addScooter("Patrol", 1, "IN_USE", 80);
+
+        page.navigate("http://localhost:" + port + "/");
+        findAvailabilityPage(page);
+        for (String hub : new String[] {"Production Hall", "Warehouse", "Security Post"}) {
+            assertThat(mapHub(page, hub)).isVisible();
+        }
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 2 available scooters");
+
+        pickType(page, "Patrol");
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 1 available scooter");
+    }
+
+    @Test
+    @Tag("PT-426")
+    void mapNeverShowsWhereScootersInUseAre(Page page) {
+        Long inUse = addScooter("Standard", 1, "IN_USE", null);
+        jdbc.sql("""
+                INSERT INTO scooter_state
+                    (scooter_id, reading_at, received_at, battery, locked, speed_kmh, hub_id, lat, lon,
+                     position_status, fault, odometer_km)
+                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 70, false, 15, NULL, 40.6090, -8.7170,
+                        'MOVING', false, 0)
+                """).param("id", inUse).update();
+
+        page.navigate("http://localhost:" + port + "/");
+        findAvailabilityPage(page);
+        assertThat(mapHub(page, "Main Gate")).isVisible();
+        assertThat(siteMap(page).locator(".map-scooter")).hasCount(0);
+    }
+
+    private Locator siteMap(Page page) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"));
+    }
+
+    private Locator mapHub(Page page, String name) {
+        return siteMap(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name));
+    }
+
     private void findAvailabilityPage(Page page) {
         page.getByRole(AriaRole.NAVIGATION, new Page.GetByRoleOptions().setName("Main"))
                 .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Find a scooter").setExact(true))
@@ -103,9 +147,7 @@ class ScooterAvailabilityIT {
     }
 
     private void pickHub(Page page, String name) {
-        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"))
-                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name))
-                .click();
+        mapHub(page, name).click();
     }
 
     private void pickType(Page page, String type) {

@@ -148,7 +148,7 @@ function FleetPage() {
 
       {!loadError && scooters.length === 0 && <p className="empty">No scooters yet.</p>}
 
-      {scooters.length > 0 && (
+      {(scooters.length > 0 || view === 'map') && (
         <>
           <dl className="summary">
             <StatCard label="Scooters" value={summary.total} />
