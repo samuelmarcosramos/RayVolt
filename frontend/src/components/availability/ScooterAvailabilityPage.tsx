@@ -84,7 +84,7 @@ function ScooterAvailabilityPage() {
                 return (
                   <li className="ride-scooter" key={scooter.id}>
                     <div className="ride-scooter-info">
-                      <span className="ride-scooter-id">Scooter #{scooter.id}</span>
+                      <span className="ride-scooter-id">#{scooter.id}</span>
                       <span className="ride-scooter-type">{scooter.type}</span>
                     </div>
                     <span className="ride-battery">
@@ -111,30 +111,34 @@ function ScooterAvailabilityPage() {
 
   return (
     <section className="availability" aria-labelledby="availability-title">
-      <p className="eyebrow">Move your workplace forward</p>
-      <h1 id="availability-title">Find your ride.</h1>
-      <p className="intro">Pick a hub on the map to see the scooters you can ride from there.</p>
+      <header className="ride-header">
+        <div className="ride-heading">
+          <p className="eyebrow">Move your workplace forward</p>
+          <h1 id="availability-title">Find your ride.</h1>
+          <p className="intro">Pick a hub on the map to see the scooters you can ride from there.</p>
+        </div>
+
+        <div className="ride-filters" role="group" aria-label="Filter by scooter type">
+          {TYPE_FILTERS.map((type) => (
+            <button
+              key={type}
+              type="button"
+              className="ride-filter"
+              aria-pressed={selectedType === type}
+              onClick={() => setSelectedType(type)}
+            >
+              {type}
+              <span className="ride-filter-count">{typeCount(type)}</span>
+            </button>
+          ))}
+        </div>
+      </header>
 
       {loadError && (
         <p className="error-message" role="alert">
           Could not load the hubs and scooters. Try again later.
         </p>
       )}
-
-      <div className="ride-filters" role="group" aria-label="Filter by scooter type">
-        {TYPE_FILTERS.map((type) => (
-          <button
-            key={type}
-            type="button"
-            className="ride-filter"
-            aria-pressed={selectedType === type}
-            onClick={() => setSelectedType(type)}
-          >
-            {type}
-            <span className="ride-filter-count">{typeCount(type)}</span>
-          </button>
-        ))}
-      </div>
 
       <div className="ride-layout">
         <SiteMap hubs={mapHubs} selectedHubId={selectedHubId} onSelect={setSelectedHubId} />
