@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
+import SiteMap, { type MapHub, type MapScooter } from '../reusable/SiteMap'
 import StatCard from '../reusable/StatCard'
 import HubCards from './HubCards'
 import {
@@ -23,6 +24,25 @@ type Filter = 'ALL' | ScooterStatus
 
 const FILTERS: Filter[] = ['ALL', 'AVAILABLE', 'IN_USE', 'RESERVED', 'MAINTENANCE']
 
+type View = 'dashboard' | 'map'
+
+function scooterDot(scooter: ScooterLive): MapScooter[] {
+  if (scooter.lat === null || scooter.lon === null) return []
+  if (scooter.positionStatus !== 'MOVING' && scooter.positionStatus !== 'OUTSIDE_HUB') return []
+  const parts = [`#${scooter.scooterId}`, scooter.battery === null ? null : `${scooter.battery}%`, where(scooter)]
+  if (scooter.fault) parts.push('Fault')
+  else if (scooter.lowBattery) parts.push('Low battery')
+  return [
+    {
+      id: scooter.scooterId,
+      lat: scooter.lat,
+      lon: scooter.lon,
+      label: parts.filter((part) => part !== null).join(' · '),
+      alert: scooter.fault || scooter.lowBattery,
+    },
+  ]
+}
+
 function FleetPage() {
   const [scooters, setScooters] = useState<ScooterLive[]>([])
   const [loadError, setLoadError] = useState(false)
@@ -31,6 +51,7 @@ function FleetPage() {
   const [filter, setFilter] = useState<Filter>('ALL')
   const [hubs, setHubs] = useState<Hub[]>([])
   const [hubFilter, setHubFilter] = useState<number | null>(null)
+  const [view, setView] = useState<View>('dashboard')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,6 +95,25 @@ function FleetPage() {
     RESERVED: hubSummary.reserved,
     MAINTENANCE: hubSummary.maintenance,
   }
+  const mapHubs: MapHub[] = useMemo(
+    () =>
+      hubs.flatMap((hub) => {
+        if (hub.lat === null || hub.lon === null) return []
+        const count = scooters.filter((scooter) => scooter.hubId === hub.id).length
+        return [
+          {
+            id: hub.id,
+            name: hub.name,
+            lat: hub.lat,
+            lon: hub.lon,
+            count,
+            countLabel: `${count} ${count === 1 ? 'scooter' : 'scooters'}`,
+          },
+        ]
+      }),
+    [hubs, scooters],
+  )
+  const mapScooters = useMemo(() => scooters.flatMap(scooterDot), [scooters])
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
 
   return (
@@ -109,8 +149,28 @@ function FleetPage() {
             />
           </dl>
 
-          {hubs.length > 0 && (
+          <div className="filters view-switch" role="group" aria-label="Fleet view">
+            {(['dashboard', 'map'] as View[]).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="filter"
+                aria-pressed={view === option}
+                onClick={() => setView(option)}
+              >
+                {option === 'dashboard' ? 'Dashboard' : 'Map'}
+              </button>
+            ))}
+          </div>
+
+          {view === 'dashboard' && hubs.length > 0 && (
             <HubCards summaries={summarizeByHub(hubs, scooters)} selected={hubFilter} onSelect={setHubFilter} />
+          )}
+
+          {view === 'map' && (
+            <div className="fleet-map">
+              <SiteMap hubs={mapHubs} scooters={mapScooters} selectedHubId={hubFilter} onSelect={setHubFilter} />
+            </div>
           )}
 
           <div className="filters" role="group" aria-label="Filter by status">

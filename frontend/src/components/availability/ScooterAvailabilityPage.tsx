@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getAvailableScooters, type AvailableScooter } from '../../api/availabilityService'
 import { getHubs, type Hub } from '../../api/hubService'
 import { batteryColor } from '../../utils/fleet'
-import SiteMap, { type MapHub } from './SiteMap'
+import SiteMap, { type MapHub } from '../reusable/SiteMap'
 import './ScooterAvailabilityPage.css'
 
 const TYPE_FILTERS = ['All', 'Standard', 'Cargo', 'Patrol']
@@ -39,17 +39,20 @@ function ScooterAvailabilityPage() {
   const mapHubs: MapHub[] = useMemo(
     () =>
       hubs.flatMap((hub) =>
-        hub.lat === null || hub.lon === null
-          ? []
-          : [
-              {
-                id: hub.id,
-                name: hub.name,
-                lat: hub.lat,
-                lon: hub.lon,
-                available: scootersOfType.filter((scooter) => scooter.hubId === hub.id).length,
-              },
-            ],
+        {
+          if (hub.lat === null || hub.lon === null) return []
+          const count = scootersOfType.filter((scooter) => scooter.hubId === hub.id).length
+          return [
+            {
+              id: hub.id,
+              name: hub.name,
+              lat: hub.lat,
+              lon: hub.lon,
+              count,
+              countLabel: `${count} available ${count === 1 ? 'scooter' : 'scooters'}`,
+            },
+          ]
+        },
       ),
     [hubs, scootersOfType],
   )

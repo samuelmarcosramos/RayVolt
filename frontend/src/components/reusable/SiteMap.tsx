@@ -1,24 +1,31 @@
 import { divIcon, latLngBounds } from 'leaflet'
-import { Circle, MapContainer, Marker, Polygon, TileLayer } from 'react-leaflet'
+import { Circle, CircleMarker, MapContainer, Marker, Polygon, TileLayer, Tooltip } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { HUB_RADIUS_METERS, SITE_OUTLINE, WORLD_RING } from './siteArea'
+import { HUB_RADIUS_METERS, SITE_OUTLINE, WORLD_RING } from '../../utils/siteArea'
+import './SiteMap.css'
 
 export type MapHub = {
   id: number
   name: string
   lat: number
   lon: number
-  available: number
+  count: number
+  countLabel: string
+}
+
+export type MapScooter = {
+  id: number
+  lat: number
+  lon: number
+  label: string
+  alert: boolean
 }
 
 type SiteMapProps = {
   hubs: MapHub[]
+  scooters?: MapScooter[]
   selectedHubId: number | null
   onSelect: (hubId: number | null) => void
-}
-
-function availableLabel(count: number) {
-  return `${count} available ${count === 1 ? 'scooter' : 'scooters'}`
 }
 
 function escapeHtml(text: string) {
@@ -27,13 +34,13 @@ function escapeHtml(text: string) {
 
 function hubIcon(hub: MapHub, selected: boolean) {
   const classes = ['map-hub']
-  if (hub.available === 0) classes.push('map-hub--empty')
+  if (hub.count === 0) classes.push('map-hub--empty')
   if (selected) classes.push('map-hub--selected')
   return divIcon({
     className: 'map-hub-icon',
     iconSize: [140, 64],
     iconAnchor: [70, 20],
-    html: `<span class="${classes.join(' ')}"><span class="map-hub-count">${hub.available}</span><span class="map-hub-name">${escapeHtml(hub.name)}</span></span>`,
+    html: `<span class="${classes.join(' ')}"><span class="map-hub-count">${hub.count}</span><span class="map-hub-name">${escapeHtml(hub.name)}</span></span>`,
   })
 }
 
@@ -46,12 +53,12 @@ const PAN_LIMIT = latLngBounds(
 
 function hubZoneClass(hub: MapHub, selected: boolean) {
   const classes = ['hub-zone']
-  if (hub.available === 0) classes.push('hub-zone--empty')
+  if (hub.count === 0) classes.push('hub-zone--empty')
   if (selected) classes.push('hub-zone--selected')
   return classes.join(' ')
 }
 
-function SiteMap({ hubs, selectedHubId, onSelect }: SiteMapProps) {
+function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps) {
   return (
     <div className="site-map" role="group" aria-label="Valdren Works site map">
       <MapContainer
@@ -73,7 +80,7 @@ function SiteMap({ hubs, selectedHubId, onSelect }: SiteMapProps) {
           const selected = selectedHubId === hub.id
           return (
             <Circle
-              key={`zone-${hub.id}-${selected}-${hub.available === 0}`}
+              key={`zone-${hub.id}-${selected}-${hub.count === 0}`}
               center={[hub.lat, hub.lon]}
               radius={HUB_RADIUS_METERS}
               pathOptions={{ className: hubZoneClass(hub, selected) }}
@@ -88,13 +95,25 @@ function SiteMap({ hubs, selectedHubId, onSelect }: SiteMapProps) {
               key={hub.id}
               position={[hub.lat, hub.lon]}
               icon={hubIcon(hub, selected)}
-              title={`${hub.name}, ${availableLabel(hub.available)}`}
-              alt={`${hub.name}, ${availableLabel(hub.available)}`}
+              title={`${hub.name}, ${hub.countLabel}`}
+              alt={`${hub.name}, ${hub.countLabel}`}
               keyboard
               eventHandlers={{ click: () => onSelect(selected ? null : hub.id) }}
             />
           )
         })}
+        {scooters.map((scooter) => (
+          <CircleMarker
+            key={`scooter-${scooter.id}-${scooter.alert}`}
+            center={[scooter.lat, scooter.lon]}
+            radius={7}
+            pathOptions={{ className: scooter.alert ? 'map-scooter map-scooter--alert' : 'map-scooter' }}
+          >
+            <Tooltip direction="top" offset={[0, -8]}>
+              {scooter.label}
+            </Tooltip>
+          </CircleMarker>
+        ))}
       </MapContainer>
     </div>
   )

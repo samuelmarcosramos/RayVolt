@@ -242,3 +242,15 @@
     transform: none;
   }
 }
+
+.view-switch {
+  margin-bottom: 1rem;
+}
+
+.fleet-map {
+  margin-bottom: 1.5rem;
+}
+
+.fleet-map .site-map {
+  height: clamp(24rem, 60vh, 40rem);
+}
