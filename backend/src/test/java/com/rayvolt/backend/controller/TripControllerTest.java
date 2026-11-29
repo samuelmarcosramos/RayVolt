@@ -41,6 +41,13 @@ class TripControllerTest {
     }
 
     @Test
+    void movingTelemetryReturns409WithARetryMessage() throws Exception {
+        when(service.end(3L)).thenThrow(new ConflictException("Wait for stationary telemetry before ending the trip"));
+        mvc.perform(post("/api/trips/3/end")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Wait for stationary telemetry before ending the trip"));
+    }
+
+    @Test
     void repeatedEndReturns409() throws Exception {
         when(service.end(3L)).thenThrow(new ConflictException("Trip has already ended"));
         mvc.perform(post("/api/trips/3/end")).andExpect(status().isConflict());

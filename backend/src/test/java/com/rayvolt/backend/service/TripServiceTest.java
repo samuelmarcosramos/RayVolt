@@ -54,10 +54,10 @@ class TripServiceTest {
     }
 
     @Test
-    void reportedDamageRequiresMaintenance() {
+    void telemetryFaultRequiresMaintenanceWithTelemetryCause() {
         telemetry(2L, PositionStatus.AT_HUB, true);
         service.end(3L);
-        verify(lifecycle).changeStatus(7L, ScooterStatus.MAINTENANCE, StateChangeCause.USER);
+        verify(lifecycle).changeStatus(7L, ScooterStatus.MAINTENANCE, StateChangeCause.TELEMETRY);
     }
 
     @Test
@@ -66,6 +66,20 @@ class TripServiceTest {
         assertThat(service.end(3L).getNoHubCharge()).isEqualByComparingTo("5.00");
         assertThat(trip.getEndHubId()).isNull();
         verify(commands).send(7L, ScooterCommand.LOCK);
+    }
+
+    @Test
+    void movingTelemetryCannotEndOrChargeTheTrip() {
+        for (Long hubId : new Long[] {1L, null}) {
+            telemetry(hubId, PositionStatus.MOVING, false);
+            assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class)
+                    .hasMessage("Wait for stationary telemetry before ending the trip");
+            assertThat(trip.getEndedAt()).isNull();
+            assertThat(trip.getNoHubCharge()).isNull();
+            assertThat(trip.getOvertimeCharge()).isNull();
+        }
+        verify(trips, never()).save(any());
+        verifyNoInteractions(lifecycle, commands, sse);
     }
 
     @Test

@@ -48,6 +48,9 @@ public class TripService {
         if (state.getReadingAt().isBefore(trip.getStartedAt())) {
             throw new ConflictException("Trip requires telemetry from the current ride");
         }
+        if (state.getPositionStatus() == PositionStatus.MOVING) {
+            throw new ConflictException("Wait for stationary telemetry before ending the trip");
+        }
         Long hubId = state.getPositionStatus() == PositionStatus.AT_HUB ? state.getHubId() : null;
         if (hubId != null && !hubs.existsById(hubId)) {
             throw new ConflictException("Telemetry references an unknown hub");
@@ -57,7 +60,7 @@ public class TripService {
         }
         trip.end(clock.instant(), state, hubId);
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
-                : ScooterStatus.AVAILABLE, StateChangeCause.USER);
+                : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         if (hubId != null) {
             scooter.returnToHub(hubId);
             scooters.save(scooter);

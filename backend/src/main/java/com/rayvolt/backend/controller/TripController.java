@@ -16,6 +16,12 @@ public class TripController {
     @PostMapping("/{id}/end")
     @Operation(summary = "End a trip", description = "Saves end time, telemetry position and distance, "
             + "and applicable charges. Requests a scooter lock after commit. "
-            + "Returns 404 for an unknown trip or 409 for an ended trip or missing ride telemetry.")
+            + "The response includes endedAt, endHubId, endLat, endLon, kmRidden, overtimeMinutes, "
+            + "overtimeCharge and noHubCharge in EUR. Overtime is charged per started minute after "
+            + "the stored maximum duration plus five minutes; ending outside a hub adds EUR 5.00. "
+            + "The telemetry fault flag temporarily stands in for reported damage and sends the "
+            + "scooter to maintenance with TELEMETRY cause. Physical lock confirmation is asynchronous. "
+            + "Returns 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
+            + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
     public Trip end(@PathVariable Long id) { return service.end(id); }
 }
