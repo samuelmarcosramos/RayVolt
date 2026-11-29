@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.*;
 
 public class TripSteps {
     @Autowired TripService service;
+    @Autowired TelemetryService telemetry;
     @Autowired TripRepository trips;
     @Autowired ScooterRepository scooters;
     @Autowired ScooterStateRepository states;
@@ -49,11 +50,11 @@ public class TripSteps {
                 80, false, 10, null, 40, -8, PositionStatus.MOVING, false), NOW.minusSeconds(1));
         PositionStatus position = location.equals("moving") ? PositionStatus.MOVING
                 : atHub ? PositionStatus.AT_HUB : PositionStatus.OUTSIDE_HUB;
-        state.update(new TelemetryReading(scooter.getId(), NOW, 80, false,
+        states.save(state);
+        telemetry.record(new TelemetryReading(scooter.getId(), NOW, 80, false,
                 position == PositionStatus.MOVING ? 10 : 0, atHub ? endHub : null,
                 40.001, -8, position,
-                Boolean.parseBoolean(damage)), NOW);
-        states.save(state);
+                Boolean.parseBoolean(damage)));
     }
 
     @When("the trip is ended")

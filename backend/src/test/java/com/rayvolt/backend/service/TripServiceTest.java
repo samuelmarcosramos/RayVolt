@@ -47,7 +47,9 @@ class TripServiceTest {
     void returnsToAnotherHubAndRequestsLock() {
         ScooterState state = telemetry(2L, PositionStatus.AT_HUB, false);
         assertThat(service.end(3L)).isSameAs(trip);
-        assertThat(scooter.getHubId()).isEqualTo(2L);
+        assertThat(trip.getEndHubId()).isEqualTo(2L);
+        assertThat(scooter.getHubId()).as("Telemetry owns fleet hub updates").isEqualTo(1L);
+        verify(scooters, never()).save(any());
         verify(lifecycle).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);
         verify(commands).send(7L, ScooterCommand.LOCK);
         verify(sse).publish(scooter, state);

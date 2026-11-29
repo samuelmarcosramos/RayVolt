@@ -61,10 +61,6 @@ public class TripService {
         trip.end(clock.instant(), state, hubId);
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
-        if (hubId != null) {
-            scooter.returnToHub(hubId);
-            scooters.save(scooter);
-        }
         Trip saved = trips.save(trip);
         commands.send(scooter.getId(), ScooterCommand.LOCK);
         AfterCommit.run(() -> sse.publish(scooter, state));
