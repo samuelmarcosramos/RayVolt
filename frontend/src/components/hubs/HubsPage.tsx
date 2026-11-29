@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates } from '../../api/scooterService'
 import Card from '../reusable/Card'
 import './HubsPage.css'
@@ -14,8 +15,6 @@ function typeOf(raw: string): ScooterType | null {
   const name = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
   return (TYPES as string[]).includes(name) ? (name as ScooterType) : null
 }
-
-type Hub = { id: number; name: string; department: string; capacity: number; lat: number | null; lon: number | null }
 
 export default function HubsPage() {
   const [hubs, setHubs] = useState<Hub[]>([])
@@ -47,11 +46,8 @@ export default function HubsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/hubs', { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error('Could not load hubs.')
-        setHubs(await response.json())
-      })
+    getHubs(controller.signal)
+      .then(setHubs)
       .catch(error => { if (!controller.signal.aborted) setError(error.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     getScooterStates(controller.signal)

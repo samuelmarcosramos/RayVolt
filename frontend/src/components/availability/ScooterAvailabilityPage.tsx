@@ -1,50 +1,75 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { getAvailableScooters, type AvailableScooter } from '../../api/availabilityService'
+import { getHubs, type Hub } from '../../api/hubService'
 import { batteryColor } from '../../utils/fleet'
 import SiteMap, { type MapHub } from './SiteMap'
-import {
-  MOCK_AVAILABLE_SCOOTERS,
-  MOCK_HUBS,
-  MOCK_MINIMUM_BATTERY_PERCENT,
-  MOCK_SCOOTER_TYPES,
-} from './mockData'
 import './ScooterAvailabilityPage.css'
 
-const TYPE_FILTERS = ['All', ...MOCK_SCOOTER_TYPES]
+const TYPE_FILTERS = ['All', 'Standard', 'Cargo', 'Patrol']
+
+function isOfType(scooter: AvailableScooter, type: string) {
+  return type === 'All' || scooter.type.toLowerCase() === type.toLowerCase()
+}
 
 function ScooterAvailabilityPage() {
+  const [hubs, setHubs] = useState<Hub[]>([])
+  const [scooters, setScooters] = useState<AvailableScooter[]>([])
+  const [loadError, setLoadError] = useState(false)
   const [selectedType, setSelectedType] = useState('All')
   const [selectedHubId, setSelectedHubId] = useState<number | null>(null)
 
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all([getHubs(controller.signal), getAvailableScooters(controller.signal)])
+      .then(([loadedHubs, loadedScooters]) => {
+        setHubs(loadedHubs)
+        setScooters(loadedScooters)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true)
+      })
+    return () => controller.abort()
+  }, [])
+
   const scootersOfType = useMemo(
-    () =>
-      selectedType === 'All'
-        ? MOCK_AVAILABLE_SCOOTERS
-        : MOCK_AVAILABLE_SCOOTERS.filter((scooter) => scooter.type === selectedType),
-    [selectedType],
+    () => scooters.filter((scooter) => isOfType(scooter, selectedType)),
+    [scooters, selectedType],
   )
 
   const mapHubs: MapHub[] = useMemo(
     () =>
-      MOCK_HUBS.map((hub) => ({
-        ...hub,
-        available: scootersOfType.filter((scooter) => scooter.hubId === hub.id).length,
-      })),
-    [scootersOfType],
+      hubs.flatMap((hub) =>
+        hub.lat === null || hub.lon === null
+          ? []
+          : [
+              {
+                id: hub.id,
+                name: hub.name,
+                lat: hub.lat,
+                lon: hub.lon,
+                available: scootersOfType.filter((scooter) => scooter.hubId === hub.id).length,
+              },
+            ],
+      ),
+    [hubs, scootersOfType],
   )
 
-  const selectedHub = MOCK_HUBS.find((hub) => hub.id === selectedHubId) ?? null
+  const selectedHub = hubs.find((hub) => hub.id === selectedHubId) ?? null
   const hubScooters = scootersOfType.filter((scooter) => scooter.hubId === selectedHubId)
 
-  const typeCount = (type: string) =>
-    type === 'All'
-      ? MOCK_AVAILABLE_SCOOTERS.length
-      : MOCK_AVAILABLE_SCOOTERS.filter((scooter) => scooter.type === type).length
+  const typeCount = (type: string) => scooters.filter((scooter) => isOfType(scooter, type)).length
 
   return (
     <section className="availability" aria-labelledby="availability-title">
       <p className="eyebrow">Move your workplace forward</p>
       <h1 id="availability-title">Find your ride.</h1>
       <p className="intro">Pick a hub on the map to see the scooters you can ride from there.</p>
+
+      {loadError && (
+        <p className="error-message" role="alert">
+          Could not load the hubs and scooters. Try again later.
+        </p>
+      )}
 
       <div className="ride-filters" role="group" aria-label="Filter by scooter type">
         {TYPE_FILTERS.map((type) => (
@@ -108,7 +133,7 @@ function ScooterAvailabilityPage() {
             </>
           )}
           <p className="ride-panel-note">
-            Only scooters with at least {MOCK_MINIMUM_BATTERY_PERCENT}% battery are shown.
+            Only scooters with at least 10% battery are shown.
           </p>
         </aside>
       </div>

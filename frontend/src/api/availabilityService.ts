@@ -33,12 +33,13 @@ async function getJson<T>(
 }
 
 export function getAvailableScooters(
-  hubId: string,
-  type: string,
   signal: AbortSignal,
+  filters: { hubId?: number; type?: string } = {},
 ): Promise<AvailableScooter[]> {
-  const parameters = new URLSearchParams({ hubId })
-  if (type) parameters.set('type', type)
-  return getJson(`/api/scooters/available?${parameters.toString()}`, signal, (value): value is AvailableScooter[] =>
+  const parameters = new URLSearchParams()
+  if (filters.hubId !== undefined) parameters.set('hubId', String(filters.hubId))
+  if (filters.type) parameters.set('type', filters.type)
+  const query = parameters.toString()
+  return getJson(`/api/scooters/available${query ? `?${query}` : ''}`, signal, (value): value is AvailableScooter[] =>
     Array.isArray(value) && value.every(isScooter))
 }
