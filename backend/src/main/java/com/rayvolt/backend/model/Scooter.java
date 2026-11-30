@@ -14,6 +14,8 @@ import java.util.Objects;
 @Entity
 @Table(name = "scooters")
 public class Scooter {
+    public static final int MINIMUM_BATTERY_PERCENT = 10;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -58,6 +60,10 @@ public class Scooter {
     public void edit(String type, Long hubId) {
         requireEditable();
         this.type = requireType(type);
+        this.hubId = requireHub(hubId);
+    }
+
+    public void arriveAt(Long hubId) {
         this.hubId = requireHub(hubId);
     }
 

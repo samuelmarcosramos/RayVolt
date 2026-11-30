@@ -55,6 +55,7 @@ class FleetDashboardIT {
 
     @BeforeEach
     void emptyFleet() {
+        jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
@@ -64,17 +65,20 @@ class FleetDashboardIT {
         telemetry.record(reading(scooter, Instant.now(), 64, PositionStatus.AT_HUB, 40.612, -8.7175));
         Locator row = openFleet(page, scooter);
         assertThat(row).containsText("64%");
-        assertThat(row).containsText("At Main Gate");
+        assertThat(row).containsText("Main Gate");
+        assertThat(row).containsText("At hub");
 
         page.evaluate("() => { window.sameDocument = true }");
         telemetry.record(reading(scooter, Instant.now().plusSeconds(1), 31, PositionStatus.MOVING, 40.610, -8.718));
 
         assertThat(row).containsText("31%");
+        assertThat(row).containsText("Main Gate");
         assertThat(row).containsText("On the move");
         Assertions.assertThat(page.evaluate("() => window.sameDocument")).as("Page was not reloaded").isEqualTo(true);
     }
 
     @Test
+    @Tag("PT-36")
     void faultShowsToTheOperatorWithoutReloadingThePage(Page page) {
         Long scooter = addScooterAtMainGate();
         telemetry.record(reading(scooter, Instant.now(), 80, PositionStatus.AT_HUB, 40.612, -8.7175));
@@ -86,7 +90,98 @@ class FleetDashboardIT {
 
         assertThat(row).containsText("Maintenance");
         assertThat(row).containsText("Fault");
+        assertThat(page.getByText("1 fault", new Page.GetByTextOptions().setExact(true))).isVisible();
         Assertions.assertThat(page.evaluate("() => window.sameDocument")).as("Page was not reloaded").isEqualTo(true);
+    }
+
+    @Test
+    @Tag("PT-36")
+    void listShowsTypeAndHubOfEveryScooter(Page page) {
+        Long scooter = addScooter("Cargo", 3, "AVAILABLE");
+        Locator row = openFleet(page, scooter);
+        assertThat(row).containsText("Cargo");
+        assertThat(row).containsText("Warehouse");
+    }
+
+    @Test
+    @Tag("PT-36")
+    void hubCardsCountScootersPerHubAndState(Page page) {
+        addScooter("Standard", 1, "AVAILABLE");
+        addScooter("Standard", 1, "AVAILABLE");
+        addScooter("Cargo", 1, "MAINTENANCE");
+        addScooter("Patrol", 3, "AVAILABLE");
+        openFleetPage(page);
+        assertThat(hubCard(page, "Main Gate")).containsText("3");
+        assertThat(hubCard(page, "Main Gate")).containsText("2 available · 1 maintenance");
+        assertThat(hubCard(page, "Warehouse")).containsText("1 available");
+        assertThat(hubCard(page, "Security Post")).containsText("No scooters");
+    }
+
+    @Test
+    @Tag("PT-36")
+    void clickingAHubShowsOnlyItsScootersAndClickingAgainShowsAll(Page page) {
+        Long atMainGate = addScooter("Standard", 1, "AVAILABLE");
+        Long atWarehouse = addScooter("Cargo", 3, "AVAILABLE");
+        openFleetPage(page);
+        Locator warehouse = hubCard(page, "Warehouse");
+
+        warehouse.click();
+        assertThat(warehouse).hasAttribute("aria-pressed", "true");
+        assertThat(scooterRow(page, atWarehouse)).isVisible();
+        assertThat(scooterRow(page, atMainGate)).not().isVisible();
+
+        warehouse.click();
+        assertThat(scooterRow(page, atMainGate)).isVisible();
+        assertThat(scooterRow(page, atWarehouse)).isVisible();
+    }
+
+    @Test
+    @Tag("PT-36")
+    void hubCountsFollowAScooterArrivingAtAnotherHub(Page page) {
+        Long scooter = addScooter("Standard", 1, "AVAILABLE");
+        openFleetPage(page);
+        assertThat(hubCard(page, "Warehouse")).containsText("No scooters");
+
+        telemetry.record(new TelemetryReading(scooter, Instant.now(), 70, true, 0, 3L, 40.601, -8.714,
+                PositionStatus.AT_HUB, false));
+
+        assertThat(hubCard(page, "Warehouse")).containsText("1 available");
+        assertThat(hubCard(page, "Main Gate")).containsText("No scooters");
+        assertThat(scooterRow(page, scooter)).containsText("Warehouse");
+    }
+
+    @Test
+    @Tag("PT-36")
+    void scooterBelowTheMinimumBatteryIsMarkedLow(Page page) {
+        Long low = addScooterAtMainGate();
+        Long atMinimum = addScooterAtMainGate();
+        telemetry.record(reading(low, Instant.now(), 9, PositionStatus.AT_HUB, 40.612, -8.7175));
+        telemetry.record(reading(atMinimum, Instant.now(), 10, PositionStatus.AT_HUB, 40.612, -8.7175));
+        openFleetPage(page);
+        assertThat(scooterRow(page, low).getByText("Low", new Locator.GetByTextOptions().setExact(true))).isVisible();
+        assertThat(scooterRow(page, atMinimum).getByText("Low", new Locator.GetByTextOptions().setExact(true)))
+                .not().isVisible();
+    }
+
+    private void openFleetPage(Page page) {
+        page.navigate("http://localhost:" + port + "/");
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
+    }
+
+    private Locator hubCard(Page page, String hub) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Filter by hub"))
+                .getByRole(AriaRole.BUTTON).filter(new Locator.FilterOptions().setHasText(hub));
+    }
+
+    private Locator scooterRow(Page page, Long scooter) {
+        return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHas(
+                page.getByRole(AriaRole.ROWHEADER, new Page.GetByRoleOptions().setName("#" + scooter).setExact(true))));
+    }
+
+    private Long addScooter(String type, long hubId, String status) {
+        jdbc.sql("INSERT INTO scooters (type, hub_id, status) VALUES (?, ?, ?)").params(type, hubId, status).update();
+        return jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
     }
 
     private Locator openFleet(Page page, Long scooter) {
@@ -97,8 +192,7 @@ class FleetDashboardIT {
     }
 
     private Long addScooterAtMainGate() {
-        jdbc.sql("INSERT INTO scooters (type, hub_id, status) VALUES ('Standard', 1, 'AVAILABLE')").update();
-        return jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
+        return addScooter("Standard", 1, "AVAILABLE");
     }
 
     private static TelemetryReading faulty(TelemetryReading reading) {

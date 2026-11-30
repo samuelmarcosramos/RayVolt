@@ -23,26 +23,27 @@ class SseControllerTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private SseService service;
 
-    private final ScooterLive live = new ScooterLive(7L, ScooterStatus.MAINTENANCE, 87, 40.61, -8.71,
-            PositionStatus.AT_HUB, "Main Gate", true, Instant.parse("2026-11-24T10:00:05Z"));
+    private final ScooterLive live = new ScooterLive(7L, "Standard", ScooterStatus.MAINTENANCE, 87, 40.61,
+            -8.71, PositionStatus.AT_HUB, 1L, "Main Gate", true, Instant.parse("2026-11-24T10:00:05Z"), false);
 
     @Test
     void stateOfAllScootersHasTheAgreedFields() throws Exception {
         when(service.list()).thenReturn(List.of(live));
         mvc.perform(get("/api/scooters/state")).andExpect(status().isOk())
                 .andExpect(content().json("""
-                        [{"scooterId": 7, "status": "MAINTENANCE", "battery": 87, "lat": 40.61, "lon": -8.71,
-                          "positionStatus": "AT_HUB", "hubName": "Main Gate", "fault": true, "lastSeen": "2026-11-24T10:00:05Z"}]""", true));
+                        [{"scooterId": 7, "type": "Standard", "status": "MAINTENANCE", "battery": 87, "lat": 40.61, "lon": -8.71,
+                          "positionStatus": "AT_HUB", "hubId": 1, "hubName": "Main Gate", "fault": true, "lastSeen": "2026-11-24T10:00:05Z",
+                          "lowBattery": false}]""", true));
     }
 
     @Test
     void scooterWithoutTelemetryHasNullFields() throws Exception {
-        when(service.get(2L)).thenReturn(new ScooterLive(2L, ScooterStatus.AVAILABLE, null, null, null, null, null,
-                false, null));
+        when(service.get(2L)).thenReturn(new ScooterLive(2L, "Cargo", ScooterStatus.AVAILABLE, null, null, null, null,
+                1L, "Main Gate", false, null, false));
         mvc.perform(get("/api/scooters/2/state")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.battery").isEmpty())
-                .andExpect(jsonPath("$.hubName").isEmpty())
+                .andExpect(jsonPath("$.hubName").value("Main Gate"))
                 .andExpect(jsonPath("$.lastSeen").isEmpty());
     }
 

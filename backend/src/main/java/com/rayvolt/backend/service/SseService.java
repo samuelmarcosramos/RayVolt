@@ -2,7 +2,6 @@ package com.rayvolt.backend.service;
 
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.Hub;
-import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.ScooterLive;
 import com.rayvolt.backend.model.ScooterState;
@@ -41,10 +40,8 @@ public class SseService {
         Map<Long, String> hubNames = hubs.findAll().stream().collect(Collectors.toMap(Hub::getId, Hub::getName));
         return scooters.findAllByOrderByIdAsc().stream()
                 .filter(scooter -> scooter.getStatus() != ScooterStatus.RETIRED)
-                .map(scooter -> {
-                    ScooterState state = byScooter.get(scooter.getId());
-                    return ScooterLive.of(scooter, state, atHub(state) ? hubNames.get(state.getHubId()) : null);
-                })
+                .map(scooter -> ScooterLive.of(scooter, byScooter.get(scooter.getId()),
+                        hubNames.get(scooter.getHubId())))
                 .toList();
     }
 
@@ -56,14 +53,8 @@ public class SseService {
     }
 
     private ScooterLive live(Scooter scooter, ScooterState state) {
-        String hubName = atHub(state)
-                ? hubs.findById(state.getHubId()).map(Hub::getName).orElse(null)
-                : null;
+        String hubName = hubs.findById(scooter.getHubId()).map(Hub::getName).orElse(null);
         return ScooterLive.of(scooter, state, hubName);
-    }
-
-    private static boolean atHub(ScooterState state) {
-        return state != null && state.getPositionStatus() == PositionStatus.AT_HUB && state.getHubId() != null;
     }
 
     public SseEmitter subscribe() {
