@@ -26,9 +26,13 @@ const FILTERS: Filter[] = ['ALL', 'AVAILABLE', 'IN_USE', 'RESERVED', 'MAINTENANC
 
 type View = 'dashboard' | 'map'
 
+function isAway(scooter: ScooterLive): boolean {
+  return scooter.positionStatus === 'MOVING' || scooter.positionStatus === 'OUTSIDE_HUB'
+}
+
 function scooterDot(scooter: ScooterLive): MapScooter[] {
   if (scooter.lat === null || scooter.lon === null) return []
-  if (scooter.positionStatus !== 'MOVING' && scooter.positionStatus !== 'OUTSIDE_HUB') return []
+  if (!isAway(scooter)) return []
   const parts = [`#${scooter.scooterId}`, scooter.battery === null ? null : `${scooter.battery}%`, where(scooter)]
   if (scooter.fault) parts.push('Fault')
   else if (scooter.lowBattery) parts.push('Low battery')
@@ -99,7 +103,7 @@ function FleetPage() {
     () =>
       hubs.flatMap((hub) => {
         if (hub.lat === null || hub.lon === null) return []
-        const count = scooters.filter((scooter) => scooter.hubId === hub.id).length
+        const count = scooters.filter((scooter) => scooter.hubId === hub.id && !isAway(scooter)).length
         return [
           {
             id: hub.id,

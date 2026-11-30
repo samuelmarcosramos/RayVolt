@@ -195,6 +195,20 @@ class FleetDashboardIT {
 
     @Test
     @Tag("PT-426")
+    void scooterLeavingAHubIsNoLongerCountedOnItsBadge(Page page) {
+        Long leaving = addScooterAtMainGate();
+        addScooterAtMainGate();
+        telemetry.record(reading(leaving, Instant.now(), 70, PositionStatus.AT_HUB, 40.6108, -8.7175));
+        openFleetMap(page);
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 2 scooters");
+
+        telemetry.record(reading(leaving, Instant.now().plusSeconds(1), 70, PositionStatus.MOVING, 40.6090, -8.7170));
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 1 scooter");
+        assertThat(siteMap(page).locator(".map-scooter")).hasCount(1);
+    }
+
+    @Test
+    @Tag("PT-426")
     void clickingAHubOnTheMapShowsOnlyItsScooters(Page page) {
         Long atMainGate = addScooter("Standard", 1, "AVAILABLE");
         Long atWarehouse = addScooter("Cargo", 3, "AVAILABLE");
