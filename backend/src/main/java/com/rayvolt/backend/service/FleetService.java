@@ -43,6 +43,10 @@ public class FleetService {
     }
 
     public List<AvailableScooter> findAvailable(Long hubId, String type) {
+        return findAvailable(hubId, type, Scooter.MINIMUM_BATTERY_PERCENT);
+    }
+
+    public List<AvailableScooter> findAvailable(Long hubId, String type, int minimumBattery) {
         if (hubId != null && hubId <= 0) {
             throw new BadRequestException("Hub ID must be positive");
         }
@@ -53,7 +57,7 @@ public class FleetService {
         if (normalizedType != null && !SCOOTER_TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
             throw new BadRequestException("Unsupported scooter type");
         }
-        return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, Scooter.MINIMUM_BATTERY_PERCENT);
+        return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, minimumBattery);
     }
 
     public Scooter get(Long id) {

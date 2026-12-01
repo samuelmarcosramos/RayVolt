@@ -4,6 +4,9 @@ import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.AvailableScooter;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.service.RiderPolicyService;
+import com.rayvolt.backend.model.TripPolicy;
+import java.security.Principal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +19,11 @@ import java.util.List;
 // TODO: restrict these operations to operators when the Users module provides authorization.
 public class FleetController {
     private final FleetService service;
+    private final RiderPolicyService policies;
 
-    public FleetController(FleetService service) {
+    public FleetController(FleetService service, RiderPolicyService policies) {
         this.service = service;
+        this.policies = policies;
     }
 
     @GetMapping
@@ -28,15 +33,17 @@ public class FleetController {
 
     @GetMapping("/available")
     @Operation(summary = "Find available scooters",
-            description = "Returns only AVAILABLE scooters with at least 10 percent battery, at every hub or only "
-                    + "at the selected hub. The inclusive threshold is a server-side business rule; hub and type are optional.")
-    // TODO(PT-9/PT-10/PT-11/PT-24): filter by the authenticated user's allowed scooter types.
+            description = "Returns AVAILABLE scooters under the authenticated rider policy, or the default 10 percent minimum for anonymous discovery, "
+                    + "at every hub or only at the selected hub. The inclusive threshold is a server-side business rule; hub and type are optional.")
     public List<AvailableScooter> findAvailable(
             @Parameter(description = "Optional positive ID of the selected hub, all hubs when left out")
             @RequestParam(required = false) Long hubId,
             @Parameter(description = "Optional scooter type: Standard, Cargo, or Patrol")
-            @RequestParam(required = false) String type) {
-        return service.findAvailable(hubId, type);
+            @RequestParam(required = false) String type, Principal principal) {
+        if (principal == null) return service.findAvailable(hubId, type);
+        TripPolicy policy = policies.forRider(RiderIdentity.requireId(principal));
+        return service.findAvailable(hubId, type, policy.getMinimumBattery()).stream()
+                .filter(scooter -> policy.allowsType(scooter.type())).toList();
     }
 
     @GetMapping("/{id}")
