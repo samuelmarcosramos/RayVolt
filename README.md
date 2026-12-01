@@ -18,6 +18,21 @@ visitors pay a deposit, and anyone who goes over the allowed time or damages a s
 **Concretization:** service pool (client: the company that owns the industrial complex; usage: work trips and
 security patrols between hubs inside the complex).
 
+## Running locally
+
+```
+docker compose up --build
+```
+
+The app opens at <http://localhost:3000> and asks for a login. No accounts are stored in the repository: set these
+variables in `.env` (never committed) before the first start, and the backend creates that admin account once.
+
+| Variable | What |
+|---|---|
+| `RAYVOLT_ADMIN_EMAIL` | Email of the first admin account |
+| `RAYVOLT_ADMIN_PASSWORD` | Its password |
+| `RAYVOLT_JWT_SECRET` | Key that signs login tokens: `openssl rand -base64 32`. Without it, a random key is used and everyone must log in again after a restart |
+
 ## Project team
 
 | Name | Student no. | Role |

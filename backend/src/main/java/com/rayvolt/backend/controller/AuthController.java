@@ -1,0 +1,39 @@
+package com.rayvolt.backend.controller;
+
+import com.rayvolt.backend.model.CurrentUser;
+import com.rayvolt.backend.model.LoginResponse;
+import com.rayvolt.backend.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+    private final AuthService service;
+
+    public AuthController(AuthService service) { this.service = service; }
+
+    public record LoginRequest(@NotBlank String email, @NotBlank String password) { }
+
+    @PostMapping("/login")
+    @Operation(summary = "Log in", description = "Returns a bearer token valid for 8 hours and the user with "
+            + "their role. Returns 401 \"Invalid email or password\" for a wrong email or password, and 401 "
+            + "\"This account has expired\" when the account end date has passed. Logging out is done by "
+            + "discarding the token.")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return service.login(request.email(), request.password());
+    }
+
+    @GetMapping("/me")
+    @SecurityRequirement(name = "bearer")
+    @Operation(summary = "Current user", description = "Returns the logged-in user. Returns 401 without a "
+            + "valid token or when the account has expired.")
+    public CurrentUser me(@AuthenticationPrincipal Jwt jwt) {
+        return CurrentUser.from(service.current(Long.valueOf(jwt.getSubject())));
+    }
+}

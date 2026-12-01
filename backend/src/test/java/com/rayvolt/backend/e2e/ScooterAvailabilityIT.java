@@ -5,6 +5,9 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.repository.UserAccountRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -30,6 +33,8 @@ class ScooterAvailabilityIT {
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");
 
     @LocalServerPort private int port;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder passwords;
     @Autowired private JdbcClient jdbc;
 
     public static class NoAnimations implements OptionsFactory {
@@ -61,7 +66,7 @@ class ScooterAvailabilityIT {
         Long otherHub = addScooter("Standard", 2, "AVAILABLE", 90);
         Long unknown = addScooter("Cargo", 1, "AVAILABLE", null);
 
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.USER, users, passwords);
         findAvailabilityPage(page);
         page.getByLabel("Hub").selectOption("1");
 
@@ -87,7 +92,7 @@ class ScooterAvailabilityIT {
     void userSeesEmptyStateWhenNoScootersMatch(Page page) {
         addScooter("Standard", 2, "AVAILABLE", 100);
 
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.USER, users, passwords);
         findAvailabilityPage(page);
         page.getByLabel("Hub").selectOption("2");
         page.getByLabel("Scooter type").selectOption("Cargo");

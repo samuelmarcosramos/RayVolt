@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../auth/useAuth'
 import Logo from '../reusable/Logo'
 import './Navbar.css'
 
@@ -37,6 +38,8 @@ function Navbar() {
   const [cycle, setCycle] = useState(0)
   const [widths, setWidths] = useState({ word: 0, tagline: 0 })
   const [theme, setTheme] = useState<Theme>(currentTheme)
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const word = useRef<HTMLSpanElement>(null)
   const tagline = useRef<HTMLSpanElement>(null)
   const phase = PHASES[step].phase
@@ -72,6 +75,11 @@ function Navbar() {
     setTheme(nextTheme)
   }
 
+  const logOut = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   const showTagline = phase === 'tagline'
   const width = showTagline ? widths.tagline : widths.word
 
@@ -87,24 +95,34 @@ function Navbar() {
           </span>
         </span>
       </Link>
-      <nav aria-label="Main">
-        <ul className="nav-links">
-          <li>
-            <NavLink to="/" end>
-              Home
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to="/availability">Find a scooter</NavLink>
-          </li>
-          <li>
-            <NavLink to="/fleet">Fleet</NavLink>
-          </li>
-          <li>
-            <NavLink to="/hubs">Hubs</NavLink>
-          </li>
-        </ul>
-      </nav>
+      {user && (
+        <nav aria-label="Main">
+          <ul className="nav-links">
+            <li>
+              <NavLink to="/" end>
+                Home
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/availability">Find a scooter</NavLink>
+            </li>
+            <li>
+              <NavLink to="/fleet">Fleet</NavLink>
+            </li>
+            <li>
+              <NavLink to="/hubs">Hubs</NavLink>
+            </li>
+          </ul>
+        </nav>
+      )}
+      {user && (
+        <div className="session">
+          <span className="session-user">{user.name}</span>
+          <button type="button" className="logout" onClick={logOut}>
+            Log out
+          </button>
+        </div>
+      )}
       <button type="button" className="theme-toggle" aria-label={`Switch to ${nextTheme} theme`} onClick={toggleTheme}>
         {theme === 'dark' ? (
           <svg viewBox="0 0 24 24" aria-hidden="true">

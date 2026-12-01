@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
+
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
@@ -19,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(FleetController.class)
+@ImportApiSecurity
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;

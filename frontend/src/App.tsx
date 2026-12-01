@@ -1,9 +1,11 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import RequireAuth from './auth/RequireAuth'
 import ScooterAvailabilityPage from './components/availability/ScooterAvailabilityPage'
 import FleetPage from './components/fleet/FleetPage'
 import HomePage from './components/home/HomePage'
 import HubsPage from './components/hubs/HubsPage'
 import Navbar from './components/layout/Navbar'
+import LoginPage from './components/login/LoginPage'
 import './App.css'
 
 function App() {
@@ -12,10 +14,14 @@ function App() {
       <Navbar />
       <main className="content">
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/availability" element={<ScooterAvailabilityPage />} />
-          <Route path="/fleet" element={<FleetPage />} />
-          <Route path="/hubs" element={<HubsPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/availability" element={<ScooterAvailabilityPage />} />
+            <Route path="/fleet" element={<FleetPage />} />
+            <Route path="/hubs" element={<HubsPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       <footer className="footer">
