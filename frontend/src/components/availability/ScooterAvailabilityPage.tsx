@@ -1,189 +1,151 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getAvailableScooters, type AvailableScooter } from '../../api/availabilityService'
 import { getHubs, type Hub } from '../../api/hubService'
+import { batteryColor } from '../../utils/fleet'
+import SiteMap, { type MapHub } from '../reusable/SiteMap'
 import './ScooterAvailabilityPage.css'
 
-type RequestState = 'idle' | 'loading' | 'ready' | 'error'
+const TYPE_FILTERS = ['All', 'Standard', 'Cargo', 'Patrol']
 
-const SCOOTER_TYPES = ['Standard', 'Cargo', 'Patrol']
-const DEFAULT_MINIMUM_BATTERY_PERCENT = 10
-
-function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError'
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unexpected service error.'
+function isOfType(scooter: AvailableScooter, type: string) {
+  return type === 'All' || scooter.type.toLowerCase() === type.toLowerCase()
 }
 
 function ScooterAvailabilityPage() {
   const [hubs, setHubs] = useState<Hub[]>([])
-  const [hubState, setHubState] = useState<RequestState>('loading')
-  const [hubError, setHubError] = useState('')
-  const [selectedHubId, setSelectedHubId] = useState('')
-  const [selectedType, setSelectedType] = useState('')
   const [scooters, setScooters] = useState<AvailableScooter[]>([])
-  const [searchState, setSearchState] = useState<RequestState>('idle')
-  const [searchError, setSearchError] = useState('')
-  const availabilityRequest = useRef<AbortController | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [selectedType, setSelectedType] = useState('All')
+  const [selectedHubId, setSelectedHubId] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    void getHubs(controller.signal)
-      .then((availableHubs) => {
-        setHubs(availableHubs)
-        setHubState('ready')
+    Promise.all([getHubs(controller.signal), getAvailableScooters(controller.signal)])
+      .then(([loadedHubs, loadedScooters]) => {
+        setHubs(loadedHubs)
+        setScooters(loadedScooters)
       })
-      .catch((error: unknown) => {
-        if (!isAbortError(error)) {
-          setHubError(errorMessage(error))
-          setHubState('error')
-        }
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true)
       })
-
     return () => controller.abort()
   }, [])
 
-  useEffect(
-    () => () => {
-      availabilityRequest.current?.abort()
-    },
-    [],
+  const scootersOfType = useMemo(
+    () => scooters.filter((scooter) => isOfType(scooter, selectedType)),
+    [scooters, selectedType],
   )
 
-  const searchScooters = (hubId: string, type: string) => {
-    availabilityRequest.current?.abort()
-    setScooters([])
-    setSearchError('')
+  const mapHubs: MapHub[] = useMemo(
+    () =>
+      hubs.flatMap((hub) =>
+        {
+          if (hub.lat === null || hub.lon === null) return []
+          const count = scootersOfType.filter((scooter) => scooter.hubId === hub.id).length
+          return [
+            {
+              id: hub.id,
+              name: hub.name,
+              lat: hub.lat,
+              lon: hub.lon,
+              count,
+              countLabel: `${count} available ${count === 1 ? 'scooter' : 'scooters'}`,
+            },
+          ]
+        },
+      ),
+    [hubs, scootersOfType],
+  )
 
-    if (!hubId) {
-      setSearchState('idle')
-      return
-    }
+  const selectedHub = hubs.find((hub) => hub.id === selectedHubId) ?? null
+  const hubScooters = scootersOfType.filter((scooter) => scooter.hubId === selectedHubId)
 
-    const controller = new AbortController()
-    availabilityRequest.current = controller
-    setSearchState('loading')
-    void getAvailableScooters(hubId, type, controller.signal)
-      .then((availableScooters) => {
-        setScooters(availableScooters)
-        setSearchState('ready')
-      })
-      .catch((error: unknown) => {
-        if (!isAbortError(error)) {
-          setSearchError(errorMessage(error))
-          setSearchState('error')
-        }
-      })
-  }
+  const typeCount = (type: string) => scooters.filter((scooter) => isOfType(scooter, type)).length
 
-  const handleHubChange = (hubId: string) => {
-    setSelectedHubId(hubId)
-    searchScooters(hubId, selectedType)
-  }
-
-  const handleTypeChange = (type: string) => {
-    setSelectedType(type)
-    searchScooters(selectedHubId, type)
-  }
-
-  const retrySearch = () => searchScooters(selectedHubId, selectedType)
+  const panel = (
+    <aside className="ride-panel" aria-live="polite">
+      {selectedHub === null ? (
+        <div className="ride-panel-hint">
+          <h2>Choose a hub</h2>
+          <p>Tap a hub on the map to see its available scooters.</p>
+        </div>
+      ) : (
+        <>
+          <header className="ride-panel-header">
+            <h2>{selectedHub.name}</h2>
+            <span className="ride-panel-count">
+              {hubScooters.length} available
+              {selectedType === 'All' ? '' : ` · ${selectedType}`}
+            </span>
+          </header>
+          {hubScooters.length === 0 ? (
+            <p className="ride-panel-empty">No scooters of this type here right now.</p>
+          ) : (
+            <ul className="ride-list" aria-label={`Available scooters at ${selectedHub.name}`}>
+              {hubScooters.map((scooter) => {
+                const battery = scooter.batteryPercent ?? 0
+                return (
+                  <li className="ride-scooter" key={scooter.id}>
+                    <div className="ride-scooter-info">
+                      <span className="ride-scooter-id">#{scooter.id}</span>
+                      <span className="ride-scooter-type">{scooter.type}</span>
+                    </div>
+                    <span className="ride-battery">
+                      <span className="ride-battery-bar" aria-hidden="true">
+                        <span style={{ width: `${battery}%`, background: batteryColor(battery) }} />
+                      </span>
+                      {scooter.batteryPercent === null ? 'Unknown' : `${battery}%`}
+                    </span>
+                    <button className="ride-book" type="button" disabled>
+                      Book
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
+      )}
+      <p className="ride-panel-note">
+        Only scooters with at least 10% battery are shown.
+      </p>
+    </aside>
+  )
 
   return (
     <section className="availability" aria-labelledby="availability-title">
-      <p className="eyebrow">Move your workplace forward</p>
-      <h1 id="availability-title">Find your ride.</h1>
-      <p className="intro">
-        Choose a hub and find an available scooter with the range you need.
-      </p>
-
-      <div className="availability-panel">
-        <div className="availability-fields">
-          <label className="availability-field">
-            <span>Hub</span>
-            <select
-              aria-label="Hub"
-              disabled={hubState !== 'ready' || hubs.length === 0}
-              onChange={(event) => handleHubChange(event.target.value)}
-              value={selectedHubId}
-            >
-              <option value="">
-                {hubState === 'loading' ? 'Loading hubs...' : 'Choose a hub'}
-              </option>
-              {hubs.map((hub) => (
-                <option key={hub.id} value={hub.id}>
-                  {hub.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="availability-field">
-            <span>Scooter type</span>
-            <select
-              aria-label="Scooter type"
-              disabled={hubState !== 'ready' || hubs.length === 0}
-              onChange={(event) => handleTypeChange(event.target.value)}
-              value={selectedType}
-            >
-              <option value="">Any type</option>
-              {SCOOTER_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </label>
+      <header className="ride-header">
+        <div className="ride-heading">
+          <p className="eyebrow">Move your workplace forward</p>
+          <h1 id="availability-title">Find your ride.</h1>
+          <p className="intro">Pick a hub on the map to see the scooters you can ride from there.</p>
         </div>
 
-        <p className="availability-hint">
-          Showing available scooters with at least {DEFAULT_MINIMUM_BATTERY_PERCENT}% battery.
-        </p>
-
-        {hubState === 'loading' && (
-          <p className="availability-message" role="status">Loading hubs...</p>
-        )}
-        {hubState === 'error' && (
-          <p className="availability-message availability-error" role="alert">
-            Could not load hubs: {hubError}
-          </p>
-        )}
-        {hubState === 'ready' && hubs.length === 0 && (
-          <p className="availability-message" role="status">No hubs are available yet.</p>
-        )}
-        {searchState === 'loading' && (
-          <p className="availability-message" role="status">Finding available scooters...</p>
-        )}
-        {searchState === 'error' && (
-          <div className="availability-error-row">
-            <p className="availability-message availability-error" role="alert">
-              Could not load scooters: {searchError}
-            </p>
-            <button className="availability-retry" onClick={retrySearch} type="button">
-              Try again
+        <div className="ride-filters" role="group" aria-label="Filter by scooter type">
+          {TYPE_FILTERS.map((type) => (
+            <button
+              key={type}
+              type="button"
+              className="ride-filter"
+              aria-pressed={selectedType === type}
+              onClick={() => setSelectedType(type)}
+            >
+              {type}
+              <span className="ride-filter-count">{typeCount(type)}</span>
             </button>
-          </div>
-        )}
-        {searchState === 'ready' && scooters.length === 0 && (
-          <p className="availability-message" role="status">
-            No scooters available at this hub.
-          </p>
-        )}
-        {searchState === 'ready' && scooters.length > 0 && (
-          <ul className="availability-list" aria-label="Available scooters">
-            {scooters.map((scooter) => (
-              <li className="availability-scooter" key={scooter.id}>
-                <div>
-                  <span className="availability-scooter-id">Scooter #{scooter.id}</span>
-                  <span className="availability-scooter-type">{scooter.type}</span>
-                </div>
-                <span className="availability-battery">
-                  {scooter.batteryPercent === null ? 'Unknown' : `${scooter.batteryPercent}%`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+          ))}
+        </div>
+      </header>
+
+      {loadError && (
+        <p className="error-message" role="alert">
+          Could not load the hubs and scooters. Try again later.
+        </p>
+      )}
+
+      <div className="ride-layout">
+        <SiteMap hubs={mapHubs} selectedHubId={selectedHubId} onSelect={setSelectedHubId} />
+        {panel}
       </div>
     </section>
   )

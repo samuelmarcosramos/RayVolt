@@ -26,6 +26,7 @@ class HubPageIT {
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Hubs").setExact(true)).click();
         assertThat(page).hasURL("http://localhost:" + port + "/hubs");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add hub")).click();
         page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill("Browser gate");
         page.getByLabel("Department").fill("Security");
         page.getByLabel("Capacity").fill("3");
@@ -47,7 +48,8 @@ class HubPageIT {
         page.getByLabel("Department").fill("Logistics");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save hub")).click();
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Hub saved.");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Refresh hubs")).click();
+        page.navigate("http://localhost:" + port + "/");
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Hubs").setExact(true)).click();
         assertThat(page.getByText("Updated browser gate", new Page.GetByTextOptions().setExact(true))).isVisible();
         assertThat(page.getByText("Logistics · Capacity: 2")).isVisible();
     }

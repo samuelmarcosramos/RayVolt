@@ -163,6 +163,80 @@ class FleetDashboardIT {
                 .not().isVisible();
     }
 
+    @Test
+    @Tag("PT-426")
+    void mapViewShowsTheFourHubs(Page page) {
+        openFleetMap(page);
+        for (String hub : new String[] {"Main Gate", "Production Hall", "Warehouse", "Security Post"}) {
+            assertThat(mapHub(page, hub)).isVisible();
+        }
+    }
+
+    @Test
+    @Tag("PT-426")
+    void scooterOnTheMoveIsADotThatMovesAndTurnsRedOnFault(Page page) {
+        Long moving = addScooterAtMainGate();
+        Long parked = addScooterAtMainGate();
+        telemetry.record(reading(moving, Instant.now(), 70, PositionStatus.MOVING, 40.6090, -8.7170));
+        telemetry.record(reading(parked, Instant.now(), 70, PositionStatus.AT_HUB, 40.6108, -8.7175));
+        openFleetMap(page);
+        Locator dots = siteMap(page).locator(".map-scooter");
+        assertThat(dots).hasCount(1);
+        String before = dots.getAttribute("d");
+
+        telemetry.record(reading(moving, Instant.now().plusSeconds(1), 69, PositionStatus.MOVING, 40.6070, -8.7170));
+        assertThat(dots).not().hasAttribute("d", before);
+        dots.hover();
+        assertThat(page.locator(".leaflet-tooltip")).hasText("#" + moving + " · 69% · On the move");
+
+        telemetry.record(faulty(reading(moving, Instant.now().plusSeconds(2), 69, PositionStatus.MOVING, 40.6070, -8.7170)));
+        assertThat(siteMap(page).locator(".map-scooter--alert")).hasCount(1);
+    }
+
+    @Test
+    @Tag("PT-426")
+    void scooterLeavingAHubIsNoLongerCountedOnItsBadge(Page page) {
+        Long leaving = addScooterAtMainGate();
+        addScooterAtMainGate();
+        telemetry.record(reading(leaving, Instant.now(), 70, PositionStatus.AT_HUB, 40.6108, -8.7175));
+        openFleetMap(page);
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 2 scooters");
+
+        telemetry.record(reading(leaving, Instant.now().plusSeconds(1), 70, PositionStatus.MOVING, 40.6090, -8.7170));
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 1 scooter");
+        assertThat(siteMap(page).locator(".map-scooter")).hasCount(1);
+    }
+
+    @Test
+    @Tag("PT-426")
+    void clickingAHubOnTheMapShowsOnlyItsScooters(Page page) {
+        Long atMainGate = addScooter("Standard", 1, "AVAILABLE");
+        Long atWarehouse = addScooter("Cargo", 3, "AVAILABLE");
+        openFleetMap(page);
+
+        mapHub(page, "Warehouse").click();
+        assertThat(scooterRow(page, atWarehouse)).isVisible();
+        assertThat(scooterRow(page, atMainGate)).not().isVisible();
+
+        mapHub(page, "Warehouse").click();
+        assertThat(scooterRow(page, atMainGate)).isVisible();
+    }
+
+    private void openFleetMap(Page page) {
+        openFleetPage(page);
+        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Fleet view"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Map").setExact(true))
+                .click();
+    }
+
+    private Locator siteMap(Page page) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"));
+    }
+
+    private Locator mapHub(Page page, String hub) {
+        return siteMap(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(hub));
+    }
+
     private void openFleetPage(Page page) {
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();

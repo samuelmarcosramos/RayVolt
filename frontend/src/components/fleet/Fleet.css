@@ -179,85 +179,6 @@
   font-weight: 800;
 }
 
-.fleet-intro {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-.fleet-intro-stage {
-  position: relative;
-  color: var(--primary);
-  opacity: 0;
-}
-
-.fleet-intro-body,
-.fleet-intro-logo {
-  width: 100%;
-  height: 100%;
-}
-
-.fleet-intro-ring {
-  position: absolute;
-  box-sizing: border-box;
-  border: solid currentColor;
-  border-radius: 50%;
-}
-
-.fleet-intro-flier {
-  position: absolute;
-  display: block;
-  white-space: nowrap;
-}
-
-.fleet-intro-spoke {
-  position: absolute;
-  top: 50%;
-  left: -1px;
-  right: -1px;
-  translate: 0 -50%;
-  background: currentColor;
-  opacity: 0;
-}
-
-.fleet h1 span {
-  display: inline-block;
-}
-
-.fleet--intro .fleet-letter,
-.fleet--intro .fleet-e,
-.fleet--intro .live,
-.fleet--intro > :not(.page-header, .fleet-intro) {
-  opacity: 0;
-}
-
-.fleet--entered .live,
-.fleet--entered > :not(.page-header) {
-  animation: fade-up 0.5s ease-out both;
-}
-
-.fleet--entered > .summary {
-  animation-delay: 0.05s;
-}
-
-.fleet--entered > .filters {
-  animation-delay: 0.15s;
-}
-
-.fleet--entered > .table-wrap {
-  animation-delay: 0.25s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fleet--entered .live,
-  .fleet--entered > :not(.page-header) {
-    animation: none;
-  }
-}
-
 .hub-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
@@ -320,4 +241,17 @@
   .hub-card:hover {
     transform: none;
   }
+}
+
+.view-switch {
+  align-self: center;
+  margin-bottom: 0;
+}
+
+.fleet-map {
+  margin-bottom: 1.5rem;
+}
+
+.fleet-map .site-map {
+  height: clamp(24rem, 60vh, 40rem);
 }

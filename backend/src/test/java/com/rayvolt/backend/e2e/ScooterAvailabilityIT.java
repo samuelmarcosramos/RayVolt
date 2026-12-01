@@ -63,10 +63,10 @@ class ScooterAvailabilityIT {
 
         page.navigate("http://localhost:" + port + "/");
         findAvailabilityPage(page);
-        page.getByLabel("Hub").selectOption("1");
+        pickHub(page, "Main Gate");
 
         Locator scooters = page.getByRole(AriaRole.LIST,
-                new Page.GetByRoleOptions().setName("Available scooters"));
+                new Page.GetByRoleOptions().setName("Available scooters at Main Gate"));
         assertThat(scooters).containsText("#" + standard);
         assertThat(scooters).containsText("Standard");
         assertThat(scooters).containsText("#" + patrol);
@@ -77,7 +77,7 @@ class ScooterAvailabilityIT {
         assertThat(scooters).not().containsText("#" + inUse);
         assertThat(scooters).not().containsText("#" + otherHub);
 
-        page.getByLabel("Scooter type").selectOption("Patrol");
+        pickType(page, "Patrol");
         assertThat(scooters).containsText("#" + patrol);
         assertThat(scooters).containsText("50%");
         assertThat(scooters).not().containsText("#" + standard);
@@ -89,16 +89,70 @@ class ScooterAvailabilityIT {
 
         page.navigate("http://localhost:" + port + "/");
         findAvailabilityPage(page);
-        page.getByLabel("Hub").selectOption("2");
-        page.getByLabel("Scooter type").selectOption("Cargo");
+        pickHub(page, "Production Hall");
+        pickType(page, "Cargo");
 
-        assertThat(page.getByText("No scooters available at this hub.", new Page.GetByTextOptions().setExact(true)))
+        assertThat(page.getByText("No scooters of this type here right now.", new Page.GetByTextOptions().setExact(true)))
                 .isVisible();
+    }
+
+    @Test
+    @Tag("PT-426")
+    void mapShowsTheFourHubsWithAvailableScootersOfTheChosenType(Page page) {
+        addScooter("Standard", 1, "AVAILABLE", 80);
+        addScooter("Patrol", 1, "AVAILABLE", 80);
+        addScooter("Patrol", 1, "IN_USE", 80);
+
+        page.navigate("http://localhost:" + port + "/");
+        findAvailabilityPage(page);
+        for (String hub : new String[] {"Production Hall", "Warehouse", "Security Post"}) {
+            assertThat(mapHub(page, hub)).isVisible();
+        }
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 2 available scooters");
+
+        pickType(page, "Patrol");
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 1 available scooter");
+    }
+
+    @Test
+    @Tag("PT-426")
+    void mapNeverShowsWhereScootersInUseAre(Page page) {
+        Long inUse = addScooter("Standard", 1, "IN_USE", null);
+        jdbc.sql("""
+                INSERT INTO scooter_state
+                    (scooter_id, reading_at, received_at, battery, locked, speed_kmh, hub_id, lat, lon,
+                     position_status, fault, odometer_km)
+                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 70, false, 15, NULL, 40.6090, -8.7170,
+                        'MOVING', false, 0)
+                """).param("id", inUse).update();
+
+        page.navigate("http://localhost:" + port + "/");
+        findAvailabilityPage(page);
+        assertThat(mapHub(page, "Main Gate")).isVisible();
+        assertThat(siteMap(page).locator(".map-scooter")).hasCount(0);
+    }
+
+    private Locator siteMap(Page page) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"));
+    }
+
+    private Locator mapHub(Page page, String name) {
+        return siteMap(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name));
     }
 
     private void findAvailabilityPage(Page page) {
         page.getByRole(AriaRole.NAVIGATION, new Page.GetByRoleOptions().setName("Main"))
                 .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Find a scooter").setExact(true))
+                .click();
+    }
+
+    private void pickHub(Page page, String name) {
+        mapHub(page, name).click();
+    }
+
+    private void pickType(Page page, String type) {
+        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Filter by scooter type"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(type))
                 .click();
     }
 

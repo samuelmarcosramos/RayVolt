@@ -120,9 +120,19 @@ class FleetServiceTest {
     }
 
     @Test
+    @Tag("PT-426")
+    void availableScooterSearchWithoutHubSearchesEveryHub() {
+        AvailableScooter available = new AvailableScooter(7L, "Cargo", hub, ScooterStatus.AVAILABLE, 50);
+        when(scooters.findAvailable(null, "", 10)).thenReturn(List.of(available));
+
+        assertThat(service.findAvailable(null, null)).containsExactly(available);
+    }
+
+    @Test
     @Tag("PT-14")
     void availableScooterSearchRejectsInvalidFilters() {
         assertThatThrownBy(() -> service.findAvailable(0L, null)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.findAvailable(-1L, null)).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> service.findAvailable(hub, " ")).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> service.findAvailable(hub, "Foo")).isInstanceOf(BadRequestException.class);
         verifyNoInteractions(scooters);

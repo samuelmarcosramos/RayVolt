@@ -120,6 +120,9 @@ abstract class FleetRepositoryContract {
                 .extracting(AvailableScooter::id).containsExactlyInAnyOrder(atThreshold.getId(), otherType.getId());
         assertThat(service.findAvailable(otherHub, null))
                 .extracting(AvailableScooter::id).containsExactly(otherHubScooter.getId());
+        assertThat(service.findAvailable(null, null))
+                .extracting(AvailableScooter::id)
+                .containsExactlyInAnyOrder(atThreshold.getId(), otherType.getId(), otherHubScooter.getId());
     }
 
     @Test
