@@ -43,10 +43,20 @@
   "*TripRiderTest*": [
     "PT-16"
   ],
-  "*TripBookingTest*": [
+  "*DepositServiceTest*": [
     "PT-16"
   ],
-  "*DepositServiceTest*": [
+  "com.rayvolt.backend.service.BookingServiceTest": [
+    "PT-15"
+  ],
+  "com.rayvolt.backend.service.BookingExpiryJobTest": [
+    "PT-15"
+  ],
+  "com.rayvolt.backend.controller.BookingControllerTest": [
+    "PT-15"
+  ],
+  "com.rayvolt.backend.model.TripBookingTest": [
+    "PT-15",
     "PT-16"
   ]
 }
