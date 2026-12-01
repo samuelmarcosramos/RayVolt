@@ -1,6 +1,7 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.config.ImportApiSecurity;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
@@ -18,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(TripController.class)
 @ImportApiSecurity
+@WithMockUser(roles = "USER")
 @Tag("PT-17")
 class TripControllerTest {
     @Autowired MockMvc mvc;

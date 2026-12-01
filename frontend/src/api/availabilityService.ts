@@ -1,3 +1,5 @@
+import { authFetch } from './http'
+
 export type AvailableScooter = {
   id: number
   type: string
@@ -21,7 +23,7 @@ async function getJson<T>(
   signal: AbortSignal,
   isExpectedData: (value: unknown) => value is T,
 ): Promise<T> {
-  const response = await fetch(url, { signal })
+  const response = await authFetch(url, { signal })
   if (!response.ok) {
     throw new Error(`The service responded with HTTP ${response.status}.`)
   }

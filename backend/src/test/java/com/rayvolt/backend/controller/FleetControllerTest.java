@@ -1,6 +1,7 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.config.ImportApiSecurity;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
@@ -22,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(FleetController.class)
 @ImportApiSecurity
+@WithMockUser(roles = "OPERATOR")
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;

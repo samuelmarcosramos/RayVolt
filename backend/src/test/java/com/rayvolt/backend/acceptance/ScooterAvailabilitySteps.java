@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -60,13 +61,14 @@ public class ScooterAvailabilitySteps {
 
     @When("the user searches hub {string} without a type")
     void searchHubWithoutType(String name) throws Exception {
-        result = mvc.perform(get("/api/scooters/available").param("hubId", String.valueOf(hubId(name))));
+        result = mvc.perform(get("/api/scooters/available").with(user("worker").roles("USER"))
+                .param("hubId", String.valueOf(hubId(name))));
     }
 
     @When("the user searches hub {string} for {string} scooters")
     void searchHubByType(String name, String type) throws Exception {
         Long hubId = hubId(name);
-        result = mvc.perform(get("/api/scooters/available")
+        result = mvc.perform(get("/api/scooters/available").with(user("worker").roles("USER"))
                         .param("hubId", String.valueOf(hubId))
                         .param("type", type));
     }

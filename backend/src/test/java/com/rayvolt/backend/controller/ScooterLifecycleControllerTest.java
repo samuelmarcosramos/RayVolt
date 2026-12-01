@@ -1,6 +1,7 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.config.ImportApiSecurity;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.model.*;
@@ -19,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ScooterLifecycleController.class)
 @ImportApiSecurity
+@WithMockUser(roles = "OPERATOR")
 @Tag("PT-34")
 class ScooterLifecycleControllerTest {
     @Autowired private MockMvc mvc;

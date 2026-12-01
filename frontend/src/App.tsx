@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { rolesFor } from './auth/access'
 import RequireAuth from './auth/RequireAuth'
 import RequireRole from './auth/RequireRole'
 import ScooterAvailabilityPage from './components/availability/ScooterAvailabilityPage'
@@ -19,10 +20,10 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<HomePage />} />
-            <Route path="/availability" element={<ScooterAvailabilityPage />} />
-            <Route path="/fleet" element={<FleetPage />} />
-            <Route path="/hubs" element={<HubsPage />} />
-            <Route path="/users" element={<RequireRole roles={['ADMIN']}><UsersPage /></RequireRole>} />
+            <Route path="/availability" element={<RequireRole roles={rolesFor('/availability')}><ScooterAvailabilityPage /></RequireRole>} />
+            <Route path="/fleet" element={<RequireRole roles={rolesFor('/fleet')}><FleetPage /></RequireRole>} />
+            <Route path="/hubs" element={<RequireRole roles={rolesFor('/hubs')}><HubsPage /></RequireRole>} />
+            <Route path="/users" element={<RequireRole roles={rolesFor('/users')}><UsersPage /></RequireRole>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

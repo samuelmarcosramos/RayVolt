@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import type { Role } from '../../api/authService'
 import { changeRole, createAccount, listAccounts, ROLE_LABELS } from '../../api/userService'
 import type { Account } from '../../api/userService'
-import { useAuth } from '../../auth/useAuth'
 import './UsersPage.css'
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
@@ -13,7 +12,6 @@ function byName(a: Account, b: Account) {
 }
 
 export default function UsersPage() {
-  const { token } = useAuth()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -21,17 +19,15 @@ export default function UsersPage() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    if (!token) return
     const controller = new AbortController()
-    listAccounts(token, controller.signal)
+    listAccounts(controller.signal)
       .then(list => setAccounts([...list].sort(byName)))
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [token])
+  }, [])
 
   async function run(action: () => Promise<Account>, done: string): Promise<boolean> {
-    if (!token) return false
     setSaving(true)
     setError('')
     setMessage('')
@@ -53,7 +49,7 @@ export default function UsersPage() {
     const form = event.currentTarget
     const data = new FormData(form)
     const endDate = String(data.get('endDate') ?? '')
-    const created = await run(() => createAccount(token!, {
+    const created = await run(() => createAccount({
       name: String(data.get('name')),
       email: String(data.get('email')),
       password: String(data.get('password')),
@@ -92,7 +88,7 @@ export default function UsersPage() {
       </div>
       <label>Role
         <select aria-label={`Role for ${account.email}`} value={account.role} disabled={saving}
-          onChange={event => run(() => changeRole(token!, account.id, event.target.value as Role),
+          onChange={event => run(() => changeRole(account.id, event.target.value as Role),
             `Role of ${account.name} changed. It applies at their next login.`)}>
           {ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
         </select>

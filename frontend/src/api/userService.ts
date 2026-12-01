@@ -1,4 +1,5 @@
 import type { Role } from './authService'
+import { authFetch } from './http'
 
 export type Account = { id: number; name: string; email: string; role: Role; endDate: string | null }
 
@@ -12,11 +13,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: 'Admin',
 }
 
-async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: { ...init.headers, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-  })
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await authFetch(path, { ...init, headers: { ...init.headers, 'Content-Type': 'application/json' } })
   if (!response.ok) {
     let detail = ''
     try {
@@ -29,14 +27,14 @@ async function request<T>(token: string, path: string, init: RequestInit = {}): 
   return response.json() as Promise<T>
 }
 
-export function listAccounts(token: string, signal?: AbortSignal): Promise<Account[]> {
-  return request(token, '/api/users', { signal })
+export function listAccounts(signal?: AbortSignal): Promise<Account[]> {
+  return request('/api/users', { signal })
 }
 
-export function createAccount(token: string, account: NewAccount): Promise<Account> {
-  return request(token, '/api/users', { method: 'POST', body: JSON.stringify(account) })
+export function createAccount(account: NewAccount): Promise<Account> {
+  return request('/api/users', { method: 'POST', body: JSON.stringify(account) })
 }
 
-export function changeRole(token: string, id: number, role: Role): Promise<Account> {
-  return request(token, `/api/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) })
+export function changeRole(id: number, role: Role): Promise<Account> {
+  return request(`/api/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) })
 }

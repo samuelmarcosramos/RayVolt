@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { authFetch } from '../../api/http'
 import './HubsPage.css'
 
 type Hub = { id: number; name: string; department: string; capacity: number; lat: number | null; lon: number | null }
@@ -15,7 +16,7 @@ export default function HubsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/hubs', { signal: controller.signal })
+    authFetch('/api/hubs', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Could not load hubs.')
         setHubs(await response.json())
@@ -33,7 +34,7 @@ export default function HubsPage() {
     setError('')
     setMessage('')
     try {
-      const response = await fetch(editing ? `/api/hubs/${editing.id}` : '/api/hubs', {
+      const response = await authFetch(editing ? `/api/hubs/${editing.id}` : '/api/hubs', {
         method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: data.get('name'), department: data.get('department'),
