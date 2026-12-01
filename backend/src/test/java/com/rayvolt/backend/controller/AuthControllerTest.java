@@ -96,10 +96,19 @@ class AuthControllerTest {
     @Test
     void meReturnsTheUserNamedByTheToken() throws Exception {
         when(service.current(5L)).thenReturn(user());
-        mvc.perform(get("/api/auth/me").with(jwt().jwt(token -> token.subject("5"))))
+        mvc.perform(get("/api/auth/me").with(jwt().jwt(token -> token.subject("5").claim("role", "OPERATOR"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(5))
                 .andExpect(jsonPath("$.email").value("ana@valdren.example"))
                 .andExpect(jsonPath("$.role").value("OPERATOR"));
+    }
+
+    @Test
+    @Tag("PT-10")
+    void meKeepsTheTokenRoleUntilTheNextLoginAfterARoleChange() throws Exception {
+        when(service.current(5L)).thenReturn(user());
+        mvc.perform(get("/api/auth/me").with(jwt().jwt(token -> token.subject("5").claim("role", "USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("USER"));
     }
 }

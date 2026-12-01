@@ -2,6 +2,9 @@ package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.model.CurrentUser;
 import com.rayvolt.backend.model.LoginResponse;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.service.TokenService;
 import com.rayvolt.backend.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -31,9 +34,12 @@ public class AuthController {
 
     @GetMapping("/me")
     @SecurityRequirement(name = "bearer")
-    @Operation(summary = "Current user", description = "Returns the logged-in user. Returns 401 without a "
-            + "valid token or when the account has expired.")
+    @Operation(summary = "Current user", description = "Returns the logged-in user with the role of their "
+            + "token: a role changed by an admin shows from the next login. Returns 401 without a valid token or "
+            + "when the account has expired.")
     public CurrentUser me(@AuthenticationPrincipal Jwt jwt) {
-        return CurrentUser.from(service.current(Long.valueOf(jwt.getSubject())));
+        UserAccount user = service.current(Long.valueOf(jwt.getSubject()));
+        Role tokenRole = Role.valueOf(jwt.getClaimAsString(TokenService.ROLE_CLAIM));
+        return new CurrentUser(user.getId(), user.getName(), user.getEmail(), tokenRole);
     }
 }

@@ -39,6 +39,13 @@ public class UserAccount {
         return endDate == null || !day.isAfter(endDate);
     }
 
+    public void changeRole(Role newRole) {
+        if (newRole == null) {
+            throw new IllegalArgumentException("Role is required");
+        }
+        this.role = newRole;
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getEmail() { return email; }

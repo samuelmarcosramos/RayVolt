@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +22,7 @@ import java.io.IOException;
 
 @Configuration
 public class SecurityConfig {
+    public static final String ACCESS_DENIED = "Your role does not have access to this feature";
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
@@ -28,12 +30,15 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/auth/me").authenticated()
+                        .requestMatchers("/api/users/**").hasRole("ADMIN")
                         // PT-24 restricts the other endpoints by role.
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))
-                        .authenticationEntryPoint(SecurityConfig::unauthorized))
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(SecurityConfig::unauthorized));
+                        .authenticationEntryPoint(SecurityConfig::unauthorized)
+                        .accessDeniedHandler(SecurityConfig::forbidden))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(SecurityConfig::unauthorized)
+                        .accessDeniedHandler(SecurityConfig::forbidden));
         return http.build();
     }
 
@@ -53,10 +58,20 @@ public class SecurityConfig {
 
     static void unauthorized(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException exception) throws IOException {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        problem(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", AuthService.LOGIN_REQUIRED);
+    }
+
+    static void forbidden(HttpServletRequest request, HttpServletResponse response,
+            AccessDeniedException exception) throws IOException {
+        problem(response, HttpServletResponse.SC_FORBIDDEN, "Forbidden", ACCESS_DENIED);
+    }
+
+    private static void problem(HttpServletResponse response, int status, String title, String detail)
+            throws IOException {
+        response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\""
-                + AuthService.LOGIN_REQUIRED + "\"}");
+        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"" + title + "\",\"status\":" + status
+                + ",\"detail\":\"" + detail + "\"}");
     }
 }

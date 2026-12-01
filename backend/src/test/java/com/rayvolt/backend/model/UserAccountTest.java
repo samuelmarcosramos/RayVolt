@@ -37,4 +37,14 @@ class UserAccountTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new UserAccount("Ana", "a@b.c", "", Role.USER, null));
         assertThatIllegalArgumentException().isThrownBy(() -> new UserAccount("Ana", "a@b.c", "hash", null, null));
     }
+
+    @Test
+    @Tag("PT-10")
+    void roleCanBeChangedButNotCleared() {
+        UserAccount user = new UserAccount("Ana", "ana@valdren.example", "hash", Role.USER, null);
+        user.changeRole(Role.TECHNICIAN);
+        assertThat(user.getRole()).isEqualTo(Role.TECHNICIAN);
+        assertThatIllegalArgumentException().isThrownBy(() -> user.changeRole(null));
+        assertThat(user.getRole()).isEqualTo(Role.TECHNICIAN);
+    }
 }
