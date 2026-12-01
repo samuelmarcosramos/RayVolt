@@ -11,6 +11,7 @@ import java.time.Instant;
 public class Trip {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    private Long riderId;
     private Long scooterId;
     private Instant startedAt;
     private Long startHubId;
@@ -18,6 +19,9 @@ public class Trip {
     private int maxMinutes;
     private BigDecimal overtimeRate;
     private Instant endedAt;
+    private Instant cancelledAt;
+    private String cancellationReason;
+    private boolean unlockConfirmed;
     private Long endHubId;
     private Double endLat;
     private Double endLon;
@@ -43,8 +47,19 @@ public class Trip {
         this.overtimeRate = overtimeRate;
     }
 
+    public Trip(Long riderId, Long scooterId, Instant startedAt, Long startHubId, double startOdometerKm,
+            int maxMinutes, BigDecimal overtimeRate) {
+        this(scooterId, startedAt, startHubId, startOdometerKm, maxMinutes, overtimeRate);
+        if (riderId == null || riderId <= 0) {
+            throw new IllegalArgumentException("Rider ID must be positive");
+        }
+        this.riderId = riderId;
+    }
+
+    public Long getRiderId() { return riderId; }
+
     public void requireActive() {
-        if (endedAt != null) {
+        if (endedAt != null || cancelledAt != null) {
             throw new ConflictException("Trip has already ended");
         }
     }
@@ -66,6 +81,20 @@ public class Trip {
         kmRidden = state.getOdometerKm() - startOdometerKm;
     }
 
+    public void confirmUnlock() {
+        requireActive();
+        unlockConfirmed = true;
+    }
+
+    public void cancel(Instant now, String reason) {
+        requireActive();
+        cancelledAt = now;
+        cancellationReason = reason;
+    }
+
+    public Instant getCancelledAt() { return cancelledAt; }
+    public String getCancellationReason() { return cancellationReason; }
+    public boolean isUnlockConfirmed() { return unlockConfirmed; }
     public Long getId() { return id; }
     public Long getScooterId() { return scooterId; }
     public Instant getStartedAt() { return startedAt; }

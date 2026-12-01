@@ -26,8 +26,8 @@ class TripControllerTest {
         Trip trip = new Trip(7L, now.minusSeconds(60), 1L, 0, 30, BigDecimal.ONE);
         trip.end(now, new ScooterState(new TelemetryReading(7L, now, 80, false, 0,
                 null, 40, -8, PositionStatus.OUTSIDE_HUB, false), now), null);
-        when(service.end(3L)).thenReturn(trip);
-        mvc.perform(post("/api/trips/3/end")).andExpect(status().isOk())
+        when(service.endForRider(3L, 1L)).thenReturn(trip);
+        mvc.perform(post("/api/trips/3/end").principal(() -> "1")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.endedAt").value(now.toString()))
                 .andExpect(jsonPath("$.endLat").value(40))
                 .andExpect(jsonPath("$.kmRidden").value(0))
@@ -36,20 +36,20 @@ class TripControllerTest {
 
     @Test
     void unknownTripReturns404() throws Exception {
-        when(service.end(3L)).thenThrow(new NotFoundException("Trip not found"));
-        mvc.perform(post("/api/trips/3/end")).andExpect(status().isNotFound());
+        when(service.endForRider(3L, 1L)).thenThrow(new NotFoundException("Trip not found"));
+        mvc.perform(post("/api/trips/3/end").principal(() -> "1")).andExpect(status().isNotFound());
     }
 
     @Test
     void movingTelemetryReturns409WithARetryMessage() throws Exception {
-        when(service.end(3L)).thenThrow(new ConflictException("Wait for stationary telemetry before ending the trip"));
-        mvc.perform(post("/api/trips/3/end")).andExpect(status().isConflict())
+        when(service.endForRider(3L, 1L)).thenThrow(new ConflictException("Wait for stationary telemetry before ending the trip"));
+        mvc.perform(post("/api/trips/3/end").principal(() -> "1")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Wait for stationary telemetry before ending the trip"));
     }
 
     @Test
     void repeatedEndReturns409() throws Exception {
-        when(service.end(3L)).thenThrow(new ConflictException("Trip has already ended"));
-        mvc.perform(post("/api/trips/3/end")).andExpect(status().isConflict());
+        when(service.endForRider(3L, 1L)).thenThrow(new ConflictException("Trip has already ended"));
+        mvc.perform(post("/api/trips/3/end").principal(() -> "1")).andExpect(status().isConflict());
     }
 }
