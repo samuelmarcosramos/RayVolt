@@ -10,10 +10,10 @@
     "PT-16",
     "PT-17"
   ],
-  "com.rayvolt.backend.config.DevRideDataTest": [
+  "com.rayvolt.backend.controller.FleetControllerTest": [
     "PT-16"
   ],
-  "com.rayvolt.backend.controller.FleetControllerTest": [
+  "com.rayvolt.backend.repository.TripPolicyMigrationIT": [
     "PT-16"
   ]
 }
