@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -29,7 +30,7 @@ public class AuthService {
         this.passwords = passwords;
         this.tokens = tokens;
         this.clock = clock;
-        this.unknownUserHash = passwords.encode("unknown-user");
+        this.unknownUserHash = passwords.encode(UUID.randomUUID().toString());
     }
 
     @Transactional(readOnly = true)

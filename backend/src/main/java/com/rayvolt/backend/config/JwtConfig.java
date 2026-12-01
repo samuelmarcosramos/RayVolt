@@ -21,6 +21,7 @@ import java.util.Base64;
 public class JwtConfig {
     private static final Logger LOG = LoggerFactory.getLogger(JwtConfig.class);
     private static final int MIN_KEY_BYTES = 32;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     @Bean
     SecretKey jwtKey(@Value("${rayvolt.jwt.secret:}") String secret) {
@@ -31,7 +32,7 @@ public class JwtConfig {
         if (secret == null || secret.isBlank()) {
             LOG.warn("rayvolt.jwt.secret is not set: using a random key, so tokens stop working after a restart");
             byte[] random = new byte[MIN_KEY_BYTES];
-            new SecureRandom().nextBytes(random);
+            RANDOM.nextBytes(random);
             return random;
         }
         byte[] bytes = Base64.getDecoder().decode(secret.trim());
