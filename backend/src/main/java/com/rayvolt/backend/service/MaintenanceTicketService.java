@@ -18,13 +18,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class MaintenanceTicketService {
     private final MaintenanceTicketRepository tickets;
     private final ScooterRepository scooters;
+    private final BookingService bookings;
     private final FleetService fleet;
     private final Clock clock;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, ScooterRepository scooters,
-            FleetService fleet, Clock clock) {
+            BookingService bookings, FleetService fleet, Clock clock) {
         this.tickets = tickets;
         this.scooters = scooters;
+        this.bookings = bookings;
         this.fleet = fleet;
         this.clock = clock;
     }
@@ -40,6 +42,9 @@ public class MaintenanceTicketService {
 
         MaintenanceTicket ticket = tickets.save(
                 new MaintenanceTicket(null, scooterId, type, description, priority, clock.instant()));
+        if (scooter.getStatus() == ScooterStatus.RESERVED && bookings.cancelForMaintenance(scooterId)) {
+            return ticket;
+        }
         if (scooter.getStatus() == ScooterStatus.AVAILABLE || scooter.getStatus() == ScooterStatus.RESERVED) {
             fleet.changeStatus(scooterId, ScooterStatus.MAINTENANCE, StateChangeCause.TICKET);
         }

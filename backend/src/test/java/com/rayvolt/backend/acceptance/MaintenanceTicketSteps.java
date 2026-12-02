@@ -2,10 +2,15 @@ package com.rayvolt.backend.acceptance;
 
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
+import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.StateChangeCause;
+import com.rayvolt.backend.model.TripBooking;
+import com.rayvolt.backend.model.TripRider;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.repository.TripBookingRepository;
+import com.rayvolt.backend.repository.TripRiderRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.cucumber.java.Before;
@@ -27,12 +32,16 @@ public class MaintenanceTicketSteps {
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private TripBookingRepository bookings;
+    @Autowired private TripRiderRepository riders;
 
     private Long scooterId;
     private JsonNode createdTicket;
 
     @Before("@PT-38")
     public void cleanDatabase() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
@@ -47,6 +56,11 @@ public class MaintenanceTicketSteps {
         ScooterStatus status = ScooterStatus.valueOf(state);
         if (status != ScooterStatus.AVAILABLE) {
             fleet.changeStatus(scooterId, status, StateChangeCause.USER);
+        }
+        if (status == ScooterStatus.RESERVED) {
+            long riderId = scooterId + 10_000_000L;
+            riders.save(new TripRider(riderId, RiderCategory.WORKER, true, null));
+            bookings.save(new TripBooking(scooterId, riderId, NOW.plusSeconds(600)));
         }
     }
 
@@ -69,6 +83,7 @@ public class MaintenanceTicketSteps {
         assertThat(Instant.parse(createdTicket.path("createdAt").asText())).isEqualTo(NOW);
         assertThat(Instant.parse(createdTicket.path("slaDeadline").asText())).isEqualTo(Instant.parse(deadline));
         assertThat(fleet.get(scooterId).getStatus()).isEqualTo(ScooterStatus.valueOf(status));
+        assertThat(bookings.existsById(scooterId)).as("Maintenance removes the scooter booking").isFalse();
     }
 
     @When("the in-use scooter completes its ride")

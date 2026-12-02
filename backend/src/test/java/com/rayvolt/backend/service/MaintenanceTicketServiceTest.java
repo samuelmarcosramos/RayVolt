@@ -26,9 +26,10 @@ class MaintenanceTicketServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
     private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
     private final ScooterRepository scooters = mock(ScooterRepository.class);
+    private final BookingService bookings = mock(BookingService.class);
     private final FleetService fleet = mock(FleetService.class);
-    private final MaintenanceTicketService service = new MaintenanceTicketService(tickets, scooters, fleet,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final MaintenanceTicketService service = new MaintenanceTicketService(
+            tickets, scooters, bookings, fleet, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void createsOpenTicketAndMovesAvailableScooterToMaintenance() {
@@ -48,10 +49,25 @@ class MaintenanceTicketServiceTest {
     void reservedScooterIsMovedToMaintenance() {
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.RESERVED)));
         when(tickets.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(bookings.cancelForMaintenance(7L)).thenReturn(true);
 
         service.create(7L, MaintenanceTicketType.BATTERY_SWAP, "Battery below threshold",
                 MaintenanceTicketPriority.MEDIUM);
 
+        verify(bookings).cancelForMaintenance(7L);
+        verify(fleet, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    void reservedScooterWithoutABookingStillMovesToMaintenance() {
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.RESERVED)));
+        when(tickets.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(bookings.cancelForMaintenance(7L)).thenReturn(false);
+
+        service.create(7L, MaintenanceTicketType.BATTERY_SWAP, "Battery below threshold",
+                MaintenanceTicketPriority.MEDIUM);
+
+        verify(bookings).cancelForMaintenance(7L);
         verify(fleet).changeStatus(7L, ScooterStatus.MAINTENANCE, StateChangeCause.TICKET);
     }
 
