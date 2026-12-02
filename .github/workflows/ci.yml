@@ -177,7 +177,7 @@ jobs:
       - name: Deploy staging
         run: docker compose -p rayvolt-staging -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/staging/.env" up -d --build --remove-orphans
       - name: Smoke test staging
-        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3001/api/hubs
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3001/api/docs/openapi
       - if: always()
         run: docker image prune -f
 
@@ -191,6 +191,6 @@ jobs:
       - name: Deploy production
         run: docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" up -d --build --remove-orphans
       - name: Smoke test production
-        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3000/api/hubs
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3000/api/docs/openapi
       - if: always()
         run: docker image prune -f
