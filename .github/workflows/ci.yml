@@ -168,7 +168,7 @@ jobs:
         run: python scripts/xray_upload.py reports/xray.xml
 
   deploy-staging:
-    needs: [backend, e2e, frontend, simulator, compose]
+    needs: [backend, e2e, frontend, simulator, compose, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: self-hosted
     timeout-minutes: 30
@@ -182,7 +182,7 @@ jobs:
         run: docker image prune -f
 
   deploy-production:
-    needs: [backend, e2e, frontend, simulator, compose]
+    needs: [backend, e2e, frontend, simulator, compose, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: self-hosted
     timeout-minutes: 30
