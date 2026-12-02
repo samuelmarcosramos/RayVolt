@@ -2,6 +2,7 @@ package com.rayvolt.backend.repository;
 
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.service.MaintenanceTicketService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -20,6 +21,8 @@ import static org.assertj.core.api.Assertions.*;
 abstract class FleetRepositoryContract {
     @Autowired private FleetService service;
     @Autowired private ScooterRepository scooters;
+    @Autowired private MaintenanceTicketRepository tickets;
+    @Autowired private MaintenanceTicketService maintenanceTickets;
     @Autowired private HubRepository hubs;
     @Autowired private JdbcClient jdbc;
     @Autowired private TransactionTemplate transactions;
@@ -27,6 +30,7 @@ abstract class FleetRepositoryContract {
 
     @BeforeEach
     void prepareHub() {
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -92,6 +96,20 @@ abstract class FleetRepositoryContract {
         assertThat(service.get(active.getId())).usingRecursiveComparison().isEqualTo(active);
         assertThat(service.get(retired.getId())).usingRecursiveComparison().isEqualTo(retired);
         assertThatThrownBy(() -> service.get(999L)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    @Tag("PT-38")
+    void ticketAndSlaDeadlinePersist() {
+        Scooter scooter = service.add("Standard", hub);
+
+        MaintenanceTicket created = maintenanceTickets.create(scooter.getId(), MaintenanceTicketType.REPAIR,
+                "Synthetic brake issue", MaintenanceTicketPriority.HIGH);
+
+        MaintenanceTicket persisted = tickets.findById(created.getId()).orElseThrow();
+        assertThat(persisted.getStatus()).isEqualTo(MaintenanceTicketStatus.OPEN);
+        assertThat(persisted.getSlaDeadline()).isEqualTo(persisted.getCreatedAt().plusSeconds(4 * 60 * 60));
+        assertThat(service.get(scooter.getId()).getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     @Test

@@ -4,10 +4,12 @@ import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.Hub;
+import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.AvailableScooter;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.repository.HubRepository;
+import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateHistoryRepository;
 import com.rayvolt.backend.model.ScooterStateChange;
@@ -36,11 +38,12 @@ class FleetServiceTest {
     private final Long destination = 2L;
     private final ScooterRepository scooters = mock(ScooterRepository.class);
     private final HubRepository hubs = mock(HubRepository.class);
+    private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
     private final ScooterGateway gateway = mock(ScooterGateway.class);
     private static final Instant NOW = Instant.parse("2026-11-25T10:00:00Z");
     private final ScooterStateHistoryRepository history = mock(ScooterStateHistoryRepository.class);
     private final FleetService service = new FleetService(scooters, hubs, gateway,
-            new ScooterLifecycleService(scooters, hubs, history, Clock.fixed(NOW, ZoneOffset.UTC)));
+            new ScooterLifecycleService(scooters, hubs, tickets, history, Clock.fixed(NOW, ZoneOffset.UTC)));
 
     @Test
     @Tag("PT-34")
@@ -61,6 +64,22 @@ class FleetServiceTest {
         verify(history).save(change.capture());
         assertThat(change.getValue().getCause()).isEqualTo(StateChangeCause.OPERATOR);
         assertThat(change.getValue().getChangedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    @Tag("PT-38")
+    void openMaintenanceTicketMovesScooterToMaintenanceWhenRideEnds() {
+        Scooter scooter = stored(ScooterStatus.IN_USE);
+        when(tickets.existsByScooterIdAndStatus(7L, MaintenanceTicketStatus.OPEN)).thenReturn(true);
+
+        Scooter returned = service.changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);
+
+        assertThat(returned.getStatus()).as("An open ticket sends a returned scooter to maintenance")
+                .isEqualTo(ScooterStatus.MAINTENANCE);
+        ArgumentCaptor<ScooterStateChange> change = ArgumentCaptor.forClass(ScooterStateChange.class);
+        verify(history).save(change.capture());
+        assertThat(change.getValue().getCause()).isEqualTo(StateChangeCause.TICKET);
+        assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
     }
 
     @BeforeEach

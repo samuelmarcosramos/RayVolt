@@ -1,0 +1,24 @@
+@PT-38
+Feature: Create maintenance tickets
+  Scenario Outline: Priority sets the SLA deadline and opening a ticket moves an available scooter to maintenance
+    Given a scooter is in AVAILABLE state
+    When the operator creates a REPAIR ticket with <priority> priority
+    Then the ticket is open with SLA deadline "<deadline>" and the scooter is in MAINTENANCE state
+
+    Examples:
+      | priority | deadline             |
+      | HIGH     | 2026-11-25T14:00:00Z |
+      | MEDIUM   | 2026-11-26T10:00:00Z |
+      | LOW      | 2026-11-28T10:00:00Z |
+
+  Scenario: Opening a ticket for a reserved scooter cancels its reservation
+    Given a scooter is in RESERVED state
+    When the operator creates a BATTERY_SWAP ticket with HIGH priority
+    Then the ticket is open with SLA deadline "2026-11-25T14:00:00Z" and the scooter is in MAINTENANCE state
+
+  Scenario: An in-use scooter moves to maintenance after its ride ends when it has an open ticket
+    Given a scooter is in IN_USE state
+    When the operator creates a REPAIR ticket with MEDIUM priority
+    Then the ticket is open with SLA deadline "2026-11-26T10:00:00Z" and the scooter is in IN_USE state
+    When the in-use scooter completes its ride
+    Then the ticket is open with SLA deadline "2026-11-26T10:00:00Z" and the scooter is in MAINTENANCE state

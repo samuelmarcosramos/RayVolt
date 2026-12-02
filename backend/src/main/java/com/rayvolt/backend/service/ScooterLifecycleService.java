@@ -3,10 +3,12 @@ package com.rayvolt.backend.service;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.Scooter;
+import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.ScooterStateChange;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.repository.HubRepository;
+import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateHistoryRepository;
 import org.springframework.stereotype.Service;
@@ -18,13 +20,15 @@ import java.util.List;
 public class ScooterLifecycleService {
     private final ScooterRepository scooters;
     private final HubRepository hubs;
+    private final MaintenanceTicketRepository tickets;
     private final ScooterStateHistoryRepository history;
     private final Clock clock;
 
     public ScooterLifecycleService(ScooterRepository scooters, HubRepository hubs,
-            ScooterStateHistoryRepository history, Clock clock) {
+            MaintenanceTicketRepository tickets, ScooterStateHistoryRepository history, Clock clock) {
         this.scooters = scooters;
         this.hubs = hubs;
+        this.tickets = tickets;
         this.history = history;
         this.clock = clock;
     }
@@ -37,6 +41,11 @@ public class ScooterLifecycleService {
         Scooter scooter = scooters.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Scooter not found"));
         ScooterStatus before = scooter.getStatus();
+        if (before == ScooterStatus.IN_USE && target == ScooterStatus.AVAILABLE
+                && tickets.existsByScooterIdAndStatus(id, MaintenanceTicketStatus.OPEN)) {
+            target = ScooterStatus.MAINTENANCE;
+            cause = StateChangeCause.TICKET;
+        }
         scooter.changeStatus(target);
         hubs.findByIdForUpdate(scooter.getHubId()).orElseThrow(() -> new NotFoundException("Hub not found"));
         Scooter saved = scooters.save(scooter);
