@@ -20,6 +20,11 @@ public class HubSteps {
     @Before("@PT-33")
     public void cleanManagedHubFixtures() {
         jdbc.sql("""
+                DELETE FROM maintenance_tickets
+                WHERE scooter_id IN (SELECT id FROM scooters
+                    WHERE hub_id IN (SELECT id FROM hubs WHERE name IN ('North Gate', 'South Gate')))
+                """).update();
+        jdbc.sql("""
                 DELETE FROM scooter_state_history
                 WHERE scooter_id IN (SELECT id FROM scooters
                     WHERE hub_id IN (SELECT id FROM hubs WHERE name IN ('North Gate', 'South Gate')))

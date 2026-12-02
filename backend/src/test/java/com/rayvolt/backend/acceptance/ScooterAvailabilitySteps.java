@@ -22,6 +22,7 @@ public class ScooterAvailabilitySteps {
 
     @Before("@PT-14")
     void seedSyntheticFleet() {
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();

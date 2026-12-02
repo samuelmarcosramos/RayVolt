@@ -49,6 +49,7 @@ class ScooterAvailabilityIT {
 
     @BeforeEach
     void emptyFleet() {
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
