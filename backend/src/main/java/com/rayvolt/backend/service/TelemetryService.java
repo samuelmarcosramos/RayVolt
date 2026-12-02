@@ -9,11 +9,15 @@ import com.rayvolt.backend.model.TelemetryReading;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 @Service
@@ -25,15 +29,20 @@ public class TelemetryService {
     private final SseService sse;
     private final ScooterLifecycleService lifecycle;
     private final HubRepository hubs;
+    private final Timer lag;
 
     public TelemetryService(ScooterRepository scooters, ScooterStateRepository states, Clock clock,
-            SseService sse, ScooterLifecycleService lifecycle, HubRepository hubs) {
+            SseService sse, ScooterLifecycleService lifecycle, HubRepository hubs, MeterRegistry meters) {
         this.scooters = scooters;
         this.states = states;
         this.clock = clock;
         this.sse = sse;
         this.lifecycle = lifecycle;
         this.hubs = hubs;
+        this.lag = Timer.builder("rayvolt.telemetry.lag")
+                .serviceLevelObjectives(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(5),
+                        Duration.ofSeconds(10))
+                .register(meters);
     }
 
     @Transactional
@@ -49,13 +58,15 @@ public class TelemetryService {
             LOG.debug("Ignored old or repeated telemetry for scooter {}", reading.scooterId());
             return;
         }
+        Instant receivedAt = clock.instant();
         ScooterState state = stored.orElse(null);
         if (state == null) {
-            state = new ScooterState(reading, clock.instant());
+            state = new ScooterState(reading, receivedAt);
         } else {
-            state.update(reading, clock.instant());
+            state.update(reading, receivedAt);
         }
         states.save(state);
+        recordLag(reading.timestamp(), receivedAt);
         Scooter scooter = active.get();
         if (reading.status() == PositionStatus.AT_HUB) {
             updateHub(scooter, reading.hubId());
@@ -110,5 +121,10 @@ public class TelemetryService {
         lifecycle.changeStatus(scooter.getId(), ScooterStatus.MAINTENANCE, StateChangeCause.TELEMETRY);
         LOG.info("Scooter {} reported a fault and moved from {} to {}", scooter.getId(), before, scooter.getStatus());
         return true;
+    }
+
+    private void recordLag(Instant readingAt, Instant receivedAt) {
+        Duration delay = Duration.between(readingAt, receivedAt);
+        lag.record(delay.isNegative() ? Duration.ZERO : delay);
     }
 }

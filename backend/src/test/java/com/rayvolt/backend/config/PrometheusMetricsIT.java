@@ -29,6 +29,17 @@ class PrometheusMetricsIT {
                 .contains("le=\"0.1\"", "le=\"0.25\"", "le=\"0.5\"", "le=\"1.0\"", "le=\"2.0\"", "le=\"5.0\"");
     }
 
+    @Test
+    void telemetryLagIsExportedWithTheSloBuckets() throws Exception {
+        HttpResponse<String> metrics = get("/actuator/prometheus");
+
+        assertThat(metrics.body())
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"1.0\"}")
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"2.0\"}")
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"5.0\"}")
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"10.0\"}");
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());

@@ -13,8 +13,12 @@ import org.junit.jupiter.api.BeforeEach;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.ScooterStateHistoryRepository;
 import com.rayvolt.backend.model.Hub;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.mockito.ArgumentCaptor;
 import java.time.Clock;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -34,8 +38,9 @@ class TelemetryServiceTest {
     private final ScooterStateHistoryRepository history = mock(ScooterStateHistoryRepository.class);
     private final ScooterLifecycleService lifecycle = new ScooterLifecycleService(scooters, hubs, history,
             Clock.fixed(NOW, ZoneOffset.UTC));
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TelemetryService service = new TelemetryService(scooters, states, Clock.fixed(NOW, ZoneOffset.UTC),
-            sse, lifecycle, hubs);
+            sse, lifecycle, hubs, meters);
 
     @BeforeEach
     void prepareLifecycle() {
@@ -292,5 +297,37 @@ class TelemetryServiceTest {
         assertThat(scooter.getHubId()).isEqualTo(1L);
         verify(scooters, never()).save(any());
         verify(states).save(any());
+    }
+
+    private Timer lag() {
+        return meters.get("rayvolt.telemetry.lag").timer();
+    }
+
+    @Test
+    @Tag("PT-563")
+    void savedReadingRecordsTheTimeBetweenTheReadingAndItsArrival() {
+        scooterIs(ScooterStatus.AVAILABLE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        service.record(reading(-2, 40.612, PositionStatus.MOVING));
+        assertThat(lag().count()).isEqualTo(1);
+        assertThat(lag().totalTime(TimeUnit.MILLISECONDS)).isEqualTo(Duration.ofSeconds(3).toMillis());
+    }
+
+    @Test
+    @Tag("PT-563")
+    void readingFromTheFutureCountsAsNoLag() {
+        scooterIs(ScooterStatus.AVAILABLE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        service.record(reading(5, 40.612, PositionStatus.MOVING));
+        assertThat(lag().count()).isEqualTo(1);
+        assertThat(lag().totalTime(TimeUnit.MILLISECONDS)).isZero();
+    }
+
+    @Test
+    @Tag("PT-563")
+    void ignoredReadingsRecordNoLag() {
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.empty());
+        service.record(reading(0, 40.612, PositionStatus.MOVING));
+        assertThat(lag().count()).isZero();
     }
 }
