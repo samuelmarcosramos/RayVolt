@@ -40,8 +40,8 @@ public class TelemetryService {
         this.lifecycle = lifecycle;
         this.hubs = hubs;
         this.lag = Timer.builder("rayvolt.telemetry.lag")
-                .serviceLevelObjectives(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(5),
-                        Duration.ofSeconds(10))
+                .serviceLevelObjectives(Duration.ofMillis(100), Duration.ofMillis(250), Duration.ofMillis(500),
+                        Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(5), Duration.ofSeconds(10))
                 .register(meters);
     }
 

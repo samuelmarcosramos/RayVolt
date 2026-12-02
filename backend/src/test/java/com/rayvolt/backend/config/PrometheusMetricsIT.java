@@ -26,6 +26,7 @@ class PrometheusMetricsIT {
         assertThat(metrics.body())
                 .contains("http_server_requests_seconds_bucket{")
                 .contains("uri=\"/api/hubs\"")
+                .contains("le=\"0.005\"", "le=\"0.01\"", "le=\"0.025\"", "le=\"0.05\"")
                 .contains("le=\"0.1\"", "le=\"0.25\"", "le=\"0.5\"", "le=\"1.0\"", "le=\"2.0\"", "le=\"5.0\"");
     }
 
@@ -34,6 +35,9 @@ class PrometheusMetricsIT {
         HttpResponse<String> metrics = get("/actuator/prometheus");
 
         assertThat(metrics.body())
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"0.1\"}")
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"0.25\"}")
+                .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"0.5\"}")
                 .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"1.0\"}")
                 .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"2.0\"}")
                 .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"5.0\"}")

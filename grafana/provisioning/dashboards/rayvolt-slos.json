@@ -250,7 +250,8 @@
             "thresholdsStyle": {
               "mode": "line+area"
             },
-            "spanNulls": true
+            "spanNulls": true,
+            "axisSoftMax": 0.6
           }
         },
         "overrides": []
@@ -315,7 +316,8 @@
             "thresholdsStyle": {
               "mode": "line+area"
             },
-            "spanNulls": true
+            "spanNulls": true,
+            "axisSoftMax": 0.05
           }
         },
         "overrides": []
@@ -380,7 +382,8 @@
             "thresholdsStyle": {
               "mode": "line+area"
             },
-            "spanNulls": true
+            "spanNulls": true,
+            "axisSoftMax": 6
           }
         },
         "overrides": []
