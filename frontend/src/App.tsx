@@ -4,6 +4,7 @@ import FleetPage from './components/fleet/FleetPage'
 import HomePage from './components/home/HomePage'
 import HubsPage from './components/hubs/HubsPage'
 import Navbar from './components/layout/Navbar'
+import TechMetricsPage from './components/metrics/TechMetricsPage'
 import './App.css'
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
           <Route path="/availability" element={<ScooterAvailabilityPage />} />
           <Route path="/fleet" element={<FleetPage />} />
           <Route path="/hubs" element={<HubsPage />} />
+          <Route path="/metrics" element={<TechMetricsPage />} />
         </Routes>
       </main>
       <footer className="footer">
