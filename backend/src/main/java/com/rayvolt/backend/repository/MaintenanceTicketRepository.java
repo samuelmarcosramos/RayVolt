@@ -10,6 +10,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTicket, Long> {
+    @Query("SELECT t.scooterId FROM MaintenanceTicket t WHERE t.id = :id")
+    Optional<Long> findScooterIdById(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM MaintenanceTicket t WHERE t.id = :id")
     Optional<MaintenanceTicket> findByIdForUpdate(Long id);

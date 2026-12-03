@@ -230,6 +230,45 @@ class FleetDashboardIT {
     }
 
     @Test
+    @Tag("PT-41")
+    void technicianClosesTicketWithNoteAndItLeavesTheQueue(Page page) {
+        page.route("**/api/maintenance-tickets/assigned", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(200)
+                        .setContentType("application/json")
+                        .setBody("""
+                                [{"id":11,"scooterId":7,"scooterType":"Standard","hubName":"Main Gate",
+                                  "type":"REPAIR","priority":"HIGH","slaDeadline":"2026-12-03T14:00:00Z",
+                                  "status":"IN_PROGRESS","description":"Synthetic brake issue",
+                                  "assignedTechnicianId":31}]
+                                """)));
+        page.route("**/api/maintenance-tickets/11/close", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(200)
+                        .setContentType("application/json")
+                        .setBody("""
+                                {"id":11,"scooterId":7,"type":"REPAIR","description":"Synthetic brake issue",
+                                 "priority":"HIGH","createdAt":"2026-12-03T10:00:00Z",
+                                 "slaDeadline":"2026-12-03T14:00:00Z","status":"CLOSED",
+                                 "assignedTechnicianId":31,"faultRelated":false,
+                                 "closeNote":"Synthetic repair complete",
+                                 "closedAt":"2026-12-03T11:00:00Z","closedLate":false}
+                                """)));
+
+        page.navigate("http://localhost:" + port + "/");
+        page.getByRole(AriaRole.LINK,
+                new Page.GetByRoleOptions().setName("Technician tickets").setExact(true)).click();
+        Locator ticketRow = page.getByRole(AriaRole.ROW).filter(
+                new Locator.FilterOptions().setHasText("#7 · Standard"));
+        assertThat(ticketRow).containsText("Synthetic brake issue");
+        page.getByLabel("Close note for ticket #11").fill("Synthetic repair complete");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Close ticket #11")).click();
+
+        assertThat(ticketRow).not().isVisible();
+        assertThat(page.getByRole(AriaRole.STATUS)).containsText("Ticket #11 closed");
+    }
+
+    @Test
     @Tag("PT-38")
     void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
         Long scooter = addScooterAtMainGate();

@@ -26,7 +26,7 @@ Feature: Create maintenance tickets
     Given a scooter is in IN_USE state
     When the operator creates a REPAIR ticket with MEDIUM priority
     Then the ticket is open with SLA deadline "2026-11-26T10:00:00Z" and the scooter is in IN_USE state
-    When the technician moves the ticket to in progress before the ride ends
+    And the technician moves the ticket to in progress before the ride ends
     And the in-use scooter completes its ride
     Then the ticket is in progress and the scooter is in maintenance
 
@@ -58,3 +58,13 @@ Feature: Create maintenance tickets
     When the first technician closes the ticket with note "Brake fault repaired"
     Then the ticket is CLOSED late and the scooter is AVAILABLE
     And the clear-fault command was sent
+
+  @PT-41
+  Scenario: Concurrent ticket closure cannot overwrite the first close
+    Given a scooter is in AVAILABLE state
+    And staff accounts exist for ticket assignment
+    When the operator creates a REPAIR ticket with HIGH priority
+    And the operator assigns the latest ticket to the first technician
+    And the first technician starts the latest ticket
+    When two requests close the ticket concurrently
+    Then exactly one close succeeds and the other is rejected without replacing the note

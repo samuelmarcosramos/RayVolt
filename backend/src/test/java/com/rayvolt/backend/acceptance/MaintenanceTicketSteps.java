@@ -32,7 +32,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -64,6 +70,7 @@ public class MaintenanceTicketSteps {
     private Long secondTechnicianId;
     private JsonNode createdTicket;
     private JsonNode assignedTickets;
+    private List<Integer> closeStatuses;
 
     @Before("@PT-38")
     public void cleanDatabase() {
@@ -72,6 +79,7 @@ public class MaintenanceTicketSteps {
         jdbc.sql("DELETE FROM trip_bookings").update();
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
+        jdbc.sql("DELETE FROM staff_accounts").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -188,6 +196,40 @@ public class MaintenanceTicketSteps {
                         .jsonPath("$.closedLate").value(true))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .jsonPath("$.closeNote").value(note));
+    }
+
+    @When("two requests close the ticket concurrently")
+    public void twoRequestsCloseTicketConcurrently() throws Exception {
+        Long ticketId = createdTicket.path("id").asLong();
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<Integer> first = executor.submit(() -> closeAtSameTime(start, ticketId, "Synthetic close A"));
+            Future<Integer> second = executor.submit(() -> closeAtSameTime(start, ticketId, "Synthetic close B"));
+            start.countDown();
+            closeStatuses = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+        }
+    }
+
+    private int closeAtSameTime(CountDownLatch start, Long ticketId, String note) throws Exception {
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent close did not start");
+        }
+        return mvc.perform(post("/api/maintenance-tickets/" + ticketId + "/close")
+                        .principal(() -> firstTechnicianId.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CloseTicketRequest(note))))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Then("exactly one close succeeds and the other is rejected without replacing the note")
+    public void exactlyOneCloseSucceeds() {
+        assertThat(closeStatuses).containsExactlyInAnyOrder(200, 409);
+        Long ticketId = createdTicket.path("id").asLong();
+        String note = jdbc.sql("SELECT close_note FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(String.class).single();
+        assertThat(note).isIn("Synthetic close A", "Synthetic close B");
+        assertThat(jdbc.sql("SELECT closed_at FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(Instant.class).single()).isEqualTo(NOW);
     }
 
     @Then("the ticket is CLOSED late and the scooter is AVAILABLE")

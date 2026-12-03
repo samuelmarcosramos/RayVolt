@@ -136,9 +136,9 @@ public class MaintenanceTicketService {
     @Transactional
     public MaintenanceTicket close(Long ticketId, Long technicianId, String note) {
         requireTechnician(technicianId);
-        MaintenanceTicket initial = tickets.findById(ticketId)
+        Long scooterId = tickets.findScooterIdById(ticketId)
                 .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
-        Scooter scooter = scooters.findByIdForUpdate(initial.getScooterId())
+        Scooter scooter = scooters.findByIdForUpdate(scooterId)
                 .orElseThrow(() -> new NotFoundException("Scooter not found"));
         MaintenanceTicket ticket = tickets.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
@@ -148,14 +148,15 @@ public class MaintenanceTicketService {
 
         ticket.close(note, clock.instant());
         MaintenanceTicket closed = tickets.save(ticket);
+        ScooterState state = states.findById(scooterId).orElse(null);
         boolean anotherTicketOpen = tickets.existsByScooterIdAndStatusNot(
-                ticket.getScooterId(), MaintenanceTicketStatus.CLOSED);
+                scooterId, MaintenanceTicketStatus.CLOSED);
         if (scooter.getStatus() == ScooterStatus.MAINTENANCE && !anotherTicketOpen) {
             Scooter changed = fleet.changeStatus(scooter.getId(), ScooterStatus.AVAILABLE, StateChangeCause.TICKET);
             AfterCommit.run(() -> publishScooterState(changed));
         }
-        if (ticket.isFaultRelated()) {
-            AfterCommit.run(() -> clearFault(ticket.getScooterId()));
+        if (ticket.isFaultRelated() || (state != null && state.isFault())) {
+            AfterCommit.run(() -> clearFault(scooterId));
         }
         return closed;
     }

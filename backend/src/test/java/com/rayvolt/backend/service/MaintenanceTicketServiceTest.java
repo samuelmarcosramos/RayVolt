@@ -244,7 +244,7 @@ class MaintenanceTicketServiceTest {
         Scooter scooter = scooter(ScooterStatus.MAINTENANCE);
         when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
                 .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
-        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
         when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
         when(tickets.save(ticket)).thenReturn(ticket);
@@ -275,7 +275,7 @@ class MaintenanceTicketServiceTest {
         MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
         when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
                 .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
-        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.MAINTENANCE)));
         when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
         when(tickets.existsByScooterIdAndStatusNot(7L, MaintenanceTicketStatus.CLOSED)).thenReturn(true);
@@ -291,7 +291,7 @@ class MaintenanceTicketServiceTest {
         MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
         when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
                 .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
-        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.RETIRED)));
         when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
 
@@ -307,7 +307,7 @@ class MaintenanceTicketServiceTest {
         Scooter scooter = scooter(ScooterStatus.MAINTENANCE);
         when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
                 .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
-        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
         when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
         when(tickets.save(ticket)).thenReturn(ticket);
@@ -331,6 +331,31 @@ class MaintenanceTicketServiceTest {
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    @Test
+    @Tag("PT-41")
+    void clearsFaultReportedAfterTheTicketWasCreated() {
+        MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
+        ScooterState currentFault = new ScooterState(new TelemetryReading(7L, NOW, 80, true, 0, 1L,
+                40, -8, PositionStatus.AT_HUB, true), NOW);
+        when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
+                .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.MAINTENANCE)));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.save(ticket)).thenReturn(ticket);
+        when(tickets.existsByScooterIdAndStatusNot(7L, MaintenanceTicketStatus.CLOSED)).thenReturn(false);
+        when(states.findById(7L)).thenReturn(Optional.of(currentFault));
+        when(fleet.changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.TICKET))
+                .thenReturn(scooter(ScooterStatus.AVAILABLE));
+        when(commands.send(7L, ScooterCommand.CLEAR_FAULT))
+                .thenReturn(CompletableFuture.completedFuture(new CommandReply(7L, NOW, "id",
+                        ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)));
+
+        service.close(7L, 31L, "Repaired reported fault");
+
+        verify(commands).send(7L, ScooterCommand.CLEAR_FAULT);
     }
 
     @AfterEach
