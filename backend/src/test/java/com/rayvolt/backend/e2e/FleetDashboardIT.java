@@ -149,6 +149,34 @@ class FleetDashboardIT {
     }
 
     @Test
+    @Tag("PT-39")
+    void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
+        Long scooter = addScooterAtMainGate();
+        Long technicianId = addStaffAccount("Synthetic Technician", "TECHNICIAN");
+        openFleet(page, scooter);
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Description").fill("Synthetic maintenance issue");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
+        Long ticketId = jdbc.sql("""
+                SELECT id FROM maintenance_tickets WHERE scooter_id = :scooterId
+                """).param("scooterId", scooter).query(Long.class).single();
+        page.route("**/api/maintenance-tickets/*/assignee", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(409)
+                        .setContentType("application/json")
+                        .setBody("{\"detail\":\"Synthetic assignment rejected by backend\"}")));
+
+        page.getByLabel("Technician for ticket #" + ticketId).selectOption(technicianId.toString());
+        page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
+
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Synthetic assignment rejected by backend");
+    }
+
+    @Test
     @Tag("PT-38")
     void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
         Long scooter = addScooterAtMainGate();
