@@ -1,0 +1,7 @@
+services:
+  db:
+    ports: !reset []
+  broker:
+    ports: !reset []
+  backend:
+    ports: !reset []
