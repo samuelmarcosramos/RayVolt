@@ -31,4 +31,44 @@ class MaintenanceTicketTest {
         assertThatThrownBy(() -> new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR, " ",
                 MaintenanceTicketPriority.HIGH, CREATED_AT)).isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    @Tag("PT-41")
+    void closingAtTheDeadlineIsOnTimeAndStoresTheNoteAndCloseTime() {
+        MaintenanceTicket ticket = new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+                MaintenanceTicketPriority.HIGH, CREATED_AT);
+        ticket.startWork();
+        ticket.close("  Brake pads replaced  ", ticket.getSlaDeadline());
+
+        assertThat(ticket.getStatus()).isEqualTo(MaintenanceTicketStatus.CLOSED);
+        assertThat(ticket.getCloseNote()).isEqualTo("Brake pads replaced");
+        assertThat(ticket.getClosedAt()).isEqualTo(ticket.getSlaDeadline());
+        assertThat(ticket.isClosedLate()).isFalse();
+    }
+
+    @Test
+    @Tag("PT-41")
+    void closeAfterDeadlineCountsAsLateAndInvalidCloseNotesAreRejected() {
+        MaintenanceTicket ticket = new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+                MaintenanceTicketPriority.HIGH, CREATED_AT);
+        ticket.startWork();
+
+        assertThatThrownBy(() -> ticket.close(" ", ticket.getSlaDeadline()))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> ticket.close("x".repeat(501), ticket.getSlaDeadline()))
+                .isInstanceOf(BadRequestException.class);
+
+        ticket.close("Brake pads replaced", ticket.getSlaDeadline().plusSeconds(1));
+        assertThat(ticket.isClosedLate()).isTrue();
+    }
+
+    @Test
+    @Tag("PT-41")
+    void onlyAnInProgressTicketCanBeClosed() {
+        MaintenanceTicket ticket = new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+                MaintenanceTicketPriority.HIGH, CREATED_AT);
+
+        assertThatThrownBy(() -> ticket.close("Fixed", CREATED_AT))
+                .isInstanceOf(com.rayvolt.backend.errors.ConflictException.class);
+    }
 }
