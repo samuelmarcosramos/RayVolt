@@ -105,6 +105,7 @@ class RideJourneyIT {
     }
 
     private void open(Page page) {
+        E2eLogin.serveAppRoutes(page, port);
         page.clock().setFixedTime(Date.from(NOW));
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Find a scooter").setExact(true)).click();
