@@ -10,24 +10,32 @@ import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
+import com.rayvolt.backend.repository.ScooterStateRepository;
 import java.time.Clock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MaintenanceTicketService {
+    private static final Logger LOG = LoggerFactory.getLogger(MaintenanceTicketService.class);
     private final MaintenanceTicketRepository tickets;
     private final ScooterRepository scooters;
+    private final ScooterStateRepository states;
     private final BookingService bookings;
     private final FleetService fleet;
+    private final SseService sse;
     private final Clock clock;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, ScooterRepository scooters,
-            BookingService bookings, FleetService fleet, Clock clock) {
+            ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse, Clock clock) {
         this.tickets = tickets;
         this.scooters = scooters;
+        this.states = states;
         this.bookings = bookings;
         this.fleet = fleet;
+        this.sse = sse;
         this.clock = clock;
     }
 
@@ -42,12 +50,21 @@ public class MaintenanceTicketService {
 
         MaintenanceTicket ticket = tickets.save(
                 new MaintenanceTicket(null, scooterId, type, description, priority, clock.instant()));
-        if (scooter.getStatus() == ScooterStatus.RESERVED && bookings.cancelForMaintenance(scooterId)) {
-            return ticket;
+        boolean bookingCancelled = false;
+        if (scooter.getStatus() == ScooterStatus.RESERVED || scooter.getStatus() == ScooterStatus.MAINTENANCE) {
+            bookingCancelled = bookings.cancelForMaintenance(scooterId);
         }
-        if (scooter.getStatus() == ScooterStatus.AVAILABLE || scooter.getStatus() == ScooterStatus.RESERVED) {
+        if (scooter.getStatus() == ScooterStatus.AVAILABLE
+                || (scooter.getStatus() == ScooterStatus.RESERVED && !bookingCancelled)) {
             fleet.changeStatus(scooterId, ScooterStatus.MAINTENANCE, StateChangeCause.TICKET);
         }
+        AfterCommit.run(() -> {
+            try {
+                sse.publish(scooter, states.findById(scooterId).orElse(null));
+            } catch (RuntimeException exception) {
+                LOG.warn("Could not publish maintenance ticket scooter state: {}", exception.getMessage());
+            }
+        });
         return ticket;
     }
 }

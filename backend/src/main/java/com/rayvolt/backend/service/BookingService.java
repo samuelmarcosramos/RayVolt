@@ -95,7 +95,6 @@ public class BookingService {
         if (scooter.getStatus() == ScooterStatus.RESERVED) {
             lifecycle.changeStatus(scooterId, ScooterStatus.MAINTENANCE, StateChangeCause.TICKET);
         }
-        publish(scooter);
         return true;
     }
 

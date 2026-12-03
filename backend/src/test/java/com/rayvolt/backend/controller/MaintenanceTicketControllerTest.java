@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.Mockito.*;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -78,6 +79,17 @@ class MaintenanceTicketControllerTest {
             mvc.perform(post("/api/maintenance-tickets").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void nonPositiveScooterIdReturnsValidationErrorInsteadOfMalformedBody() throws Exception {
+        mvc.perform(post("/api/maintenance-tickets").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"scooterId":0,"type":"REPAIR","description":"Fault","priority":"HIGH"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", not("Request body is missing or malformed.")));
         verifyNoInteractions(service);
     }
 }

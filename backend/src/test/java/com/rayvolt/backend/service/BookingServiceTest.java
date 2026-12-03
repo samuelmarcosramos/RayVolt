@@ -107,6 +107,19 @@ class BookingServiceTest {
     }
 
     @Test
+    @Tag("PT-38")
+    void maintenanceTicketCancelsBookingEvenWhenFaultAlreadyMovedScooterToMaintenance() {
+        scooter.changeStatus(ScooterStatus.MAINTENANCE);
+        TripBooking booking = new TripBooking(7L, 1L, now.plusSeconds(600));
+        when(bookings.findById(7L)).thenReturn(Optional.of(booking));
+
+        assertThat(service.cancelForMaintenance(7L)).isTrue();
+
+        verify(bookings).delete(booking);
+        verifyNoInteractions(lifecycle);
+    }
+
+    @Test
     void cancellationCannotTouchAnotherRidersBookingOrAnExpiredBooking() {
         when(bookings.findById(7L)).thenReturn(Optional.of(new TripBooking(7L, 2L, now.plusSeconds(1))));
         assertThatThrownBy(() -> service.cancel(1L, 7L)).isInstanceOf(ForbiddenException.class);

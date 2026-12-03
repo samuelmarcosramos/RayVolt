@@ -68,13 +68,13 @@ class FleetServiceTest {
 
     @Test
     @Tag("PT-38")
-    void openMaintenanceTicketMovesScooterToMaintenanceWhenRideEnds() {
+    void inProgressMaintenanceTicketMovesScooterToMaintenanceWhenRideEnds() {
         Scooter scooter = stored(ScooterStatus.IN_USE);
-        when(tickets.existsByScooterIdAndStatus(7L, MaintenanceTicketStatus.OPEN)).thenReturn(true);
+        when(tickets.existsByScooterIdAndStatusNot(7L, MaintenanceTicketStatus.CLOSED)).thenReturn(true);
 
         Scooter returned = service.changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);
 
-        assertThat(returned.getStatus()).as("An open ticket sends a returned scooter to maintenance")
+        assertThat(returned.getStatus()).as("An unfinished ticket sends a returned scooter to maintenance")
                 .isEqualTo(ScooterStatus.MAINTENANCE);
         ArgumentCaptor<ScooterStateChange> change = ArgumentCaptor.forClass(ScooterStateChange.class);
         verify(history).save(change.capture());

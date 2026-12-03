@@ -16,6 +16,7 @@ import com.rayvolt.backend.service.TelemetryService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,6 +79,28 @@ class FleetDashboardIT {
         assertThat(row).containsText("Main Gate");
         assertThat(row).containsText("On the move");
         Assertions.assertThat(page.evaluate("() => window.sameDocument")).as("Page was not reloaded").isEqualTo(true);
+    }
+
+    @Test
+    @Tag("PT-38")
+    void operatorCreatesMaintenanceTicketFromFleetAndSeesStatusUpdate(Page page) {
+        Long scooter = addScooterAtMainGate();
+        Locator row = openFleet(page, scooter);
+        assertThat(row).containsText("Available");
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Ticket type").selectOption("REPAIR");
+        page.getByLabel("Priority").selectOption("HIGH");
+        page.getByLabel("Description").fill("Synthetic brake fault");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
+        assertThat(row).containsText("Maintenance");
+        Assertions.assertThat(jdbc.sql("""
+                SELECT count(*) FROM maintenance_tickets
+                WHERE scooter_id = :scooterId AND description = 'Synthetic brake fault'
+                """).param("scooterId", scooter).query(Long.class).single())
+                .as("The operator form persists the maintenance ticket").isEqualTo(1L);
     }
 
     @Test

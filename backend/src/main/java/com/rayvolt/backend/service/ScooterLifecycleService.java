@@ -42,7 +42,7 @@ public class ScooterLifecycleService {
                 .orElseThrow(() -> new NotFoundException("Scooter not found"));
         ScooterStatus before = scooter.getStatus();
         if (before == ScooterStatus.IN_USE && target == ScooterStatus.AVAILABLE
-                && tickets.existsByScooterIdAndStatus(id, MaintenanceTicketStatus.OPEN)) {
+                && tickets.existsByScooterIdAndStatusNot(id, MaintenanceTicketStatus.CLOSED)) {
             target = ScooterStatus.MAINTENANCE;
             cause = StateChangeCause.TICKET;
         }

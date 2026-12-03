@@ -1,6 +1,5 @@
 package com.rayvolt.backend.controller;
 
-import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
@@ -9,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,15 +35,9 @@ public class MaintenanceTicketController {
     }
 
     public record CreateMaintenanceTicketRequest(
-            @NotNull Long scooterId,
+            @NotNull @Positive Long scooterId,
             @NotNull MaintenanceTicketType type,
             @NotBlank String description,
             @NotNull MaintenanceTicketPriority priority) {
-        public CreateMaintenanceTicketRequest {
-            if (scooterId == null || scooterId <= 0 || type == null || description == null
-                    || description.isBlank() || priority == null) {
-                throw new BadRequestException("Scooter, ticket type, description and priority are required");
-            }
-        }
     }
 }

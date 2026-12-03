@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { getHubs, type Hub } from '../../api/hubService'
+import {
+  createMaintenanceTicket,
+  type MaintenanceTicketPriority,
+  type MaintenanceTicketType,
+} from '../../api/maintenanceTicketService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
 import SiteMap, { type MapHub, type MapScooter } from '../reusable/SiteMap'
 import StatCard from '../reusable/StatCard'
@@ -56,6 +61,13 @@ function FleetPage() {
   const [hubs, setHubs] = useState<Hub[]>([])
   const [hubFilter, setHubFilter] = useState<number | null>(null)
   const [view, setView] = useState<View>('dashboard')
+  const [ticketScooterId, setTicketScooterId] = useState('')
+  const [ticketType, setTicketType] = useState<MaintenanceTicketType>('REPAIR')
+  const [ticketPriority, setTicketPriority] = useState<MaintenanceTicketPriority>('MEDIUM')
+  const [ticketDescription, setTicketDescription] = useState('')
+  const [ticketSubmitting, setTicketSubmitting] = useState(false)
+  const [ticketError, setTicketError] = useState<string | null>(null)
+  const [ticketSuccess, setTicketSuccess] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -120,6 +132,27 @@ function FleetPage() {
   const mapScooters = useMemo(() => scooters.flatMap(scooterDot), [scooters])
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
 
+  async function submitMaintenanceTicket(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setTicketError(null)
+    setTicketSuccess(null)
+    setTicketSubmitting(true)
+    try {
+      const ticket = await createMaintenanceTicket({
+        scooterId: Number(ticketScooterId),
+        type: ticketType,
+        description: ticketDescription,
+        priority: ticketPriority,
+      })
+      setTicketDescription('')
+      setTicketSuccess(`Ticket #${ticket.id} created.`)
+    } catch (error: unknown) {
+      setTicketError(error instanceof Error ? error.message : 'Could not create the maintenance ticket.')
+    } finally {
+      setTicketSubmitting(false)
+    }
+  }
+
   return (
     <section aria-labelledby="fleet-title" className="fleet">
       <div className="page-header">
@@ -149,6 +182,68 @@ function FleetPage() {
           Could not load the fleet. Try again later.
         </p>
       )}
+
+      <section className="maintenance-ticket-panel" aria-labelledby="maintenance-ticket-title">
+        <h2 id="maintenance-ticket-title">Create maintenance ticket</h2>
+        <form className="maintenance-ticket-form" onSubmit={submitMaintenanceTicket}>
+          <label>
+            Scooter
+            <select
+              required
+              value={ticketScooterId}
+              onChange={(event) => setTicketScooterId(event.target.value)}
+            >
+              <option value="">Select a scooter</option>
+              {scooters.map((scooter) => (
+                <option key={scooter.scooterId} value={scooter.scooterId}>
+                  #{scooter.scooterId} · {scooter.type} · {STATUS_LABELS[scooter.status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ticket type
+            <select
+              value={ticketType}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'REPAIR' || value === 'BATTERY_SWAP') setTicketType(value)
+              }}
+            >
+              <option value="REPAIR">Repair</option>
+              <option value="BATTERY_SWAP">Battery swap</option>
+            </select>
+          </label>
+          <label>
+            Priority
+            <select
+              value={ticketPriority}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'HIGH' || value === 'MEDIUM' || value === 'LOW') setTicketPriority(value)
+              }}
+            >
+              <option value="HIGH">High · 4 hours</option>
+              <option value="MEDIUM">Medium · 24 hours</option>
+              <option value="LOW">Low · 72 hours</option>
+            </select>
+          </label>
+          <label className="maintenance-ticket-description">
+            Description
+            <textarea
+              required
+              value={ticketDescription}
+              onChange={(event) => setTicketDescription(event.target.value)}
+              rows={3}
+            />
+          </label>
+          <button type="submit" className="filter" disabled={ticketSubmitting || scooters.length === 0}>
+            {ticketSubmitting ? 'Creating…' : 'Create ticket'}
+          </button>
+        </form>
+        {ticketError && <p className="error-message" role="alert">{ticketError}</p>}
+        {ticketSuccess && <p role="status">{ticketSuccess}</p>}
+      </section>
 
       {!loadError && scooters.length === 0 && <p className="empty">No scooters yet.</p>}
 

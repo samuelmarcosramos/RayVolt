@@ -16,9 +16,16 @@ Feature: Create maintenance tickets
     When the operator creates a BATTERY_SWAP ticket with HIGH priority
     Then the ticket is open with SLA deadline "2026-11-25T14:00:00Z" and the scooter is in MAINTENANCE state
 
+  Scenario: Opening a ticket after a fault moved a reserved scooter to maintenance still cancels its booking
+    Given a scooter is in RESERVED state
+    When a telemetry fault moves the reserved scooter to maintenance
+    And the operator creates a BATTERY_SWAP ticket with HIGH priority
+    Then the ticket is open with SLA deadline "2026-11-25T14:00:00Z" and the scooter is in MAINTENANCE state
+
   Scenario: An in-use scooter moves to maintenance after its ride ends when it has an open ticket
     Given a scooter is in IN_USE state
     When the operator creates a REPAIR ticket with MEDIUM priority
     Then the ticket is open with SLA deadline "2026-11-26T10:00:00Z" and the scooter is in IN_USE state
-    When the in-use scooter completes its ride
-    Then the ticket is open with SLA deadline "2026-11-26T10:00:00Z" and the scooter is in MAINTENANCE state
+    When the technician moves the ticket to in progress before the ride ends
+    And the in-use scooter completes its ride
+    Then the ticket is in progress and the scooter is in maintenance
