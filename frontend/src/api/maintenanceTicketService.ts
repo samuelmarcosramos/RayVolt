@@ -30,6 +30,21 @@ export type TechnicianTicket = MaintenanceTicket & {
   hubName: string
 }
 
+async function responseError(response: Response, action: string): Promise<Error> {
+  const fallback = `Failed to ${action} (HTTP ${response.status})`
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    return new Error(fallback)
+  }
+  if (typeof body === 'object' && body !== null && 'detail' in body
+      && typeof body.detail === 'string' && body.detail.length > 0) {
+    return new Error(body.detail)
+  }
+  return new Error(fallback)
+}
+
 export async function createMaintenanceTicket(
   request: CreateMaintenanceTicketRequest,
 ): Promise<MaintenanceTicket> {
@@ -39,8 +54,7 @@ export async function createMaintenanceTicket(
     body: JSON.stringify(request),
   })
   if (!response.ok) {
-    const body = await response.json()
-    throw new Error(body.detail || `Failed to create maintenance ticket (HTTP ${response.status})`)
+    throw await responseError(response, 'create maintenance ticket')
   }
   return response.json() as Promise<MaintenanceTicket>
 }
@@ -71,7 +85,7 @@ export async function assignMaintenanceTicket(
     body: JSON.stringify({ technicianId }),
   })
   if (!response.ok) {
-    throw new Error(`Failed to assign maintenance ticket (HTTP ${response.status})`)
+    throw await responseError(response, 'assign maintenance ticket')
   }
   return response.json() as Promise<MaintenanceTicket>
 }
