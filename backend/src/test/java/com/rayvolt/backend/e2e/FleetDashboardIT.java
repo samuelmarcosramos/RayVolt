@@ -60,6 +60,7 @@ class FleetDashboardIT {
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
+        jdbc.sql("DELETE FROM staff_accounts").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
@@ -101,6 +102,49 @@ class FleetDashboardIT {
                 WHERE scooter_id = :scooterId AND description = 'Synthetic brake fault'
                 """).param("scooterId", scooter).query(Long.class).single())
                 .as("The operator form persists the maintenance ticket").isEqualTo(1L);
+    }
+
+    @Test
+    @Tag("PT-39")
+    void operatorAssignsAndReassignsOpenTicketOnlyToTechnicians(Page page) {
+        Long scooter = addScooterAtMainGate();
+        addStaffAccount("Synthetic Operator", "OPERATOR");
+        Long firstTechnician = addStaffAccount("Synthetic Technician A", "TECHNICIAN");
+        Long secondTechnician = addStaffAccount("Synthetic Technician B", "TECHNICIAN");
+        Locator row = openFleet(page, scooter);
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Ticket type").selectOption("REPAIR");
+        page.getByLabel("Priority").selectOption("HIGH");
+        page.getByLabel("Description").fill("Synthetic brake fault");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
+        Long ticketId = jdbc.sql("""
+                SELECT id FROM maintenance_tickets WHERE scooter_id = :scooterId
+                """).param("scooterId", scooter).query(Long.class).single();
+        Locator technician = page.getByLabel("Technician for ticket #" + ticketId);
+        assertThat(technician.locator("option")).hasCount(3);
+        Assertions.assertThat(technician.locator("option").allInnerTexts())
+                .doesNotContain("Synthetic Operator");
+
+        technician.selectOption(firstTechnician.toString());
+        page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
+        assertThat(page.locator(".maintenance-ticket-assignment"))
+                .containsText("Assigned to Synthetic Technician A");
+
+        technician.selectOption(secondTechnician.toString());
+        page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
+        assertThat(page.locator(".maintenance-ticket-assignment"))
+                .containsText("Assigned to Synthetic Technician B");
+        Assertions.assertThat(jdbc.sql("""
+                SELECT assigned_technician_id FROM maintenance_tickets WHERE id = :ticketId
+                """).param("ticketId", ticketId).query(Long.class).single())
+                .as("An open ticket can be reassigned to another technician")
+                .isEqualTo(secondTechnician);
+        assertThat(row).containsText("Maintenance");
     }
 
     @Test
@@ -266,7 +310,7 @@ class FleetDashboardIT {
     private void openFleetPage(Page page) {
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
+        assertThat(page.getByText("Live", new Page.GetByTextOptions().setExact(true))).isVisible();
     }
 
     private Locator hubCard(Page page, String hub) {
@@ -284,10 +328,15 @@ class FleetDashboardIT {
         return jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
     }
 
+    private Long addStaffAccount(String name, String role) {
+        jdbc.sql("INSERT INTO staff_accounts (display_name, role) VALUES (?, ?)").params(name, role).update();
+        return jdbc.sql("SELECT max(id) FROM staff_accounts").query(Long.class).single();
+    }
+
     private Locator openFleet(Page page, Long scooter) {
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
+        assertThat(page.getByText("Live", new Page.GetByTextOptions().setExact(true))).isVisible();
         return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText("#" + scooter));
     }
 

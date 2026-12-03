@@ -17,6 +17,12 @@ export type MaintenanceTicket = {
   createdAt: string
   slaDeadline: string
   status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED'
+  assignedTechnicianId: number | null
+}
+
+export type TechnicianOption = {
+  id: number
+  displayName: string
 }
 
 export async function createMaintenanceTicket(
@@ -29,6 +35,37 @@ export async function createMaintenanceTicket(
   })
   if (!response.ok) {
     throw new Error(`Failed to create maintenance ticket (HTTP ${response.status})`)
+  }
+  return response.json() as Promise<MaintenanceTicket>
+}
+
+export async function getOpenMaintenanceTickets(signal?: AbortSignal): Promise<MaintenanceTicket[]> {
+  const response = await fetch('/api/maintenance-tickets/open', { signal })
+  if (!response.ok) {
+    throw new Error(`Failed to load open maintenance tickets (HTTP ${response.status})`)
+  }
+  return response.json() as Promise<MaintenanceTicket[]>
+}
+
+export async function getTechnicians(signal?: AbortSignal): Promise<TechnicianOption[]> {
+  const response = await fetch('/api/maintenance-tickets/technicians', { signal })
+  if (!response.ok) {
+    throw new Error(`Failed to load technician accounts (HTTP ${response.status})`)
+  }
+  return response.json() as Promise<TechnicianOption[]>
+}
+
+export async function assignMaintenanceTicket(
+  ticketId: number,
+  technicianId: number,
+): Promise<MaintenanceTicket> {
+  const response = await fetch(`/api/maintenance-tickets/${ticketId}/assignee`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ technicianId }),
+  })
+  if (!response.ok) {
+    throw new Error(`Failed to assign maintenance ticket (HTTP ${response.status})`)
   }
   return response.json() as Promise<MaintenanceTicket>
 }

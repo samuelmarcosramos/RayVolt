@@ -42,6 +42,9 @@ public class MaintenanceTicket {
     @Column(name = "sla_deadline", nullable = false)
     private Instant slaDeadline;
 
+    @Column(name = "assigned_technician_id")
+    private Long assignedTechnicianId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MaintenanceTicketStatus status;
@@ -100,5 +103,16 @@ public class MaintenanceTicket {
 
     public MaintenanceTicketStatus getStatus() {
         return status;
+    }
+
+    public Long getAssignedTechnicianId() {
+        return assignedTechnicianId;
+    }
+
+    public void assignToTechnician(Long technicianId) {
+        if (technicianId == null || technicianId <= 0) {
+            throw new BadRequestException("Technician ID must be a positive number");
+        }
+        this.assignedTechnicianId = technicianId;
     }
 }
