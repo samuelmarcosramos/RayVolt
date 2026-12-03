@@ -5,6 +5,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -101,6 +102,25 @@ class FleetDashboardIT {
                 WHERE scooter_id = :scooterId AND description = 'Synthetic brake fault'
                 """).param("scooterId", scooter).query(Long.class).single())
                 .as("The operator form persists the maintenance ticket").isEqualTo(1L);
+    }
+
+    @Test
+    @Tag("PT-38")
+    void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
+        Long scooter = addScooterAtMainGate();
+        openFleet(page, scooter);
+        page.route("**/api/maintenance-tickets", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(409)
+                        .setContentType("application/json")
+                        .setBody("{\"detail\":\"Synthetic request rejected by backend\"}")));
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Description").fill("Synthetic maintenance request");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByRole(AriaRole.ALERT))
+                .hasText("Synthetic request rejected by backend");
     }
 
     @Test

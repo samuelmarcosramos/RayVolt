@@ -28,7 +28,8 @@ export async function createMaintenanceTicket(
     body: JSON.stringify(request),
   })
   if (!response.ok) {
-    throw new Error(`Failed to create maintenance ticket (HTTP ${response.status})`)
+    const body = await response.json()
+    throw new Error(body.detail || `Failed to create maintenance ticket (HTTP ${response.status})`)
   }
   return response.json() as Promise<MaintenanceTicket>
 }
