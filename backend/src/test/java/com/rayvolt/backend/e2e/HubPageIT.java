@@ -27,6 +27,7 @@ class HubPageIT {
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Hubs").setExact(true)).click();
         assertThat(page).hasURL("http://localhost:" + port + "/hubs");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add hub")).click();
+        assertThat(page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true))).isFocused();
         page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill("Browser gate");
         page.getByLabel("Department").fill("Security");
         page.getByLabel("Capacity").fill("3");
@@ -39,6 +40,7 @@ class HubPageIT {
         fleet.add("Standard", id);
         fleet.add("Standard", id);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Edit Browser gate")).click();
+        assertThat(page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true))).isFocused();
         page.getByLabel("Capacity").fill("1");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save hub")).click();
         assertThat(page.getByRole(AriaRole.ALERT)).containsText("current scooter count (2)");
