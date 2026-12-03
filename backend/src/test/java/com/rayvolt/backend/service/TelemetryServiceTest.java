@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import com.rayvolt.backend.repository.HubRepository;
+import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterStateHistoryRepository;
 import com.rayvolt.backend.model.Hub;
 import org.mockito.ArgumentCaptor;
@@ -31,8 +32,9 @@ class TelemetryServiceTest {
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final SseService sse = mock(SseService.class);
     private final HubRepository hubs = mock(HubRepository.class);
+    private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
     private final ScooterStateHistoryRepository history = mock(ScooterStateHistoryRepository.class);
-    private final ScooterLifecycleService lifecycle = new ScooterLifecycleService(scooters, hubs, history,
+    private final ScooterLifecycleService lifecycle = new ScooterLifecycleService(scooters, hubs, tickets, history,
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final TelemetryService service = new TelemetryService(scooters, states, Clock.fixed(NOW, ZoneOffset.UTC),
             sse, lifecycle, hubs);
