@@ -68,7 +68,8 @@ class MaintenanceTicketControllerTest {
                         .content("""
                                 {"scooterId":7,"type":"REPAIR","description":"Brake fault","priority":"HIGH"}
                                 """))
-                .andExpect(status().isConflict());
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.detail").value("A ticket cannot be opened for a retired scooter"));
     }
 
     @Test

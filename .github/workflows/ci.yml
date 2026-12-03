@@ -166,3 +166,31 @@ jobs:
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
           XRAY_PROJECT_KEY: PT
         run: python scripts/xray_upload.py reports/xray.xml
+
+  deploy-staging:
+    needs: [backend, e2e, frontend, simulator, compose, xray-tools]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Deploy staging
+        run: docker compose -p rayvolt-staging -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/staging/.env" up -d --build --remove-orphans
+      - name: Smoke test staging
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3001/api/docs/openapi
+      - if: always()
+        run: docker image prune -f
+
+  deploy-production:
+    needs: [backend, e2e, frontend, simulator, compose, xray-tools]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Deploy production
+        run: docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" up -d --build --remove-orphans
+      - name: Smoke test production
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3000/api/docs/openapi
+      - if: always()
+        run: docker image prune -f

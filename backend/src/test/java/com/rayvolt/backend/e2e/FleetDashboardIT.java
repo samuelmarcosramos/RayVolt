@@ -5,6 +5,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -145,6 +146,25 @@ class FleetDashboardIT {
                 .as("An open ticket can be reassigned to another technician")
                 .isEqualTo(secondTechnician);
         assertThat(row).containsText("Maintenance");
+    }
+
+    @Test
+    @Tag("PT-38")
+    void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
+        Long scooter = addScooterAtMainGate();
+        openFleet(page, scooter);
+        page.route("**/api/maintenance-tickets", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(409)
+                        .setContentType("application/json")
+                        .setBody("{\"detail\":\"Synthetic request rejected by backend\"}")));
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Description").fill("Synthetic maintenance request");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByRole(AriaRole.ALERT))
+                .hasText("Synthetic request rejected by backend");
     }
 
     @Test
