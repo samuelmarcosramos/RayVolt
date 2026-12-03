@@ -47,8 +47,8 @@ public class FleetService {
     }
 
     public List<AvailableScooter> findAvailable(Long hubId, String type, int minimumBattery) {
-        if (hubId == null || hubId <= 0) {
-            throw new BadRequestException("A positive hub ID is required");
+        if (hubId != null && hubId <= 0) {
+            throw new BadRequestException("Hub ID must be positive");
         }
         if (type != null && type.isBlank()) {
             throw new BadRequestException("Scooter type must not be blank");

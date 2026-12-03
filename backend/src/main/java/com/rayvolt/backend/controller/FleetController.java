@@ -32,12 +32,12 @@ public class FleetController {
     }
 
     @GetMapping("/available")
-    @Operation(summary = "Find available scooters at a hub",
-            description = "Returns AVAILABLE scooters under the authenticated rider policy, or the default 10 percent minimum for anonymous discovery. "
-                    + "The inclusive threshold is a server-side business rule; type is optional.")
+    @Operation(summary = "Find available scooters",
+            description = "Returns AVAILABLE scooters under the authenticated rider policy, or the default 10 percent minimum for anonymous discovery, "
+                    + "at every hub or only at the selected hub. The inclusive threshold is a server-side business rule; hub and type are optional.")
     public List<AvailableScooter> findAvailable(
-            @Parameter(description = "Positive ID of the selected hub")
-            @RequestParam Long hubId,
+            @Parameter(description = "Optional positive ID of the selected hub, all hubs when left out")
+            @RequestParam(required = false) Long hubId,
             @Parameter(description = "Optional scooter type: Standard, Cargo, or Patrol")
             @RequestParam(required = false) String type, Principal principal) {
         if (principal == null) return service.findAvailable(hubId, type);

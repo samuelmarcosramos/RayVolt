@@ -84,6 +84,20 @@ public class BookingService {
         publish(scooter);
     }
 
+    @Transactional
+    public boolean cancelForMaintenance(Long scooterId) {
+        Scooter scooter = lockScooter(scooterId);
+        TripBooking booking = bookings.findById(scooterId).orElse(null);
+        if (booking == null) {
+            return false;
+        }
+        bookings.delete(booking);
+        if (scooter.getStatus() == ScooterStatus.RESERVED) {
+            lifecycle.changeStatus(scooterId, ScooterStatus.MAINTENANCE, StateChangeCause.TICKET);
+        }
+        return true;
+    }
+
     @Transactional(readOnly = true)
     public List<Long> expiredScooters() {
         return bookings.findExpiredScooterIds(clock.instant());

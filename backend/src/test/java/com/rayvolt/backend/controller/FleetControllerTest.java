@@ -57,6 +57,18 @@ class FleetControllerTest {
     }
 
     @Test
+    @Tag("PT-426")
+    void availableScootersWithoutHubSearchEveryHub() throws Exception {
+        when(service.findAvailable(null, null))
+                .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, 60)));
+
+        mvc.perform(get("/api/scooters/available"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].hubId").value(hub.intValue()));
+        verify(service).findAvailable(null, null);
+    }
+
+    @Test
     @Tag("PT-14")
     void availableScootersPassOptionalType() throws Exception {
         when(service.findAvailable(hub, "Patrol"))

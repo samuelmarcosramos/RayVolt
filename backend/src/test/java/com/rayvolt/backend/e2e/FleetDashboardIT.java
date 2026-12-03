@@ -5,6 +5,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -16,6 +17,7 @@ import com.rayvolt.backend.service.TelemetryService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +57,10 @@ class FleetDashboardIT {
 
     @BeforeEach
     void emptyFleet() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
@@ -75,6 +80,47 @@ class FleetDashboardIT {
         assertThat(row).containsText("Main Gate");
         assertThat(row).containsText("On the move");
         Assertions.assertThat(page.evaluate("() => window.sameDocument")).as("Page was not reloaded").isEqualTo(true);
+    }
+
+    @Test
+    @Tag("PT-38")
+    void operatorCreatesMaintenanceTicketFromFleetAndSeesStatusUpdate(Page page) {
+        Long scooter = addScooterAtMainGate();
+        Locator row = openFleet(page, scooter);
+        assertThat(row).containsText("Available");
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Ticket type").selectOption("REPAIR");
+        page.getByLabel("Priority").selectOption("HIGH");
+        page.getByLabel("Description").fill("Synthetic brake fault");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
+        assertThat(row).containsText("Maintenance");
+        Assertions.assertThat(jdbc.sql("""
+                SELECT count(*) FROM maintenance_tickets
+                WHERE scooter_id = :scooterId AND description = 'Synthetic brake fault'
+                """).param("scooterId", scooter).query(Long.class).single())
+                .as("The operator form persists the maintenance ticket").isEqualTo(1L);
+    }
+
+    @Test
+    @Tag("PT-38")
+    void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
+        Long scooter = addScooterAtMainGate();
+        openFleet(page, scooter);
+        page.route("**/api/maintenance-tickets", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(409)
+                        .setContentType("application/json")
+                        .setBody("{\"detail\":\"Synthetic request rejected by backend\"}")));
+
+        page.getByLabel("Scooter").selectOption(scooter.toString());
+        page.getByLabel("Description").fill("Synthetic maintenance request");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+
+        assertThat(page.getByRole(AriaRole.ALERT))
+                .hasText("Synthetic request rejected by backend");
     }
 
     @Test
@@ -161,6 +207,80 @@ class FleetDashboardIT {
         assertThat(scooterRow(page, low).getByText("Low", new Locator.GetByTextOptions().setExact(true))).isVisible();
         assertThat(scooterRow(page, atMinimum).getByText("Low", new Locator.GetByTextOptions().setExact(true)))
                 .not().isVisible();
+    }
+
+    @Test
+    @Tag("PT-426")
+    void mapViewShowsTheFourHubs(Page page) {
+        openFleetMap(page);
+        for (String hub : new String[] {"Main Gate", "Production Hall", "Warehouse", "Security Post"}) {
+            assertThat(mapHub(page, hub)).isVisible();
+        }
+    }
+
+    @Test
+    @Tag("PT-426")
+    void scooterOnTheMoveIsADotThatMovesAndTurnsRedOnFault(Page page) {
+        Long moving = addScooterAtMainGate();
+        Long parked = addScooterAtMainGate();
+        telemetry.record(reading(moving, Instant.now(), 70, PositionStatus.MOVING, 40.6090, -8.7170));
+        telemetry.record(reading(parked, Instant.now(), 70, PositionStatus.AT_HUB, 40.6108, -8.7175));
+        openFleetMap(page);
+        Locator dots = siteMap(page).locator(".map-scooter");
+        assertThat(dots).hasCount(1);
+        String before = dots.getAttribute("d");
+
+        telemetry.record(reading(moving, Instant.now().plusSeconds(1), 69, PositionStatus.MOVING, 40.6070, -8.7170));
+        assertThat(dots).not().hasAttribute("d", before);
+        dots.hover();
+        assertThat(page.locator(".leaflet-tooltip")).hasText("#" + moving + " · 69% · On the move");
+
+        telemetry.record(faulty(reading(moving, Instant.now().plusSeconds(2), 69, PositionStatus.MOVING, 40.6070, -8.7170)));
+        assertThat(siteMap(page).locator(".map-scooter--alert")).hasCount(1);
+    }
+
+    @Test
+    @Tag("PT-426")
+    void scooterLeavingAHubIsNoLongerCountedOnItsBadge(Page page) {
+        Long leaving = addScooterAtMainGate();
+        addScooterAtMainGate();
+        telemetry.record(reading(leaving, Instant.now(), 70, PositionStatus.AT_HUB, 40.6108, -8.7175));
+        openFleetMap(page);
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 2 scooters");
+
+        telemetry.record(reading(leaving, Instant.now().plusSeconds(1), 70, PositionStatus.MOVING, 40.6090, -8.7170));
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 1 scooter");
+        assertThat(siteMap(page).locator(".map-scooter")).hasCount(1);
+    }
+
+    @Test
+    @Tag("PT-426")
+    void clickingAHubOnTheMapShowsOnlyItsScooters(Page page) {
+        Long atMainGate = addScooter("Standard", 1, "AVAILABLE");
+        Long atWarehouse = addScooter("Cargo", 3, "AVAILABLE");
+        openFleetMap(page);
+
+        mapHub(page, "Warehouse").click();
+        assertThat(scooterRow(page, atWarehouse)).isVisible();
+        assertThat(scooterRow(page, atMainGate)).not().isVisible();
+
+        mapHub(page, "Warehouse").click();
+        assertThat(scooterRow(page, atMainGate)).isVisible();
+    }
+
+    private void openFleetMap(Page page) {
+        openFleetPage(page);
+        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Fleet view"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Map").setExact(true))
+                .click();
+    }
+
+    private Locator siteMap(Page page) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"));
+    }
+
+    private Locator mapHub(Page page, String hub) {
+        return siteMap(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(hub));
     }
 
     private void openFleetPage(Page page) {

@@ -3,7 +3,6 @@ package com.rayvolt.backend.e2e;
 import com.microsoft.playwright.*;
 import com.microsoft.playwright.junit.*;
 import com.microsoft.playwright.options.*;
-import com.rayvolt.backend.config.DevRideData;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.StubScooterGateway;
@@ -13,14 +12,12 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
@@ -35,7 +32,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.web.resources.static-locations=file:../frontend/dist/",
         "spring.datasource.url=jdbc:h2:mem:ride-journey", "rayvolt.bookings.expiry-enabled=false"})
-@ActiveProfiles("dev")
 @Import(RideJourneyIT.TestIdentity.class)
 @UsePlaywright(RideJourneyIT.NoAnimations.class)
 @Tag("PT-15") @Tag("PT-16") @Tag("PT-17")
@@ -43,7 +39,9 @@ class RideJourneyIT {
     static final Instant NOW = Instant.parse("2026-11-25T10:00:00Z");
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
-    @Autowired DevRideData seed;
+    @Autowired TripRiderRepository riders;
+    @Autowired TripPolicyRepository policies;
+    @Autowired DepositAccountRepository accounts;
     @Autowired ScooterRepository scooters;
     @Autowired ScooterStateRepository states;
     @Autowired StubScooterGateway gateway;
@@ -94,10 +92,13 @@ class RideJourneyIT {
         ((RideClock) clock).now.set(NOW);
         gateway.rejectNextUnlock(null);
         for (String table : List.of("deposit_holds", "deposit_accounts", "trip_bookings", "trips", "trip_riders",
-                "trip_policy_types", "trip_policies", "scooter_state_history", "scooter_state", "scooters")) {
+                "trip_policy_types", "trip_policies", "maintenance_tickets", "scooter_state_history", "scooter_state", "scooters")) {
             jdbc.sql("DELETE FROM " + table).update();
         }
-        seed.run(new DefaultApplicationArguments());
+        policies.save(new TripPolicy(RiderCategory.CONTRACTOR, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
+                10, 30, new java.math.BigDecimal("0.50"), Set.of("Standard", "Cargo", "Patrol")));
+        riders.save(new TripRider(8103L, RiderCategory.CONTRACTOR, true, LocalDate.of(2026, 12, 25)));
+        accounts.save(new DepositAccount(8103L, new java.math.BigDecimal("40.00")));
         hubId = jdbc.sql("SELECT id FROM hubs WHERE name = 'Main Gate'").query(Long.class).single();
         scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
         states.save(new ScooterState(new TelemetryReading(scooterId, NOW, 80, true, 0, hubId,
@@ -109,8 +110,12 @@ class RideJourneyIT {
         page.clock().setFixedTime(Date.from(NOW));
         page.navigate("http://localhost:" + port + "/");
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Find a scooter").setExact(true)).click();
-        assertThat(page.getByLabel("Hub")).isEnabled();
-        page.getByLabel("Hub").selectOption(hubId.toString());
+        mapHub(page).click();
+    }
+
+    private Locator mapHub(Page page) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Main Gate"));
     }
 
     private Locator book(Page page) {
@@ -145,13 +150,16 @@ class RideJourneyIT {
         book(page).click();
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Your booking"))).isVisible();
         assertThat(page.getByLabel("Time left on booking")).hasText("10:00");
+        assertThat(mapHub(page)).hasAttribute("title", "Main Gate, 0 available scooters");
         advance(page, 5);
         assertThat(page.getByLabel("Time left on booking")).hasText("9:55");
         page.reload();
         assertThat(page.getByLabel("Time left on booking")).hasText("9:55");
-        assertThat(page.getByLabel("Hub")).hasValue(hubId.toString());
+        assertThat(page).hasURL(java.util.regex.Pattern.compile(".*[?&]hub=" + hubId + "(?:&.*)?$"));
+        assertThat(mapHub(page)).isVisible();
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Cancel booking")).click();
         assertThat(page.getByText("Booking cancelled at no cost.")).isVisible();
+        assertThat(mapHub(page)).hasAttribute("title", "Main Gate, 1 available scooter");
         org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT COUNT(*) FROM deposit_holds").query(Integer.class).single()).isZero();
     }
 
@@ -232,10 +240,8 @@ class RideJourneyIT {
     @Test void narrowKeyboardFlowAndLightThemeRemainUsable(Page page) {
         page.setViewportSize(390, 844);
         open(page);
-        page.getByLabel("Hub").focus();
-        page.getByLabel("Hub").press("Space");
-        page.keyboard().press("Escape");
-        assertThat(page.getByLabel("Hub")).isFocused();
+        mapHub(page).focus();
+        assertThat(mapHub(page)).isFocused();
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Switch to light theme")).click();
         book(page).focus(); book(page).press("Enter");
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Your booking"))).isVisible();
