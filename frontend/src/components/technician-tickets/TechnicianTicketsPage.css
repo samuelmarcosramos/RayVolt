@@ -1,0 +1,23 @@
+.technician-tickets .page-header {
+  margin-bottom: 1.5rem;
+}
+
+.technician-ticket-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.technician-ticket-table th,
+.technician-ticket-table td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.technician-ticket-table thead th {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

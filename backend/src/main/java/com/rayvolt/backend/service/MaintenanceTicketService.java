@@ -1,7 +1,9 @@
 package com.rayvolt.backend.service;
 
 import com.rayvolt.backend.errors.ConflictException;
+import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.Hub;
 import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketStatus;
@@ -12,9 +14,11 @@ import com.rayvolt.backend.model.StaffAccount;
 import com.rayvolt.backend.model.StaffAccountRole;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
-import com.rayvolt.backend.repository.StaffAccountRepository;
+import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
+import com.rayvolt.backend.repository.StaffAccountRepository;
+import java.time.Instant;
 import java.time.Clock;
 import java.util.List;
 import org.slf4j.Logger;
@@ -28,6 +32,7 @@ public class MaintenanceTicketService {
     private final MaintenanceTicketRepository tickets;
     private final StaffAccountRepository staff;
     private final ScooterRepository scooters;
+    private final HubRepository hubs;
     private final ScooterStateRepository states;
     private final BookingService bookings;
     private final FleetService fleet;
@@ -35,11 +40,12 @@ public class MaintenanceTicketService {
     private final Clock clock;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, StaffAccountRepository staff,
-            ScooterRepository scooters,
+            ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse, Clock clock) {
         this.tickets = tickets;
         this.staff = staff;
         this.scooters = scooters;
+        this.hubs = hubs;
         this.states = states;
         this.bookings = bookings;
         this.fleet = fleet;
@@ -88,6 +94,35 @@ public class MaintenanceTicketService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<TechnicianTicket> assignedTickets(Long technicianId) {
+        requireTechnician(technicianId);
+        return tickets.findByAssignedTechnicianIdAndStatusNotOrderBySlaDeadlineAsc(
+                        technicianId, MaintenanceTicketStatus.CLOSED).stream()
+                .map(ticket -> {
+                    Scooter scooter = scooters.findById(ticket.getScooterId())
+                            .orElseThrow(() -> new NotFoundException("Scooter not found"));
+                    Hub hub = hubs.findById(scooter.getHubId())
+                            .orElseThrow(() -> new NotFoundException("Hub not found"));
+                    return new TechnicianTicket(ticket.getId(), scooter.getId(), scooter.getType(), hub.getName(),
+                            ticket.getType(), ticket.getPriority(), ticket.getSlaDeadline(), ticket.getStatus(),
+                            ticket.getDescription(), ticket.getAssignedTechnicianId());
+                })
+                .toList();
+    }
+
+    @Transactional
+    public MaintenanceTicket startWork(Long ticketId, Long technicianId) {
+        requireTechnician(technicianId);
+        MaintenanceTicket ticket = tickets.findById(ticketId)
+                .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
+        if (!technicianId.equals(ticket.getAssignedTechnicianId())) {
+            throw new ForbiddenException("Ticket is not assigned to this technician");
+        }
+        ticket.startWork();
+        return tickets.save(ticket);
+    }
+
     @Transactional
     public MaintenanceTicket assign(Long ticketId, Long technicianId) {
         MaintenanceTicket ticket = tickets.findById(ticketId)
@@ -101,6 +136,17 @@ public class MaintenanceTicketService {
         return tickets.save(ticket);
     }
 
+    private void requireTechnician(Long technicianId) {
+        if (staff.findByIdAndRole(technicianId, StaffAccountRole.TECHNICIAN).isEmpty()) {
+            throw new ForbiddenException("Technician account is required");
+        }
+    }
+
     public record TechnicianOption(Long id, String displayName) {
+    }
+
+    public record TechnicianTicket(Long id, Long scooterId, String scooterType, String hubName,
+            MaintenanceTicketType type, MaintenanceTicketPriority priority, Instant slaDeadline,
+            MaintenanceTicketStatus status, String description, Long assignedTechnicianId) {
     }
 }

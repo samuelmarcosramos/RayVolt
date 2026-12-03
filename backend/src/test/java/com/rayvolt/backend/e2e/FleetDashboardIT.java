@@ -177,6 +177,59 @@ class FleetDashboardIT {
     }
 
     @Test
+    @Tag("PT-40")
+    void technicianQueueShowsTicketDetailsInDeadlineOrderAndStartsTicket(Page page) {
+        page.route("**/api/maintenance-tickets/assigned", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(200)
+                        .setContentType("application/json")
+                        .setBody("""
+                                [
+                                  {"id":11,"scooterId":7,"scooterType":"Standard","hubName":"Main Gate",
+                                   "type":"REPAIR","priority":"HIGH","slaDeadline":"2026-12-03T14:00:00Z",
+                                   "status":"OPEN","description":"Synthetic brake issue","assignedTechnicianId":31},
+                                  {"id":12,"scooterId":8,"scooterType":"Cargo","hubName":"Warehouse",
+                                   "type":"BATTERY_SWAP","priority":"MEDIUM","slaDeadline":"2026-12-04T10:00:00Z",
+                                   "status":"OPEN","description":"Synthetic battery issue","assignedTechnicianId":31}
+                                ]
+                                """)));
+        page.route("**/api/maintenance-tickets/11/start", route -> route.fulfill(
+                new Route.FulfillOptions()
+                        .setStatus(200)
+                        .setContentType("application/json")
+                        .setBody("""
+                                {"id":11,"scooterId":7,"type":"REPAIR","description":"Synthetic brake issue",
+                                 "priority":"HIGH","createdAt":"2026-12-03T10:00:00Z",
+                                 "slaDeadline":"2026-12-03T14:00:00Z","status":"IN_PROGRESS",
+                                 "assignedTechnicianId":31}
+                                """)));
+
+        page.navigate("http://localhost:" + port + "/");
+        page.getByRole(AriaRole.LINK,
+                new Page.GetByRoleOptions().setName("Technician tickets").setExact(true)).click();
+
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("My maintenance tickets")))
+                .isVisible();
+        Locator rows = page.getByRole(AriaRole.ROW);
+        assertThat(rows).hasCount(3);
+        assertThat(rows.nth(0)).containsText("Scooter");
+        assertThat(rows.nth(0)).containsText("Hub");
+        assertThat(rows.nth(0)).containsText("Type");
+        assertThat(rows.nth(0)).containsText("Priority");
+        assertThat(rows.nth(0)).containsText("SLA deadline");
+        assertThat(rows.nth(1)).containsText("#7 · Standard");
+        assertThat(rows.nth(1)).containsText("Main Gate");
+        assertThat(rows.nth(1)).containsText("Synthetic brake issue");
+        assertThat(rows.nth(2)).containsText("#8 · Cargo");
+
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start ticket #11")).click();
+
+        assertThat(rows.nth(1)).containsText("IN PROGRESS");
+        assertThat(page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Start ticket #11"))).not().isVisible();
+    }
+
+    @Test
     @Tag("PT-38")
     void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
         Long scooter = addScooterAtMainGate();

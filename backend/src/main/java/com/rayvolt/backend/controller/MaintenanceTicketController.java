@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/maintenance-tickets")
@@ -48,6 +49,20 @@ public class MaintenanceTicketController {
     @Operation(summary = "List technician accounts", description = "Returns accounts whose role is TECHNICIAN.")
     public List<MaintenanceTicketService.TechnicianOption> technicians() {
         return service.technicians();
+    }
+
+    @GetMapping("/assigned")
+    @Operation(summary = "List the authenticated technician's tickets",
+            description = "Returns only this technician's non-closed tickets ordered by SLA deadline.")
+    public List<MaintenanceTicketService.TechnicianTicket> assignedTickets(Principal principal) {
+        return service.assignedTickets(StaffIdentity.requireId(principal));
+    }
+
+    @PatchMapping("/{ticketId}/start")
+    @Operation(summary = "Start work on an assigned ticket",
+            description = "Moves this technician's open ticket to IN_PROGRESS.")
+    public MaintenanceTicket startWork(@PathVariable Long ticketId, Principal principal) {
+        return service.startWork(ticketId, StaffIdentity.requireId(principal));
     }
 
     @PatchMapping("/{ticketId}/assignee")

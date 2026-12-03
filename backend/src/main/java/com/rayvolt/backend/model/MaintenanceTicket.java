@@ -109,6 +109,13 @@ public class MaintenanceTicket {
         return assignedTechnicianId;
     }
 
+    public void startWork() {
+        if (status != MaintenanceTicketStatus.OPEN) {
+            throw new com.rayvolt.backend.errors.ConflictException("Only open tickets can move to in progress");
+        }
+        status = MaintenanceTicketStatus.IN_PROGRESS;
+    }
+
     public void assignToTechnician(Long technicianId) {
         if (technicianId == null || technicianId <= 0) {
             throw new BadRequestException("Technician ID must be a positive number");

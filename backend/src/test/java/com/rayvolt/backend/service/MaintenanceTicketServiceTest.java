@@ -1,7 +1,9 @@
 package com.rayvolt.backend.service;
 
 import com.rayvolt.backend.errors.ConflictException;
+import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.Hub;
 import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketStatus;
@@ -15,6 +17,7 @@ import com.rayvolt.backend.model.StaffAccountRole;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.model.TelemetryReading;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
+import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.StaffAccountRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
@@ -38,12 +41,13 @@ class MaintenanceTicketServiceTest {
     private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
     private final StaffAccountRepository staff = mock(StaffAccountRepository.class);
     private final ScooterRepository scooters = mock(ScooterRepository.class);
+    private final HubRepository hubs = mock(HubRepository.class);
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final BookingService bookings = mock(BookingService.class);
     private final FleetService fleet = mock(FleetService.class);
     private final SseService sse = mock(SseService.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(
-            tickets, staff, scooters, states, bookings, fleet, sse, Clock.fixed(NOW, ZoneOffset.UTC));
+            tickets, staff, scooters, hubs, states, bookings, fleet, sse, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void createsOpenTicketAndMovesAvailableScooterToMaintenance() {
@@ -157,7 +161,7 @@ class MaintenanceTicketServiceTest {
     @Test
     @Tag("PT-39")
     void assignsOpenTicketToTechnicianAccount() {
-        MaintenanceTicket ticket = ticket(7L, MaintenanceTicketStatus.OPEN);
+        MaintenanceTicket ticket = ticket(7L);
         StaffAccount technician = new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN);
         when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
         when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN)).thenReturn(Optional.of(technician));
@@ -173,13 +177,59 @@ class MaintenanceTicketServiceTest {
         when(inProgress.getStatus()).thenReturn(MaintenanceTicketStatus.IN_PROGRESS);
         when(tickets.findById(7L)).thenReturn(Optional.empty());
         when(tickets.findById(8L)).thenReturn(Optional.of(inProgress));
-        when(tickets.findById(9L)).thenReturn(Optional.of(ticket(9L, MaintenanceTicketStatus.OPEN)));
+        when(tickets.findById(9L)).thenReturn(Optional.of(ticket(9L)));
         when(staff.findByIdAndRole(99L, StaffAccountRole.TECHNICIAN)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.assign(7L, 31L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.assign(8L, 31L)).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.assign(9L, 99L)).isInstanceOf(NotFoundException.class);
         verify(tickets, never()).save(any());
+    }
+
+    @Test
+    @Tag("PT-40")
+    void technicianSeesOnlyTheirUnfinishedTicketsWithScooterAndHubDetails() {
+        MaintenanceTicket ticket = ticket(7L);
+        ticket.assignToTechnician(31L);
+        when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
+                .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
+        when(tickets.findByAssignedTechnicianIdAndStatusNotOrderBySlaDeadlineAsc(31L, MaintenanceTicketStatus.CLOSED))
+                .thenReturn(java.util.List.of(ticket));
+        when(scooters.findById(7L)).thenReturn(Optional.of(scooter(ScooterStatus.MAINTENANCE)));
+        when(hubs.findById(1L)).thenReturn(Optional.of(new Hub(1L, "Main Gate", 20, 40.0, -8.0)));
+
+        assertThat(service.assignedTickets(31L))
+                .containsExactly(new MaintenanceTicketService.TechnicianTicket(7L, 7L, "Standard", "Main Gate",
+                        MaintenanceTicketType.REPAIR, MaintenanceTicketPriority.HIGH,
+                        ticket.getSlaDeadline(), MaintenanceTicketStatus.OPEN, "Brake fault", 31L));
+        verify(tickets).findByAssignedTechnicianIdAndStatusNotOrderBySlaDeadlineAsc(
+                31L, MaintenanceTicketStatus.CLOSED);
+    }
+
+    @Test
+    @Tag("PT-40")
+    void onlyAssignedTechnicianCanMoveOpenTicketToInProgress() {
+        MaintenanceTicket ticket = ticket(7L);
+        ticket.assignToTechnician(31L);
+        when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN))
+                .thenReturn(Optional.of(new StaffAccount(31L, "Tech One", StaffAccountRole.TECHNICIAN)));
+        when(staff.findByIdAndRole(32L, StaffAccountRole.TECHNICIAN))
+                .thenReturn(Optional.of(new StaffAccount(32L, "Tech Two", StaffAccountRole.TECHNICIAN)));
+        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.save(ticket)).thenReturn(ticket);
+
+        assertThat(service.startWork(7L, 31L).getStatus()).isEqualTo(MaintenanceTicketStatus.IN_PROGRESS);
+
+        assertThatThrownBy(() -> service.startWork(7L, 32L)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    @Tag("PT-40")
+    void nonTechnicianCannotAccessTechnicianQueue() {
+        when(staff.findByIdAndRole(31L, StaffAccountRole.TECHNICIAN)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.assignedTickets(31L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(tickets);
     }
 
     @AfterEach
@@ -193,9 +243,8 @@ class MaintenanceTicketServiceTest {
         return new Scooter(7L, "Standard", 1L, status);
     }
 
-    private MaintenanceTicket ticket(Long id, MaintenanceTicketStatus status) {
-        MaintenanceTicket ticket = new MaintenanceTicket(id, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+    private MaintenanceTicket ticket(Long id) {
+        return new MaintenanceTicket(id, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
                 MaintenanceTicketPriority.HIGH, NOW);
-        return ticket;
     }
 }
