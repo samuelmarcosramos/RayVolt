@@ -4,6 +4,7 @@ import FleetPage from './components/fleet/FleetPage'
 import HomePage from './components/home/HomePage'
 import HubsPage from './components/hubs/HubsPage'
 import Navbar from './components/layout/Navbar'
+import TechnicianTicketsPage from './components/technician-tickets/TechnicianTicketsPage'
 import './App.css'
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/availability" element={<ScooterAvailabilityPage />} />
           <Route path="/fleet" element={<FleetPage />} />
+          <Route path="/technician/tickets" element={<TechnicianTicketsPage />} />
           <Route path="/hubs" element={<HubsPage />} />
         </Routes>
       </main>

@@ -25,6 +25,11 @@ export type TechnicianOption = {
   displayName: string
 }
 
+export type TechnicianTicket = MaintenanceTicket & {
+  scooterType: string
+  hubName: string
+}
+
 export async function createMaintenanceTicket(
   request: CreateMaintenanceTicketRequest,
 ): Promise<MaintenanceTicket> {
@@ -66,6 +71,22 @@ export async function assignMaintenanceTicket(
   })
   if (!response.ok) {
     throw new Error(`Failed to assign maintenance ticket (HTTP ${response.status})`)
+  }
+  return response.json() as Promise<MaintenanceTicket>
+}
+
+export async function getAssignedMaintenanceTickets(signal?: AbortSignal): Promise<TechnicianTicket[]> {
+  const response = await fetch('/api/maintenance-tickets/assigned', { signal })
+  if (!response.ok) {
+    throw new Error(`Failed to load your maintenance tickets (HTTP ${response.status})`)
+  }
+  return response.json() as Promise<TechnicianTicket[]>
+}
+
+export async function startMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
+  const response = await fetch(`/api/maintenance-tickets/${ticketId}/start`, { method: 'PATCH' })
+  if (!response.ok) {
+    throw new Error(`Failed to start maintenance ticket (HTTP ${response.status})`)
   }
   return response.json() as Promise<MaintenanceTicket>
 }

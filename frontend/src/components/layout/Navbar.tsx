@@ -45,6 +45,9 @@ function Navbar() {
             <NavLink to="/fleet">Fleet</NavLink>
           </li>
           <li>
+            <NavLink to="/technician/tickets">Technician tickets</NavLink>
+          </li>
+          <li>
             <NavLink to="/hubs">Hubs</NavLink>
           </li>
         </ul>

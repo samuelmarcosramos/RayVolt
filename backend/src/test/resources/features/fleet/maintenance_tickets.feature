@@ -29,3 +29,18 @@ Feature: Create maintenance tickets
     When the technician moves the ticket to in progress before the ride ends
     And the in-use scooter completes its ride
     Then the ticket is in progress and the scooter is in maintenance
+
+  @PT-40
+  Scenario: Technician sees only assigned tickets ordered by deadline and starts an open ticket
+    Given a scooter is in AVAILABLE state
+    And staff accounts exist for ticket assignment
+    And another scooter is available
+    When the operator creates a REPAIR ticket with MEDIUM priority
+    And the operator assigns the latest ticket to the first technician
+    And the operator creates an earlier ticket on the other scooter
+    And the operator assigns the latest ticket to the first technician
+    Then the first technician sees only their tickets ordered by SLA deadline
+    And the second technician sees no assigned tickets
+    When the first technician starts their earliest ticket
+    Then the earliest ticket is IN_PROGRESS
+    And the second technician cannot start the earliest ticket
