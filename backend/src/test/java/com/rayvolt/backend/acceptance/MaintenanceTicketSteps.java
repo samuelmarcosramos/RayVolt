@@ -2,10 +2,12 @@ package com.rayvolt.backend.acceptance;
 
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketStatus;
+import com.rayvolt.backend.model.CommandReply;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Scooter;
+import com.rayvolt.backend.model.ScooterCommand;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.model.TelemetryReading;
@@ -16,6 +18,7 @@ import com.rayvolt.backend.repository.TripBookingRepository;
 import com.rayvolt.backend.repository.TripRiderRepository;
 import com.rayvolt.backend.repository.TripRepository;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.service.CommandService;
 import com.rayvolt.backend.service.TelemetryService;
 import com.rayvolt.backend.service.TripService;
 import io.cucumber.java.Before;
@@ -27,13 +30,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
 
 public class MaintenanceTicketSteps {
     @Autowired private FleetService fleet;
@@ -45,6 +53,8 @@ public class MaintenanceTicketSteps {
     @Autowired private TripRepository trips;
     @Autowired private TripService tripService;
     @Autowired private TelemetryService telemetry;
+    @Autowired private CommandService commands;
+    @Autowired private Clock clock;
 
     private Long scooterId;
     private Long otherScooterId;
@@ -57,6 +67,8 @@ public class MaintenanceTicketSteps {
 
     @Before("@PT-38")
     public void cleanDatabase() {
+        ((AdjustableClock) clock).set(NOW);
+        clearInvocations(commands);
         jdbc.sql("DELETE FROM trip_bookings").update();
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
@@ -97,6 +109,19 @@ public class MaintenanceTicketSteps {
                 0, hubId, 40.612, -8.7175, PositionStatus.AT_HUB, true));
     }
 
+    @When("telemetry reports a fault for the scooter")
+    public void telemetryReportsFault() {
+        telemetry.record(new TelemetryReading(scooterId, NOW, 80, true,
+                0, hubId, 40.612, -8.7175, PositionStatus.AT_HUB, true));
+    }
+
+    @Given("the clear-fault command will succeed")
+    public void clearFaultCommandWillSucceed() {
+        doReturn(CompletableFuture.completedFuture(new CommandReply(scooterId, NOW, "acceptance-command",
+                ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)))
+                .when(commands).send(scooterId, ScooterCommand.CLEAR_FAULT);
+    }
+
     @When("the operator creates a {word} ticket with {word} priority")
     public void createTicket(String type, String priority) throws Exception {
         String request = objectMapper.writeValueAsString(new TicketRequest(
@@ -134,6 +159,55 @@ public class MaintenanceTicketSteps {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new AssignTicketRequest(firstTechnicianId))))
                 .andExpect(status().isOk());
+    }
+
+    @When("the first technician starts the latest ticket")
+    public void firstTechnicianStartsLatestTicket() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance-tickets/" + createdTicket.path("id").asLong() + "/start")
+                        .principal(() -> firstTechnicianId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.status").value("IN_PROGRESS"));
+    }
+
+    @When("time advances past the ticket deadline")
+    public void timeAdvancesPastTheTicketDeadline() {
+        ((AdjustableClock) clock).set(NOW.plusSeconds(5 * 60 * 60));
+    }
+
+    @When("the first technician closes the ticket with note {string}")
+    public void firstTechnicianClosesTicket(String note) throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/api/maintenance-tickets/" + createdTicket.path("id").asLong() + "/close")
+                        .principal(() -> firstTechnicianId.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CloseTicketRequest(note))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.closedLate").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.closeNote").value(note));
+    }
+
+    @Then("the ticket is CLOSED late and the scooter is AVAILABLE")
+    public void ticketIsClosedLateAndScooterAvailable() {
+        Long ticketId = createdTicket.path("id").asLong();
+        assertThat(jdbc.sql("SELECT status FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(String.class).single()).isEqualTo("CLOSED");
+        assertThat(jdbc.sql("SELECT close_note FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(String.class).single()).isEqualTo("Brake fault repaired");
+        assertThat(jdbc.sql("SELECT closed_at FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(Instant.class).single())
+                .isEqualTo(NOW.plusSeconds(5 * 60 * 60));
+        assertThat(jdbc.sql("SELECT closed_late FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(Boolean.class).single()).isTrue();
+        assertThat(fleet.get(scooterId).getStatus()).isEqualTo(ScooterStatus.AVAILABLE);
+    }
+
+    @Then("the clear-fault command was sent")
+    public void clearFaultCommandWasSent() {
+        verify(commands).send(scooterId, ScooterCommand.CLEAR_FAULT);
     }
 
     @When("the operator creates an earlier ticket on the other scooter")
@@ -241,5 +315,8 @@ public class MaintenanceTicketSteps {
     }
 
     private record AssignTicketRequest(Long technicianId) {
+    }
+
+    private record CloseTicketRequest(String note) {
     }
 }

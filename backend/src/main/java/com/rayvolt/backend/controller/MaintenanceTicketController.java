@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,6 +66,15 @@ public class MaintenanceTicketController {
         return service.startWork(ticketId, StaffIdentity.requireId(principal));
     }
 
+    @PostMapping("/{ticketId}/close")
+    @Operation(summary = "Close an assigned maintenance ticket",
+            description = "Records the close note and time, marks late closures, restores eligible scooters, and "
+                    + "sends CLEAR_FAULT for tickets created while telemetry reported a fault.")
+    public MaintenanceTicket close(@PathVariable Long ticketId, Principal principal,
+            @Valid @RequestBody CloseMaintenanceTicketRequest request) {
+        return service.close(ticketId, StaffIdentity.requireId(principal), request.note());
+    }
+
     @PatchMapping("/{ticketId}/assignee")
     @Operation(summary = "Assign an open ticket", description = "Assigns or reassigns an open ticket to a technician.")
     public MaintenanceTicket assign(@PathVariable Long ticketId,
@@ -80,5 +90,8 @@ public class MaintenanceTicketController {
     }
 
     public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
+    }
+
+    public record CloseMaintenanceTicketRequest(@NotBlank @Size(max = 500) String note) {
     }
 }

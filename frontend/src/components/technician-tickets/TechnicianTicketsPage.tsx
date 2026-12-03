@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
+  closeMaintenanceTicket,
   getAssignedMaintenanceTickets,
   startMaintenanceTicket,
   type TechnicianTicket,
@@ -11,6 +12,9 @@ function TechnicianTicketsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [startingTicketId, setStartingTicketId] = useState<number | null>(null)
+  const [closingTicketId, setClosingTicketId] = useState<number | null>(null)
+  const [closeNotes, setCloseNotes] = useState<Record<number, string>>({})
+  const [closeSuccess, setCloseSuccess] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -39,12 +43,35 @@ function TechnicianTicketsPage() {
     }
   }
 
+  async function closeTicket(event: FormEvent<HTMLFormElement>, ticketId: number) {
+    event.preventDefault()
+    setError(null)
+    setCloseSuccess(null)
+    setClosingTicketId(ticketId)
+    try {
+      const closed = await closeMaintenanceTicket(ticketId, closeNotes[ticketId] ?? '')
+      if (closed.closedAt === null) {
+        throw new Error('Closed ticket response did not include its close time.')
+      }
+      setTickets((current) => current.filter((ticket) => ticket.id !== closed.id))
+      setCloseNotes((current) => ({ ...current, [ticketId]: '' }))
+      setCloseSuccess(
+        `Ticket #${ticketId} closed${closed.closedLate ? ' late' : ''} at ${new Date(closed.closedAt).toLocaleString()}.`,
+      )
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : 'Could not close the ticket.')
+    } finally {
+      setClosingTicketId(null)
+    }
+  }
+
   return (
     <section className="technician-tickets" aria-labelledby="technician-tickets-title">
       <header className="page-header">
         <h1 id="technician-tickets-title">My maintenance tickets</h1>
       </header>
       {error && <p className="error-message" role="alert">{error}</p>}
+      {closeSuccess && <p role="status">{closeSuccess}</p>}
       {loading && <p role="status">Loading your tickets…</p>}
       {!loading && !error && tickets.length === 0 && <p>No assigned maintenance tickets.</p>}
       {tickets.length > 0 && (
@@ -82,6 +109,27 @@ function TechnicianTicketsPage() {
                       >
                         {startingTicketId === ticket.id ? 'Starting…' : `Start ticket #${ticket.id}`}
                       </button>
+                    )}
+                    {ticket.status === 'IN_PROGRESS' && (
+                      <form onSubmit={(event) => closeTicket(event, ticket.id)}>
+                        <label htmlFor={`close-note-${ticket.id}`}>Close note for ticket #{ticket.id}</label>
+                        <textarea
+                          id={`close-note-${ticket.id}`}
+                          required
+                          maxLength={500}
+                          value={closeNotes[ticket.id] ?? ''}
+                          onChange={(event) =>
+                            setCloseNotes((current) => ({ ...current, [ticket.id]: event.target.value }))
+                          }
+                        />
+                        <button
+                          type="submit"
+                          className="filter"
+                          disabled={closingTicketId === ticket.id}
+                        >
+                          {closingTicketId === ticket.id ? 'Closing…' : `Close ticket #${ticket.id}`}
+                        </button>
+                      </form>
                     )}
                   </td>
                 </tr>

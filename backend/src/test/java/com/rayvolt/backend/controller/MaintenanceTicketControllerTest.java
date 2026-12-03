@@ -165,4 +165,33 @@ class MaintenanceTicketControllerTest {
         mvc.perform(patch("/api/maintenance-tickets/11/start"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @Tag("PT-41")
+    void technicianClosesTicketWithNoteAndAnonymousRequestIsRejected() throws Exception {
+        MaintenanceTicket closed = new MaintenanceTicket(11L, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+                MaintenanceTicketPriority.HIGH, Instant.parse("2026-12-02T10:00:00Z"));
+        closed.assignToTechnician(31L);
+        closed.startWork();
+        closed.close("Brake pads replaced", Instant.parse("2026-12-02T13:00:00Z"));
+        when(service.close(11L, 31L, "Brake pads replaced")).thenReturn(closed);
+
+        mvc.perform(post("/api/maintenance-tickets/11/close").principal(() -> "31")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"note":"Brake pads replaced"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closeNote").value("Brake pads replaced"))
+                .andExpect(jsonPath("$.closedAt").value("2026-12-02T13:00:00Z"))
+                .andExpect(jsonPath("$.closedLate").value(false));
+        mvc.perform(post("/api/maintenance-tickets/11/close")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Done\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/maintenance-tickets/11/close").principal(() -> "31")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        verify(service, times(1)).close(11L, 31L, "Brake pads replaced");
+    }
 }

@@ -44,3 +44,17 @@ Feature: Create maintenance tickets
     When the first technician starts their earliest ticket
     Then the earliest ticket is IN_PROGRESS
     And the second technician cannot start the earliest ticket
+
+  @PT-41
+  Scenario: Technician closes a fault ticket late and the scooter returns to use
+    Given a scooter is in AVAILABLE state
+    And staff accounts exist for ticket assignment
+    And telemetry reports a fault for the scooter
+    And the clear-fault command will succeed
+    When the operator creates a REPAIR ticket with HIGH priority
+    And the operator assigns the latest ticket to the first technician
+    And the first technician starts the latest ticket
+    And time advances past the ticket deadline
+    When the first technician closes the ticket with note "Brake fault repaired"
+    Then the ticket is CLOSED late and the scooter is AVAILABLE
+    And the clear-fault command was sent

@@ -9,6 +9,8 @@ import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.Scooter;
+import com.rayvolt.backend.model.ScooterCommand;
+import com.rayvolt.backend.model.ScooterState;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.StaffAccount;
 import com.rayvolt.backend.model.StaffAccountRole;
@@ -37,11 +39,13 @@ public class MaintenanceTicketService {
     private final BookingService bookings;
     private final FleetService fleet;
     private final SseService sse;
+    private final CommandService commands;
     private final Clock clock;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, StaffAccountRepository staff,
             ScooterRepository scooters, HubRepository hubs,
-            ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse, Clock clock) {
+            ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
+            CommandService commands, Clock clock) {
         this.tickets = tickets;
         this.staff = staff;
         this.scooters = scooters;
@@ -50,6 +54,7 @@ public class MaintenanceTicketService {
         this.bookings = bookings;
         this.fleet = fleet;
         this.sse = sse;
+        this.commands = commands;
         this.clock = clock;
     }
 
@@ -62,8 +67,13 @@ public class MaintenanceTicketService {
             throw new ConflictException("A ticket cannot be opened for a retired scooter");
         }
 
-        MaintenanceTicket ticket = tickets.save(
-                new MaintenanceTicket(null, scooterId, type, description, priority, clock.instant()));
+        ScooterState state = states.findById(scooterId).orElse(null);
+        MaintenanceTicket newTicket = new MaintenanceTicket(null, scooterId, type, description, priority,
+                clock.instant());
+        if (state != null && state.isFault()) {
+            newTicket.markFaultRelated();
+        }
+        MaintenanceTicket ticket = tickets.save(newTicket);
         boolean bookingCancelled = false;
         if (scooter.getStatus() == ScooterStatus.RESERVED || scooter.getStatus() == ScooterStatus.MAINTENANCE) {
             bookingCancelled = bookings.cancelForMaintenance(scooterId);
@@ -114,7 +124,7 @@ public class MaintenanceTicketService {
     @Transactional
     public MaintenanceTicket startWork(Long ticketId, Long technicianId) {
         requireTechnician(technicianId);
-        MaintenanceTicket ticket = tickets.findById(ticketId)
+        MaintenanceTicket ticket = tickets.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
         if (!technicianId.equals(ticket.getAssignedTechnicianId())) {
             throw new ForbiddenException("Ticket is not assigned to this technician");
@@ -124,8 +134,35 @@ public class MaintenanceTicketService {
     }
 
     @Transactional
+    public MaintenanceTicket close(Long ticketId, Long technicianId, String note) {
+        requireTechnician(technicianId);
+        MaintenanceTicket initial = tickets.findById(ticketId)
+                .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
+        Scooter scooter = scooters.findByIdForUpdate(initial.getScooterId())
+                .orElseThrow(() -> new NotFoundException("Scooter not found"));
+        MaintenanceTicket ticket = tickets.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
+        if (!technicianId.equals(ticket.getAssignedTechnicianId())) {
+            throw new ForbiddenException("Ticket is not assigned to this technician");
+        }
+
+        ticket.close(note, clock.instant());
+        MaintenanceTicket closed = tickets.save(ticket);
+        boolean anotherTicketOpen = tickets.existsByScooterIdAndStatusNot(
+                ticket.getScooterId(), MaintenanceTicketStatus.CLOSED);
+        if (scooter.getStatus() == ScooterStatus.MAINTENANCE && !anotherTicketOpen) {
+            Scooter changed = fleet.changeStatus(scooter.getId(), ScooterStatus.AVAILABLE, StateChangeCause.TICKET);
+            AfterCommit.run(() -> publishScooterState(changed));
+        }
+        if (ticket.isFaultRelated()) {
+            AfterCommit.run(() -> clearFault(ticket.getScooterId()));
+        }
+        return closed;
+    }
+
+    @Transactional
     public MaintenanceTicket assign(Long ticketId, Long technicianId) {
-        MaintenanceTicket ticket = tickets.findById(ticketId)
+        MaintenanceTicket ticket = tickets.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
         if (ticket.getStatus() != MaintenanceTicketStatus.OPEN) {
             throw new ConflictException("Only open tickets can be assigned");
@@ -140,6 +177,24 @@ public class MaintenanceTicketService {
         if (staff.findByIdAndRole(technicianId, StaffAccountRole.TECHNICIAN).isEmpty()) {
             throw new ForbiddenException("Technician account is required");
         }
+    }
+
+    private void publishScooterState(Scooter scooter) {
+        try {
+            sse.publish(scooter, states.findById(scooter.getId()).orElse(null));
+        } catch (RuntimeException exception) {
+            LOG.warn("Could not publish maintenance ticket scooter state: {}", exception.getMessage());
+        }
+    }
+
+    private void clearFault(Long scooterId) {
+        commands.send(scooterId, ScooterCommand.CLEAR_FAULT).whenComplete((reply, error) -> {
+            if (error != null) {
+                LOG.warn("Could not send CLEAR_FAULT to scooter {}: {}", scooterId, error.getMessage());
+            } else if (reply.rejected()) {
+                LOG.warn("Scooter {} rejected CLEAR_FAULT: {}", scooterId, reply.reason());
+            }
+        });
     }
 
     public record TechnicianOption(Long id, String displayName) {
