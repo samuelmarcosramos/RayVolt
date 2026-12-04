@@ -204,6 +204,24 @@ def test_lock_on_the_way_is_outside_hub():
     assert (scooter.locked, scooter.hub_id, scooter.status, scooter.speed_kmh) == (True, None, "OUTSIDE_HUB", 0)
 
 
+def test_lock_inside_a_hub_zone_is_at_that_hub():
+    scooter = moving_scooter()
+    scooter.hub_id = None
+    scooter.lat, scooter.lon = PRODUCTION["lat"] + 0.0009, PRODUCTION["lon"]
+    scooter.lock([MAIN_GATE, PRODUCTION])
+
+    assert (scooter.hub_id, scooter.status) == (2, "AT_HUB")
+
+
+def test_lock_just_outside_a_hub_zone_is_outside_hub():
+    scooter = moving_scooter()
+    scooter.hub_id = None
+    scooter.lat, scooter.lon = PRODUCTION["lat"] + 0.0011, PRODUCTION["lon"]
+    scooter.lock([MAIN_GATE, PRODUCTION])
+
+    assert (scooter.hub_id, scooter.status) == (None, "OUTSIDE_HUB")
+
+
 def test_locked_scooter_does_not_move():
     scooter = Scooter(7, MAIN_GATE)
     scooter.step(10)

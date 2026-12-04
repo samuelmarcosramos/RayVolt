@@ -4,10 +4,10 @@ import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.service.TripService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.*;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/trips")
-// TODO: enforce trip ownership when Users is integrated.
 public class TripController {
     private final TripService service;
 
@@ -21,7 +21,7 @@ public class TripController {
             + "the stored maximum duration plus five minutes; ending outside a hub adds EUR 5.00. "
             + "The telemetry fault flag temporarily stands in for reported damage and sends the "
             + "scooter to maintenance with TELEMETRY cause. Physical lock confirmation is asynchronous. "
-            + "Returns 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
+            + "Requires the authenticated rider: returns 401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
             + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
-    public Trip end(@PathVariable Long id) { return service.end(id); }
+    public Trip end(@PathVariable Long id, Principal principal) { return service.endForRider(id, RiderIdentity.requireId(principal)); }
 }

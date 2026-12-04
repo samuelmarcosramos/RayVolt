@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Role } from '../../api/authService'
-import { changeRole, createAccount, listAccounts, ROLE_LABELS } from '../../api/userService'
-import type { Account } from '../../api/userService'
+import { changeRole, createAccount, listAccounts, RIDER_CATEGORY_LABELS, ROLE_LABELS } from '../../api/userService'
+import type { Account, RiderCategory } from '../../api/userService'
 import './UsersPage.css'
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
+const RIDER_CATEGORIES = Object.keys(RIDER_CATEGORY_LABELS) as RiderCategory[]
 
 function byName(a: Account, b: Account) {
   return a.name.localeCompare(b.name) || a.id - b.id
@@ -17,6 +18,7 @@ export default function UsersPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [newRole, setNewRole] = useState<Role>('USER')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -53,10 +55,14 @@ export default function UsersPage() {
       name: String(data.get('name')),
       email: String(data.get('email')),
       password: String(data.get('password')),
-      role: data.get('role') as Role,
+      role: newRole,
       endDate: endDate || null,
+      riderCategory: newRole === 'USER' ? data.get('riderCategory') as RiderCategory : null,
     }), 'Account created.')
-    if (created) form.reset()
+    if (created) {
+      form.reset()
+      setNewRole('USER')
+    }
   }
 
   return <section className="users" aria-labelledby="users-title">
@@ -71,9 +77,14 @@ export default function UsersPage() {
       <label>Email<input name="email" type="email" required maxLength={254} autoComplete="off" /></label>
       <label>Initial password<input name="password" type="password" required minLength={8} maxLength={72}
         autoComplete="new-password" /></label>
-      <label>Role<select name="role" aria-label="Role" required defaultValue="USER">
+      <label>Role<select name="role" aria-label="Role" required value={newRole}
+        onChange={event => setNewRole(event.target.value as Role)}>
         {ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
       </select></label>
+      {newRole === 'USER' && <label>Rider category<select name="riderCategory" aria-label="Rider category" required
+        defaultValue="WORKER">
+        {RIDER_CATEGORIES.map(category => <option key={category} value={category}>{RIDER_CATEGORY_LABELS[category]}</option>)}
+      </select></label>}
       <label>End date (optional)<input name="endDate" type="date" /></label>
       <div><button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Create account'}</button></div>
     </form>

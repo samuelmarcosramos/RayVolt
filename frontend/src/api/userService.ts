@@ -3,7 +3,19 @@ import { authFetch } from './http'
 
 export type Account = { id: number; name: string; email: string; role: Role; endDate: string | null }
 
-export type NewAccount = { name: string; email: string; password: string; role: Role; endDate: string | null }
+export type RiderCategory = 'WORKER' | 'SECURITY_GUARD' | 'CONTRACTOR' | 'VISITOR'
+
+export type NewAccount = {
+  name: string; email: string; password: string; role: Role; endDate: string | null
+  riderCategory: RiderCategory | null
+}
+
+export const RIDER_CATEGORY_LABELS: Record<RiderCategory, string> = {
+  WORKER: 'Worker',
+  SECURITY_GUARD: 'Security guard',
+  CONTRACTOR: 'Contractor (needs an end date)',
+  VISITOR: 'Visitor (needs an end date)',
+}
 
 export const ROLE_LABELS: Record<Role, string> = {
   USER: 'User',

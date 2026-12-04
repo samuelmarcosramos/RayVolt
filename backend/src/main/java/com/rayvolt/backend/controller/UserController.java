@@ -1,5 +1,6 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.UserSummary;
 import com.rayvolt.backend.service.UserService;
@@ -25,7 +26,8 @@ public class UserController {
             @NotBlank @Email @Size(max = 254) String email,
             @NotNull @Size(min = 8, max = 72) String password,
             @NotNull Role role,
-            LocalDate endDate) { }
+            LocalDate endDate,
+            RiderCategory riderCategory) { }
 
     public record ChangeRoleRequest(@NotNull Role role) { }
 
@@ -39,10 +41,13 @@ public class UserController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create an account", description = "Admins only. Name, email, initial password "
             + "(8 to 72 characters), one role (USER, OPERATOR, TECHNICIAN, CLIENT_MANAGER, ADMIN) and an optional "
-            + "end date (last day the account can log in). Returns 409 when the email already exists, ignoring case.")
+            + "end date (last day the account can log in). A USER also needs a rider category (WORKER, SECURITY_GUARD, "
+            + "CONTRACTOR, VISITOR) and gets the rider account with the same id; CONTRACTOR and VISITOR need an end "
+            + "date. Returns 400 for a missing or misplaced rider category and 409 when the email already exists, "
+            + "ignoring case.")
     public UserSummary create(@Valid @RequestBody CreateUserRequest request) {
         return UserSummary.from(service.create(request.name(), request.email(), request.password(),
-                request.role(), request.endDate()));
+                request.role(), request.endDate(), request.riderCategory()));
     }
 
     @PutMapping("/{id}/role")

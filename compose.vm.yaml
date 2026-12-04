@@ -1,0 +1,10 @@
+services:
+  db:
+    ports: !reset []
+  broker:
+    ports: !reset []
+  backend:
+    ports: !reset []
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set it in the VM .env}

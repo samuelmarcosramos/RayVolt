@@ -3,6 +3,10 @@ import { authFetch } from './http'
 export type Hub = {
   id: number
   name: string
+  department: string
+  capacity: number
+  lat: number | null
+  lon: number | null
 }
 
 export async function getHubs(signal?: AbortSignal): Promise<Hub[]> {

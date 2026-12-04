@@ -54,6 +54,10 @@ class ScooterAvailabilityIT {
 
     @BeforeEach
     void emptyFleet() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM trips").update();
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
+        jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
@@ -66,12 +70,12 @@ class ScooterAvailabilityIT {
         Long otherHub = addScooter("Standard", 2, "AVAILABLE", 90);
         Long unknown = addScooter("Cargo", 1, "AVAILABLE", null);
 
-        E2eLogin.as(page, port, Role.USER, users, passwords);
+        logInAsRider(page);
         findAvailabilityPage(page);
-        page.getByLabel("Hub").selectOption("1");
+        pickHub(page, "Main Gate");
 
         Locator scooters = page.getByRole(AriaRole.LIST,
-                new Page.GetByRoleOptions().setName("Available scooters"));
+                new Page.GetByRoleOptions().setName("Available scooters at Main Gate"));
         assertThat(scooters).containsText("#" + standard);
         assertThat(scooters).containsText("Standard");
         assertThat(scooters).containsText("#" + patrol);
@@ -82,7 +86,7 @@ class ScooterAvailabilityIT {
         assertThat(scooters).not().containsText("#" + inUse);
         assertThat(scooters).not().containsText("#" + otherHub);
 
-        page.getByLabel("Scooter type").selectOption("Patrol");
+        pickType(page, "Patrol");
         assertThat(scooters).containsText("#" + patrol);
         assertThat(scooters).containsText("50%");
         assertThat(scooters).not().containsText("#" + standard);
@@ -92,18 +96,98 @@ class ScooterAvailabilityIT {
     void userSeesEmptyStateWhenNoScootersMatch(Page page) {
         addScooter("Standard", 2, "AVAILABLE", 100);
 
-        E2eLogin.as(page, port, Role.USER, users, passwords);
+        logInAsRider(page);
         findAvailabilityPage(page);
-        page.getByLabel("Hub").selectOption("2");
-        page.getByLabel("Scooter type").selectOption("Cargo");
+        pickHub(page, "Production Hall");
+        pickType(page, "Cargo");
 
-        assertThat(page.getByText("No scooters available at this hub.", new Page.GetByTextOptions().setExact(true)))
+        assertThat(page.getByText("No scooters of this type here right now.", new Page.GetByTextOptions().setExact(true)))
                 .isVisible();
+    }
+
+    @Test
+    @Tag("PT-426")
+    void mapShowsTheFourHubsWithAvailableScootersOfTheChosenType(Page page) {
+        addScooter("Standard", 1, "AVAILABLE", 80);
+        addScooter("Patrol", 1, "AVAILABLE", 80);
+        addScooter("Patrol", 1, "IN_USE", 80);
+
+        logInAsRider(page);
+        findAvailabilityPage(page);
+        for (String hub : new String[] {"Production Hall", "Warehouse", "Security Post"}) {
+            assertThat(mapHub(page, hub)).isVisible();
+        }
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 2 available scooters");
+
+        pickType(page, "Patrol");
+        assertThat(mapHub(page, "Main Gate")).hasAttribute("title", "Main Gate, 1 available scooter");
+    }
+
+    @Test
+    @Tag("PT-426")
+    void mapNeverShowsWhereScootersInUseAre(Page page) {
+        Long inUse = addScooter("Standard", 1, "IN_USE", null);
+        jdbc.sql("""
+                INSERT INTO scooter_state
+                    (scooter_id, reading_at, received_at, battery, locked, speed_kmh, hub_id, lat, lon,
+                     position_status, fault, odometer_km)
+                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 70, false, 15, NULL, 40.6090, -8.7170,
+                        'MOVING', false, 0)
+                """).param("id", inUse).update();
+
+        logInAsRider(page);
+        findAvailabilityPage(page);
+        assertThat(mapHub(page, "Main Gate")).isVisible();
+        assertThat(siteMap(page).locator(".map-scooter")).hasCount(0);
+    }
+
+    private Locator siteMap(Page page) {
+        return page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Valdren Works site map"));
+    }
+
+    private Locator mapHub(Page page, String name) {
+        return siteMap(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name));
+    }
+
+    /** A USER account with the trip_riders row of the same id, which the rider endpoints look up. */
+    private void logInAsRider(Page page) {
+        String email = "rider.availability@e2e.valdren.example";
+        jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email = :email)")
+                .param("email", email).update();
+        E2eLogin.account(users, passwords, email, Role.USER, null);
+        Long id = users.findByEmail(email).orElseThrow().getId();
+        jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', TRUE)").param("id", id).update();
+        ensureDefaultWorkerPolicy();
+        E2eLogin.submit(page, port, email, E2eLogin.PASSWORD);
+        assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
+    }
+
+    /** Other tests in this JVM may clear trip_policies; put back the seeded WORKER policy (V9). */
+    private void ensureDefaultWorkerPolicy() {
+        jdbc.sql("""
+                INSERT INTO trip_policies (category, allowed_from, allowed_until, time_zone,
+                                           minimum_battery, max_minutes, overtime_rate)
+                SELECT 'WORKER', TIME '00:00:00', TIME '00:00:00', 'Europe/Lisbon', 10, 30, 0.50
+                WHERE NOT EXISTS (SELECT 1 FROM trip_policies WHERE category = 'WORKER')""").update();
+        jdbc.sql("""
+                INSERT INTO trip_policy_types (category, scooter_type)
+                SELECT 'WORKER', types.scooter_type FROM (VALUES ('standard'), ('cargo'), ('patrol')) AS types(scooter_type)
+                WHERE NOT EXISTS (SELECT 1 FROM trip_policy_types WHERE category = 'WORKER')""").update();
     }
 
     private void findAvailabilityPage(Page page) {
         page.getByRole(AriaRole.NAVIGATION, new Page.GetByRoleOptions().setName("Main"))
                 .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Find a scooter").setExact(true))
+                .click();
+    }
+
+    private void pickHub(Page page, String name) {
+        mapHub(page, name).click();
+    }
+
+    private void pickType(Page page, String type) {
+        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Filter by scooter type"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(type))
                 .click();
     }
 

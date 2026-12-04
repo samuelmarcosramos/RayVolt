@@ -38,7 +38,9 @@ public class ManageAccountsSteps {
     @Before("@PT-10")
     @After("@PT-10")
     public void cleanUsers() {
-        jdbc.sql("DELETE FROM users").update();
+        jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email LIKE '%@valdren.example')")
+                .update();
+        jdbc.sql("DELETE FROM users WHERE id NOT IN (SELECT id FROM trip_riders)").update();
         tokens.clear();
     }
 
@@ -61,7 +63,12 @@ public class ManageAccountsSteps {
     private MvcResult create(String asEmail, String name, String email, String role) throws Exception {
         return mvc.perform(withToken(post("/api/users"), asEmail).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD
-                        + "\",\"role\":\"" + role + "\"}")).andReturn();
+                        + "\",\"role\":\"" + role + "\"" + riderCategory(role) + "}")).andReturn();
+    }
+
+    /** USER accounts are riders, so they need a rider category. */
+    private static String riderCategory(String role) {
+        return "USER".equals(role) ? ",\"riderCategory\":\"WORKER\"" : "";
     }
 
     private Long idOf(String email) {

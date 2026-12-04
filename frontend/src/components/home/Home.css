@@ -1,3 +1,66 @@
 .welcome {
   max-width: 40rem;
+  transform-origin: left center;
+}
+
+.welcome--intro .hero-first,
+.welcome--intro .hero-motion,
+.welcome--intro .hero-motion::after {
+  animation-play-state: paused;
+}
+
+.home-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.home-intro-stage {
+  position: relative;
+  color: var(--primary);
+  opacity: 0;
+}
+
+.home-intro-rider {
+  position: absolute;
+  inset: 0;
+  transform-origin: 30% 85%;
+}
+
+.home-intro-scooter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 6px 18px rgb(217 134 235 / 35%));
+}
+
+.home-intro-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.home-intro-line {
+  position: absolute;
+  right: 92%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--primary));
+  opacity: 0;
+  transform-origin: right center;
+}
+
+.home-intro-puff {
+  position: absolute;
+  left: 14%;
+  top: 76%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  opacity: 0;
 }

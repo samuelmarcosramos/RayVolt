@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { getHubs, type Hub } from '../../api/hubService'
+import {
+  createMaintenanceTicket,
+  type MaintenanceTicketPriority,
+  type MaintenanceTicketType,
+} from '../../api/maintenanceTicketService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
+import SiteMap, { type MapHub, type MapScooter } from '../reusable/SiteMap'
 import StatCard from '../reusable/StatCard'
-import FleetIntro from './FleetIntro'
 import HubCards from './HubCards'
 import {
   batteryColor,
@@ -24,6 +29,29 @@ type Filter = 'ALL' | ScooterStatus
 
 const FILTERS: Filter[] = ['ALL', 'AVAILABLE', 'IN_USE', 'RESERVED', 'MAINTENANCE']
 
+type View = 'dashboard' | 'map'
+
+function isAway(scooter: ScooterLive): boolean {
+  return scooter.positionStatus === 'MOVING' || scooter.positionStatus === 'OUTSIDE_HUB'
+}
+
+function scooterDot(scooter: ScooterLive): MapScooter[] {
+  if (scooter.lat === null || scooter.lon === null) return []
+  if (!isAway(scooter)) return []
+  const parts = [`#${scooter.scooterId}`, scooter.battery === null ? null : `${scooter.battery}%`, where(scooter)]
+  if (scooter.fault) parts.push('Fault')
+  else if (scooter.lowBattery) parts.push('Low battery')
+  return [
+    {
+      id: scooter.scooterId,
+      lat: scooter.lat,
+      lon: scooter.lon,
+      label: parts.filter((part) => part !== null).join(' · '),
+      alert: scooter.fault || scooter.lowBattery,
+    },
+  ]
+}
+
 function FleetPage() {
   const [scooters, setScooters] = useState<ScooterLive[]>([])
   const [loadError, setLoadError] = useState(false)
@@ -32,9 +60,14 @@ function FleetPage() {
   const [filter, setFilter] = useState<Filter>('ALL')
   const [hubs, setHubs] = useState<Hub[]>([])
   const [hubFilter, setHubFilter] = useState<number | null>(null)
-  const [intro, setIntro] = useState(true)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const endIntro = useCallback(() => setIntro(false), [])
+  const [view, setView] = useState<View>('dashboard')
+  const [ticketScooterId, setTicketScooterId] = useState('')
+  const [ticketType, setTicketType] = useState<MaintenanceTicketType>('REPAIR')
+  const [ticketPriority, setTicketPriority] = useState<MaintenanceTicketPriority>('MEDIUM')
+  const [ticketDescription, setTicketDescription] = useState('')
+  const [ticketSubmitting, setTicketSubmitting] = useState(false)
+  const [ticketError, setTicketError] = useState<string | null>(null)
+  const [ticketSuccess, setTicketSuccess] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,25 +111,71 @@ function FleetPage() {
     RESERVED: hubSummary.reserved,
     MAINTENANCE: hubSummary.maintenance,
   }
+  const mapHubs: MapHub[] = useMemo(
+    () =>
+      hubs.flatMap((hub) => {
+        if (hub.lat === null || hub.lon === null) return []
+        const count = scooters.filter((scooter) => scooter.hubId === hub.id && !isAway(scooter)).length
+        return [
+          {
+            id: hub.id,
+            name: hub.name,
+            lat: hub.lat,
+            lon: hub.lon,
+            count,
+            countLabel: `${count} ${count === 1 ? 'scooter' : 'scooters'}`,
+          },
+        ]
+      }),
+    [hubs, scooters],
+  )
+  const mapScooters = useMemo(() => scooters.flatMap(scooterDot), [scooters])
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
 
+  async function submitMaintenanceTicket(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setTicketError(null)
+    setTicketSuccess(null)
+    setTicketSubmitting(true)
+    try {
+      const ticket = await createMaintenanceTicket({
+        scooterId: Number(ticketScooterId),
+        type: ticketType,
+        description: ticketDescription,
+        priority: ticketPriority,
+      })
+      setTicketDescription('')
+      setTicketSuccess(`Ticket #${ticket.id} created.`)
+    } catch (error: unknown) {
+      setTicketError(error instanceof Error ? error.message : 'Could not create the maintenance ticket.')
+    } finally {
+      setTicketSubmitting(false)
+    }
+  }
+
   return (
-    <section aria-labelledby="fleet-title" className={intro ? 'fleet fleet--intro' : 'fleet fleet--entered'}>
+    <section aria-labelledby="fleet-title" className="fleet">
       <div className="page-header">
-        <h1 id="fleet-title" ref={titleRef}>
-          <span className="fleet-letter">F</span>
-          <span className="fleet-letter">l</span>
-          <span className="fleet-e">e</span>
-          <span className="fleet-e">e</span>
-          <span className="fleet-letter">t</span>
-        </h1>
+        <h1 id="fleet-title">Fleet</h1>
         {!loadError && (
           <span className={`live live--${connection}`} role="status">
             {connection === 'reconnecting' ? 'Reconnecting…' : connection === 'live' ? 'Live' : 'Connecting…'}
           </span>
         )}
+        <div className="filters view-switch" role="group" aria-label="Fleet view">
+          {(['dashboard', 'map'] as View[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="filter"
+              aria-pressed={view === option}
+              onClick={() => setView(option)}
+            >
+              {option === 'dashboard' ? 'Dashboard' : 'Map'}
+            </button>
+          ))}
+        </div>
       </div>
-      {intro && <FleetIntro title={titleRef} onDone={endIntro} />}
 
       {loadError && (
         <p className="error-message" role="alert">
@@ -104,9 +183,71 @@ function FleetPage() {
         </p>
       )}
 
+      <section className="maintenance-ticket-panel" aria-labelledby="maintenance-ticket-title">
+        <h2 id="maintenance-ticket-title">Create maintenance ticket</h2>
+        <form className="maintenance-ticket-form" onSubmit={submitMaintenanceTicket}>
+          <label>
+            Scooter
+            <select
+              required
+              value={ticketScooterId}
+              onChange={(event) => setTicketScooterId(event.target.value)}
+            >
+              <option value="">Select a scooter</option>
+              {scooters.map((scooter) => (
+                <option key={scooter.scooterId} value={scooter.scooterId}>
+                  #{scooter.scooterId} · {scooter.type} · {STATUS_LABELS[scooter.status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ticket type
+            <select
+              value={ticketType}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'REPAIR' || value === 'BATTERY_SWAP') setTicketType(value)
+              }}
+            >
+              <option value="REPAIR">Repair</option>
+              <option value="BATTERY_SWAP">Battery swap</option>
+            </select>
+          </label>
+          <label>
+            Priority
+            <select
+              value={ticketPriority}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'HIGH' || value === 'MEDIUM' || value === 'LOW') setTicketPriority(value)
+              }}
+            >
+              <option value="HIGH">High · 4 hours</option>
+              <option value="MEDIUM">Medium · 24 hours</option>
+              <option value="LOW">Low · 72 hours</option>
+            </select>
+          </label>
+          <label className="maintenance-ticket-description">
+            Description
+            <textarea
+              required
+              value={ticketDescription}
+              onChange={(event) => setTicketDescription(event.target.value)}
+              rows={3}
+            />
+          </label>
+          <button type="submit" className="filter" disabled={ticketSubmitting || scooters.length === 0}>
+            {ticketSubmitting ? 'Creating…' : 'Create ticket'}
+          </button>
+        </form>
+        {ticketError && <p className="error-message" role="alert">{ticketError}</p>}
+        {ticketSuccess && <p role="status">{ticketSuccess}</p>}
+      </section>
+
       {!loadError && scooters.length === 0 && <p className="empty">No scooters yet.</p>}
 
-      {scooters.length > 0 && (
+      {(scooters.length > 0 || view === 'map') && (
         <>
           <dl className="summary">
             <StatCard label="Scooters" value={summary.total} />
@@ -120,8 +261,14 @@ function FleetPage() {
             />
           </dl>
 
-          {hubs.length > 0 && (
+          {view === 'dashboard' && hubs.length > 0 && (
             <HubCards summaries={summarizeByHub(hubs, scooters)} selected={hubFilter} onSelect={setHubFilter} />
+          )}
+
+          {view === 'map' && (
+            <div className="fleet-map">
+              <SiteMap hubs={mapHubs} scooters={mapScooters} selectedHubId={hubFilter} onSelect={setHubFilter} />
+            </div>
           )}
 
           <div className="filters" role="group" aria-label="Filter by status">
