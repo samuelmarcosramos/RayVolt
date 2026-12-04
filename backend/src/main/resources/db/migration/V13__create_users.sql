@@ -6,3 +6,6 @@ CREATE TABLE users (
     role VARCHAR(20) NOT NULL CHECK (role IN ('USER', 'OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER', 'ADMIN')),
     end_date DATE
 );
+
+-- A rider logs in as a USER: the token subject is users.id, so each rider row belongs to the user with the same id.
+ALTER TABLE trip_riders ADD CONSTRAINT trip_riders_user_fk FOREIGN KEY (id) REFERENCES users(id);

@@ -1,5 +1,6 @@
 package com.rayvolt.backend.acceptance;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.*;
@@ -14,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import static com.rayvolt.backend.support.TestTokens.rider;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -52,7 +54,7 @@ public class BookingSteps {
     public void fixture() {
         Long hubId = jdbc.sql("SELECT id FROM hubs WHERE name = 'Main Gate'").query(Long.class).single();
         for (long id : List.of(8201L, 8202L)) {
-            riders.save(new TripRider(id, RiderCategory.CONTRACTOR, true, LocalDate.of(2026, 12, 31)));
+            TestRiders.save(jdbc, riders, new TripRider(id, RiderCategory.CONTRACTOR, true, LocalDate.of(2026, 12, 31)));
             accounts.save(new DepositAccount(id, new BigDecimal("40.00")));
         }
         policies.save(new TripPolicy(RiderCategory.CONTRACTOR, LocalTime.MIN, LocalTime.MIN,
@@ -75,7 +77,7 @@ public class BookingSteps {
     public void booked() { service.book(8201L, firstScooter); }
 
     private void requestBooking(Long riderId, Long scooterId) throws Exception {
-        response = mvc.perform(post("/api/bookings").principal(() -> riderId.toString())
+        response = mvc.perform(post("/api/bookings").with(rider(riderId.toString()))
                 .contentType("application/json").content("{\"scooterId\":" + scooterId + "}"));
     }
 
@@ -92,10 +94,10 @@ public class BookingSteps {
 
     @Then("the current booking can be reloaded by its owner only")
     public void reloadOwnBooking() throws Exception {
-        mvc.perform(get("/api/bookings/current").principal(() -> "8201"))
+        mvc.perform(get("/api/bookings/current").with(rider("8201")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.scooterId").value(firstScooter))
                 .andExpect(jsonPath("$.riderId").value(8201));
-        mvc.perform(get("/api/bookings/current").principal(() -> "8202"))
+        mvc.perform(get("/api/bookings/current").with(rider("8202")))
                 .andExpect(status().isNoContent());
     }
 
@@ -122,8 +124,7 @@ public class BookingSteps {
 
     @When("the {word} rider cancels the first scooter booking")
     public void cancel(String rider) throws Exception {
-        response = mvc.perform(delete("/api/bookings/" + firstScooter).principal(
-                () -> rider.equals("first") ? "8201" : "8202"));
+        response = mvc.perform(delete("/api/bookings/" + firstScooter).with(rider(rider.equals("first") ? "8201" : "8202")));
     }
 
     @When("the first rider books the second scooter")

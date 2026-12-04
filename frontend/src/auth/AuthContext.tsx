@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as authApi from '../api/authService'
+import { UNAUTHORIZED_EVENT } from '../api/http'
 import type { Session } from '../api/authService'
 import { AuthContext } from './authContextValue'
 import type { AuthState } from './authContextValue'
@@ -34,6 +35,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => { if (!controller.signal.aborted) setChecking(false) })
     return () => controller.abort()
   }, [checking, token, update])
+
+  useEffect(() => {
+    window.addEventListener(UNAUTHORIZED_EVENT, logout)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, logout)
+  }, [logout])
 
   const expiresAt = session?.expiresAt
   useEffect(() => {
