@@ -1,5 +1,6 @@
 package com.rayvolt.backend.acceptance;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.jayway.jsonpath.JsonPath;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.UserAccount;
@@ -37,7 +38,9 @@ public class RoleAccessSteps {
     @Before("@PT-24")
     @After("@PT-24")
     public void clean() {
-        jdbc.sql("DELETE FROM users").update();
+        jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email LIKE '%@access.valdren.example')")
+                .update();
+        jdbc.sql("DELETE FROM users WHERE id NOT IN (SELECT id FROM trip_riders)").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -57,7 +60,14 @@ public class RoleAccessSteps {
     @Given("a {string} account is logged in")
     public void loggedIn(String role) throws Exception {
         String email = role.toLowerCase() + "@access.valdren.example";
-        users.save(new UserAccount("Access " + role, email, passwords.encode(PASSWORD), Role.valueOf(role), null));
+        UserAccount account = users.save(new UserAccount("Access " + role, email, passwords.encode(PASSWORD),
+                Role.valueOf(role), null));
+        if (account.getRole() == Role.USER) {
+            // A USER is a rider: the rider endpoints look up the trip_riders row with the same id.
+            TestRiders.ensureDefaultWorkerPolicy(jdbc);
+            jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', TRUE)")
+                    .param("id", account.getId()).update();
+        }
         String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andReturn().getResponse().getContentAsString();

@@ -50,15 +50,18 @@ public class SecurityConfig {
             AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry rules) {
         String operator = Role.OPERATOR.name();
         String[] fleetReaders = {operator, Role.TECHNICIAN.name(), Role.CLIENT_MANAGER.name()};
-        String[] riders = {Role.USER.name(), operator};
+        // Riders are USER accounts: the rider endpoints look up the trip_riders row with the user's id.
+        String rider = Role.USER.name();
         rules.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/health", "/api/docs", "/api/docs/**").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/users", "/api/users/**").hasRole(Role.ADMIN.name())
                 .requestMatchers(HttpMethod.GET, "/api/hubs", "/api/hubs/*").authenticated()
                 .requestMatchers("/api/hubs", "/api/hubs/**").hasRole(operator)
-                .requestMatchers(HttpMethod.GET, "/api/scooters/available").hasAnyRole(riders)
-                .requestMatchers(HttpMethod.POST, "/api/trips/*/end").hasAnyRole(riders)
+                .requestMatchers(HttpMethod.GET, "/api/scooters/available").hasRole(rider)
+                .requestMatchers("/api/bookings", "/api/bookings/**").hasRole(rider)
+                .requestMatchers("/api/trips", "/api/trips/**").hasRole(rider)
+                .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets").hasRole(operator)
                 .requestMatchers(HttpMethod.GET, "/api/scooters", "/api/scooters/**").hasAnyRole(fleetReaders)
                 .requestMatchers("/api/scooters", "/api/scooters/**").hasRole(operator)
                 // New endpoints need login until a rule above names their roles.

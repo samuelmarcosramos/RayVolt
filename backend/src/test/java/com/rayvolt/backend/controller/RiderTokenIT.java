@@ -34,11 +34,12 @@ class RiderTokenIT {
     private final HttpClient client = HttpClient.newHttpClient();
     private static final String ADMIN_EMAIL = "admin-token@valdren.example";
     private static final String CREATED_EMAIL = "created-rider@valdren.example";
+    private static final String OPERATOR_EMAIL = "operator-token@valdren.example";
     private Long userId;
 
     @AfterEach
     void removeAccounts() {
-        for (String email : new String[] {EMAIL, ADMIN_EMAIL, CREATED_EMAIL}) {
+        for (String email : new String[] {EMAIL, ADMIN_EMAIL, CREATED_EMAIL, OPERATOR_EMAIL}) {
             users.findByEmail(email).ifPresent(user -> {
                 riders.findById(user.getId()).ifPresent(riders::delete);
                 users.delete(user);
@@ -81,6 +82,17 @@ class RiderTokenIT {
                 .header("Authorization", "Bearer " + token(CREATED_EMAIL)).GET());
 
         assertThat(available.statusCode()).as("Available scooters status for the created rider").isEqualTo(200);
+    }
+
+    @Test
+    @Tag("PT-24")
+    void operatorIsNotARiderAndGets403OnAvailableScooters() throws Exception {
+        users.save(new UserAccount("Otto Operator", OPERATOR_EMAIL, passwords.encode(PASSWORD), Role.OPERATOR, null));
+
+        HttpResponse<String> available = send(HttpRequest.newBuilder(uri("/api/scooters/available"))
+                .header("Authorization", "Bearer " + token(OPERATOR_EMAIL)).GET());
+
+        assertThat(available.statusCode()).as("Available scooters status for an operator").isEqualTo(403);
     }
 
     private String token(String email) throws Exception {

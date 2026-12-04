@@ -22,6 +22,7 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import static com.rayvolt.backend.support.TestTokens.operator;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -95,7 +96,7 @@ public class MaintenanceTicketSteps {
         String request = objectMapper.writeValueAsString(new TicketRequest(
                 scooterId, MaintenanceTicketType.valueOf(type), "Synthetic maintenance issue",
                 MaintenanceTicketPriority.valueOf(priority)));
-        String response = mvc.perform(post("/api/maintenance-tickets")
+        String response = mvc.perform(post("/api/maintenance-tickets").with(operator())
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Tag("PT-24")
 class AccessRulesTest {
     private static final Set<Role> ALL = EnumSet.allOf(Role.class);
-    private static final Set<Role> RIDERS = EnumSet.of(USER, OPERATOR);
+    private static final Set<Role> RIDERS = EnumSet.of(USER);
     private static final Set<Role> FLEET_READERS = EnumSet.of(OPERATOR, TECHNICIAN, CLIENT_MANAGER);
     private static final Set<Role> OPERATORS = EnumSet.of(OPERATOR);
     private static final Set<Role> ADMINS = EnumSet.of(ADMIN);
@@ -42,6 +42,12 @@ class AccessRulesTest {
     @MockitoBean FleetService fleet;
     @MockitoBean TripService trips;
     @MockitoBean SseService sse;
+    @MockitoBean RiderPolicyService riderPolicies;
+    @MockitoBean PaymentGateway payments;
+    @MockitoBean BookingService bookings;
+    @MockitoBean TripStartService tripStarts;
+    @MockitoBean TripReadService tripReads;
+    @MockitoBean MaintenanceTicketService tickets;
 
     record Endpoint(HttpMethod method, String path, Set<Role> roles) {
         @Override public String toString() { return method + " " + path; }
@@ -59,6 +65,14 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.PUT, "/api/hubs/1", OPERATORS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/available?hubId=1", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips/1/end", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/trips", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/trips/1", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/trips/current", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/trips/terms", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/bookings/current", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/bookings", RIDERS),
+                new Endpoint(HttpMethod.DELETE, "/api/bookings/1", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/maintenance-tickets", OPERATORS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/state", FLEET_READERS),
@@ -134,6 +148,6 @@ class AccessRulesTest {
     }
 
     static Stream<String> unmappedPaths() {
-        return Stream.of("/api/tickets", "/api/rules", "/api/bookings");
+        return Stream.of("/api/tickets", "/api/rules", "/api/reports");
     }
 }

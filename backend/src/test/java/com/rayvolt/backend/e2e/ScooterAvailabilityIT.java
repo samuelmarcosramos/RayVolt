@@ -1,5 +1,6 @@
 package com.rayvolt.backend.e2e;
 
+import com.rayvolt.backend.support.TestRiders;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.Browser;
@@ -157,22 +158,9 @@ class ScooterAvailabilityIT {
         E2eLogin.account(users, passwords, email, Role.USER, null);
         Long id = users.findByEmail(email).orElseThrow().getId();
         jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', TRUE)").param("id", id).update();
-        ensureDefaultWorkerPolicy();
+        TestRiders.ensureDefaultWorkerPolicy(jdbc);
         E2eLogin.submit(page, port, email, E2eLogin.PASSWORD);
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
-    }
-
-    /** Other tests in this JVM may clear trip_policies; put back the seeded WORKER policy (V9). */
-    private void ensureDefaultWorkerPolicy() {
-        jdbc.sql("""
-                INSERT INTO trip_policies (category, allowed_from, allowed_until, time_zone,
-                                           minimum_battery, max_minutes, overtime_rate)
-                SELECT 'WORKER', TIME '00:00:00', TIME '00:00:00', 'Europe/Lisbon', 10, 30, 0.50
-                WHERE NOT EXISTS (SELECT 1 FROM trip_policies WHERE category = 'WORKER')""").update();
-        jdbc.sql("""
-                INSERT INTO trip_policy_types (category, scooter_type)
-                SELECT 'WORKER', types.scooter_type FROM (VALUES ('standard'), ('cargo'), ('patrol')) AS types(scooter_type)
-                WHERE NOT EXISTS (SELECT 1 FROM trip_policy_types WHERE category = 'WORKER')""").update();
     }
 
     private void findAvailabilityPage(Page page) {
