@@ -31,7 +31,7 @@ public class LoginSteps {
     @Before("@PT-9")
     @After("@PT-9")
     public void cleanUsers() {
-        jdbc.sql("DELETE FROM users").update();
+        jdbc.sql("DELETE FROM users WHERE id NOT IN (SELECT id FROM trip_riders)").update();
         token = null;
     }
 
@@ -43,7 +43,7 @@ public class LoginSteps {
     @Given("the account ends {int} days from today")
     public void accountEnds(int days) {
         LocalDate endDate = LocalDate.ofInstant(NOW, ZoneOffset.UTC).plusDays(days);
-        jdbc.sql("UPDATE users SET end_date = :endDate").param("endDate", endDate).update();
+        jdbc.sql("UPDATE users SET end_date = :endDate WHERE id NOT IN (SELECT id FROM trip_riders)").param("endDate", endDate).update();
     }
 
     @When("{string} logs in with password {string}")
