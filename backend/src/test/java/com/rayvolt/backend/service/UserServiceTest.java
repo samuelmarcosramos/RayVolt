@@ -1,9 +1,13 @@
 package com.rayvolt.backend.service;
 
+import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.model.TripRider;
 import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.TripRiderRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -24,7 +28,16 @@ class UserServiceTest {
 
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(4);
-    private final UserService service = new UserService(users, passwords);
+    private final TripRiderRepository riders = mock(TripRiderRepository.class);
+    private final UserService service = new UserService(users, riders, passwords);
+
+    private void databaseAssignsId(long id) {
+        when(users.saveAndFlush(any())).thenAnswer(call -> {
+            UserAccount user = call.getArgument(0);
+            ReflectionTestUtils.setField(user, "id", id);
+            return user;
+        });
+    }
 
     private UserAccount stored(long id, Role role) {
         UserAccount user = new UserAccount("Person " + id, "person" + id + "@valdren.example", "hash", role, null);
@@ -35,8 +48,9 @@ class UserServiceTest {
 
     @Test
     void createStoresNormalisedEmailHashedPasswordRoleAndEndDate() {
-        when(users.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
-        UserAccount created = service.create("Rui Contractor", " Rui@Valdren.example ", "Initial-pass", Role.USER, END);
+        databaseAssignsId(7);
+        UserAccount created = service.create("Rui Contractor", " Rui@Valdren.example ", "Initial-pass", Role.USER, END,
+                RiderCategory.CONTRACTOR);
         ArgumentCaptor<UserAccount> saved = ArgumentCaptor.forClass(UserAccount.class);
         verify(users).saveAndFlush(saved.capture());
         assertThat(saved.getValue()).isSameAs(created);
@@ -48,9 +62,56 @@ class UserServiceTest {
     }
 
     @Test
+    void createdUserGetsTheRiderAccountWithTheSameIdValidUntilTheEndDate() {
+        databaseAssignsId(7);
+        service.create("Rui Contractor", "rui@valdren.example", "Initial-pass", Role.USER, END, RiderCategory.CONTRACTOR);
+        ArgumentCaptor<TripRider> rider = ArgumentCaptor.forClass(TripRider.class);
+        verify(riders).save(rider.capture());
+        assertThat(rider.getValue().getId()).as("Rider id is the user id").isEqualTo(7L);
+        assertThat(rider.getValue().getCategory()).isEqualTo(RiderCategory.CONTRACTOR);
+        assertThat(rider.getValue().getValidUntil()).as("Rider valid until the account end date").isEqualTo(END);
+    }
+
+    @Test
+    void workerAndSecurityGuardNeedNoEndDate() {
+        databaseAssignsId(8);
+        service.create("Wanda", "wanda@valdren.example", "Initial-pass", Role.USER, null, RiderCategory.WORKER);
+        service.create("Sam", "sam@valdren.example", "Initial-pass", Role.USER, null, RiderCategory.SECURITY_GUARD);
+        verify(riders, times(2)).save(any());
+    }
+
+    @Test
+    void contractorAndVisitorWithoutEndDateAreRejectedBeforeSaving() {
+        for (RiderCategory category : List.of(RiderCategory.CONTRACTOR, RiderCategory.VISITOR)) {
+            assertThatThrownBy(() -> service.create("Vera", "vera@valdren.example", "Initial-pass", Role.USER, null, category))
+                    .isInstanceOf(BadRequestException.class).hasMessage("Contractor and visitor accounts need an end date");
+        }
+        verify(users, never()).saveAndFlush(any());
+        verifyNoInteractions(riders);
+    }
+
+    @Test
+    void userWithoutRiderCategoryIsRejected() {
+        assertThatThrownBy(() -> service.create("Rui", "rui@valdren.example", "Initial-pass", Role.USER, END, null))
+                .isInstanceOf(BadRequestException.class).hasMessage("A USER account needs a rider category");
+        verify(users, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void otherRolesGetNoRiderAccountAndCannotHaveACategory() {
+        databaseAssignsId(9);
+        service.create("Olga", "olga@valdren.example", "Initial-pass", Role.OPERATOR, null, null);
+        verifyNoInteractions(riders);
+        assertThatThrownBy(() -> service.create("Olga", "olga2@valdren.example", "Initial-pass", Role.OPERATOR, null,
+                RiderCategory.WORKER))
+                .isInstanceOf(BadRequestException.class).hasMessage("Only USER accounts have a rider category");
+    }
+
+    @Test
     void existingEmailIsRejectedIgnoringCase() {
         when(users.existsByEmail("rui@valdren.example")).thenReturn(true);
-        assertThatThrownBy(() -> service.create("Rui", "RUI@valdren.example", "Initial-pass", Role.USER, null))
+        assertThatThrownBy(() -> service.create("Rui", "RUI@valdren.example", "Initial-pass", Role.USER, null,
+                RiderCategory.WORKER))
                 .isInstanceOf(ConflictException.class).hasMessage("An account with this email already exists");
         verify(users, never()).saveAndFlush(any());
     }
@@ -58,7 +119,8 @@ class UserServiceTest {
     @Test
     void concurrentDuplicateCaughtByTheDatabaseIsAlsoAConflict() {
         when(users.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("users_email_key"));
-        assertThatThrownBy(() -> service.create("Rui", "rui@valdren.example", "Initial-pass", Role.USER, null))
+        assertThatThrownBy(() -> service.create("Rui", "rui@valdren.example", "Initial-pass", Role.USER, null,
+                RiderCategory.WORKER))
                 .isInstanceOf(ConflictException.class).hasMessage("An account with this email already exists");
     }
 

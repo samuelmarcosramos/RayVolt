@@ -1,8 +1,10 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.config.ImportApiSecurity;
+import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.UserAccount;
 import com.rayvolt.backend.service.UserService;
@@ -32,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UserControllerTest {
     private static final String VALID = """
             {"name":"Rui Contractor","email":"rui@valdren.example","password":"Initial-pass","role":"USER",
-             "endDate":"2027-01-31"}""";
+             "endDate":"2027-01-31","riderCategory":"CONTRACTOR"}""";
 
     @Autowired MockMvc mvc;
     @MockitoBean UserService service;
@@ -56,7 +58,7 @@ class UserControllerTest {
     @Test
     void adminCreatesAnAccountWithNameEmailAndRole() throws Exception {
         when(service.create("Rui Contractor", "rui@valdren.example", "Initial-pass", Role.USER,
-                LocalDate.parse("2027-01-31"))).thenReturn(account(Role.USER));
+                LocalDate.parse("2027-01-31"), RiderCategory.CONTRACTOR)).thenReturn(account(Role.USER));
         mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(7))
@@ -67,8 +69,25 @@ class UserControllerTest {
     }
 
     @Test
+    void riderDetailsTheServiceRejectsReturn400() throws Exception {
+        when(service.create(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new BadRequestException("Contractor and visitor accounts need an end date"));
+        mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(VALID))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Contractor and visitor accounts need an end date"));
+    }
+
+    @Test
+    void unknownRiderCategoryReturns400WithoutCallingTheService() throws Exception {
+        mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID.replace("CONTRACTOR", "PILOT")))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void duplicateEmailReturns409() throws Exception {
-        when(service.create(any(), any(), any(), any(), any()))
+        when(service.create(any(), any(), any(), any(), any(), any()))
                 .thenThrow(new ConflictException("An account with this email already exists"));
         mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isConflict())
@@ -77,14 +96,14 @@ class UserControllerTest {
 
     @Test
     void passwordNeedsAtLeastEightCharacters() throws Exception {
-        when(service.create(any(), any(), any(), any(), any())).thenReturn(account(Role.USER));
+        when(service.create(any(), any(), any(), any(), any(), any())).thenReturn(account(Role.USER));
         mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
                         .content(body("\"Rui\"", "\"rui@valdren.example\"", "\"1234567\"", "\"USER\"")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
                         .content(body("\"Rui\"", "\"rui@valdren.example\"", "\"12345678\"", "\"USER\"")))
                 .andExpect(status().isCreated());
-        verify(service, times(1)).create(any(), any(), any(), any(), any());
+        verify(service, times(1)).create(any(), any(), any(), any(), any(), any());
     }
 
     @Test
