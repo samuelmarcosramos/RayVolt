@@ -37,5 +37,5 @@ Every member is also a developer.
 | Related repositories | none |
 | API documentation | Swagger UI: `/api/docs` (backend) |
 | Static analysis dashboard | not available yet |
-| Observability dashboard | not available yet |
+| Observability dashboard | Grafana: <http://deti-tqs-15.ua.pt:3000/grafana/d/rayvolt-slos/rayvolt-slos> (UA network) |
 | Deployed application | not available yet |

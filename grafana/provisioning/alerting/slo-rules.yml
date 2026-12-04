@@ -1,0 +1,98 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: SLOs
+    folder: RayVolt
+    interval: 1m
+    rules:
+      - uid: slo-api-latency
+        title: API latency p95 above 500 ms
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 95% of API requests must answer in 500 ms or less.
+          __dashboardUid__: rayvolt-slos
+          __panelId__: "4"
+        labels:
+          slo: rayvolt
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*|/api/scooters/stream"}[5m])))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0.5]}}]
+      - uid: slo-error-rate
+        title: API error rate (5xx) above 1%
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Less than 1% of API responses may be 5xx.
+          __dashboardUid__: rayvolt-slos
+          __panelId__: "5"
+        labels:
+          slo: rayvolt
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: '(sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/api/scooters/stream",status=~"5.."}[5m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*|/api/scooters/stream"}[5m]))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0.01]}}]
+      - uid: slo-telemetry-lag
+        title: Telemetry lag p95 above 5 s
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 95% of scooter readings must be saved within 5 s.
+          __dashboardUid__: rayvolt-slos
+          __panelId__: "6"
+        labels:
+          slo: rayvolt
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(rayvolt_telemetry_lag_seconds_bucket[5m])))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [5]}}]
