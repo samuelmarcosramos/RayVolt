@@ -9,6 +9,7 @@ import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.AvailableScooter;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.service.RiderPolicyService;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
+import java.util.Set;
+import java.time.LocalTime;
+import java.math.BigDecimal;
+import com.rayvolt.backend.model.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -25,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;
+    @MockitoBean private RiderPolicyService policies;
     @MockitoBean private FleetService service;
     private final Long id = 1L;
     private final Long hub = 2L;
@@ -51,6 +57,18 @@ class FleetControllerTest {
                 .andExpect(jsonPath("$[0].id").value(id.intValue()))
                 .andExpect(jsonPath("$[0].type").value("Standard"))
                 .andExpect(jsonPath("$[0].batteryPercent").value(10));
+    }
+
+    @Test
+    @Tag("PT-426")
+    void availableScootersWithoutHubSearchEveryHub() throws Exception {
+        when(service.findAvailable(null, null))
+                .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, 60)));
+
+        mvc.perform(get("/api/scooters/available"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].hubId").value(hub.intValue()));
+        verify(service).findAvailable(null, null);
     }
 
     @Test
@@ -165,5 +183,19 @@ class FleetControllerTest {
                     .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
                     .andExpect(jsonPath("$.status").value(400));
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void authenticatedDiscoveryUsesTheSameMinimumAndTypesAsTripStart() throws Exception {
+        TripPolicy policy = new TripPolicy(RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN,
+                "Europe/Lisbon", 20, 30, BigDecimal.ONE, Set.of("Standard"));
+        when(policies.forRider(1L)).thenReturn(policy);
+        when(service.findAvailable(1L, null, 20)).thenReturn(List.of(
+                new AvailableScooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE, 20),
+                new AvailableScooter(8L, "Patrol", 1L, ScooterStatus.AVAILABLE, 80)));
+        mvc.perform(get("/api/scooters/available").param("hubId", "1").principal(() -> "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(7));
+        verify(service).findAvailable(1L, null, 20);
     }
 }

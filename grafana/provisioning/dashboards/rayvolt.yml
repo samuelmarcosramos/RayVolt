@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: RayVolt
+    folder: RayVolt
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards

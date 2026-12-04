@@ -74,6 +74,9 @@ class MqttScooterAdapterIT {
 
     @AfterEach
     void clearFleet() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM trips").update();
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
@@ -112,7 +115,7 @@ class MqttScooterAdapterIT {
     void startupPublishesTheSeededHubsRetained() throws Exception {
         String hubs = retainedMessages(10_000, "rayvolt/hubs").get("rayvolt/hubs");
         assertThat(hubs).as("Retained hub list is on the broker").isNotNull();
-        assertThat(hubs).contains("\"id\":1", "\"name\":\"Main Gate\"", "\"lat\":40.612", "\"lon\":-8.7175")
+        assertThat(hubs).contains("\"id\":1", "\"name\":\"Main Gate\"", "\"lat\":40.6108", "\"lon\":-8.7175")
                 .contains("Production Hall", "Warehouse", "Security Post")
                 .doesNotContain("capacity");
     }

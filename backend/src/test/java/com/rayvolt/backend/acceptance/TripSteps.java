@@ -30,6 +30,8 @@ public class TripSteps {
     @Before("@PT-17")
     @After("@PT-17")
     public void cleanTripData() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();

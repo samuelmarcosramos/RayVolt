@@ -2,6 +2,7 @@ package com.rayvolt.backend.repository;
 
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.service.MaintenanceTicketService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -20,6 +21,8 @@ import static org.assertj.core.api.Assertions.*;
 abstract class FleetRepositoryContract {
     @Autowired private FleetService service;
     @Autowired private ScooterRepository scooters;
+    @Autowired private MaintenanceTicketRepository tickets;
+    @Autowired private MaintenanceTicketService maintenanceTickets;
     @Autowired private HubRepository hubs;
     @Autowired private JdbcClient jdbc;
     @Autowired private TransactionTemplate transactions;
@@ -27,6 +30,9 @@ abstract class FleetRepositoryContract {
 
     @BeforeEach
     void prepareHub() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM trips").update();
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -95,6 +101,20 @@ abstract class FleetRepositoryContract {
     }
 
     @Test
+    @Tag("PT-38")
+    void ticketAndSlaDeadlinePersist() {
+        Scooter scooter = service.add("Standard", hub);
+
+        MaintenanceTicket created = maintenanceTickets.create(scooter.getId(), MaintenanceTicketType.REPAIR,
+                "Synthetic brake issue", MaintenanceTicketPriority.HIGH);
+
+        MaintenanceTicket persisted = tickets.findById(created.getId()).orElseThrow();
+        assertThat(persisted.getStatus()).isEqualTo(MaintenanceTicketStatus.OPEN);
+        assertThat(persisted.getSlaDeadline()).isEqualTo(persisted.getCreatedAt().plusSeconds(4 * 60 * 60));
+        assertThat(service.get(scooter.getId()).getStatus()).isEqualTo(ScooterStatus.MAINTENANCE);
+    }
+
+    @Test
     @Tag("PT-14")
     void availableScooterSearchFiltersByHubTypeStatusAndBatteryBoundary() {
         jdbc.sql("UPDATE hubs SET capacity = 10 WHERE id = :id").param("id", hub).update();
@@ -120,6 +140,9 @@ abstract class FleetRepositoryContract {
                 .extracting(AvailableScooter::id).containsExactlyInAnyOrder(atThreshold.getId(), otherType.getId());
         assertThat(service.findAvailable(otherHub, null))
                 .extracting(AvailableScooter::id).containsExactly(otherHubScooter.getId());
+        assertThat(service.findAvailable(null, null))
+                .extracting(AvailableScooter::id)
+                .containsExactlyInAnyOrder(atThreshold.getId(), otherType.getId(), otherHubScooter.getId());
     }
 
     @Test
