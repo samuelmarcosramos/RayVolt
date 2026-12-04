@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.testcontainers.Testcontainers;
@@ -32,6 +33,7 @@ import static org.awaitility.Awaitility.await;
 @Tag("PT-54")
 class PrometheusMetricsAdapterIT {
     @LocalServerPort private int port;
+    @LocalManagementPort private int managementPort;
     @Autowired private FleetService fleet;
     @Autowired private TelemetryService telemetry;
     @Autowired private JdbcClient jdbc;
@@ -41,7 +43,7 @@ class PrometheusMetricsAdapterIT {
 
     @BeforeEach
     void startPrometheusScrapingThisBackend() {
-        Testcontainers.exposeHostPorts(port);
+        Testcontainers.exposeHostPorts(managementPort);
         prometheus = new GenericContainer<>("prom/prometheus:v3.16.0")
                 .withCopyToContainer(Transferable.of("""
                         global:
@@ -51,7 +53,7 @@ class PrometheusMetricsAdapterIT {
                             metrics_path: /actuator/prometheus
                             static_configs:
                               - targets: ["host.testcontainers.internal:%d"]
-                        """.formatted(port)), "/etc/prometheus/prometheus.yml")
+                        """.formatted(managementPort)), "/etc/prometheus/prometheus.yml")
                 .withExposedPorts(9090)
                 .waitingFor(Wait.forHttp("/-/ready").forPort(9090));
         prometheus.start();

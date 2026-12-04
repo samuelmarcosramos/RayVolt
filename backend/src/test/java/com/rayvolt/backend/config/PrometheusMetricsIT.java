@@ -3,6 +3,7 @@ package com.rayvolt.backend.config;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,13 +15,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("PT-563")
 class PrometheusMetricsIT {
     @LocalServerPort private int port;
+    @LocalManagementPort private int managementPort;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @Test
     void requestLatencyIsExportedWithTheSloBuckets() throws Exception {
-        get("/api/hubs");
+        get(port, "/api/hubs");
 
-        HttpResponse<String> metrics = get("/actuator/prometheus");
+        HttpResponse<String> metrics = get(managementPort, "/actuator/prometheus");
 
         assertThat(metrics.statusCode()).isEqualTo(200);
         assertThat(metrics.body())
@@ -32,7 +34,7 @@ class PrometheusMetricsIT {
 
     @Test
     void telemetryLagIsExportedWithTheSloBuckets() throws Exception {
-        HttpResponse<String> metrics = get("/actuator/prometheus");
+        HttpResponse<String> metrics = get(managementPort, "/actuator/prometheus");
 
         assertThat(metrics.body())
                 .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"0.1\"}")
@@ -44,7 +46,15 @@ class PrometheusMetricsIT {
                 .contains("rayvolt_telemetry_lag_seconds_bucket{le=\"10.0\"}");
     }
 
-    private HttpResponse<String> get(String path) throws Exception {
+    @Test
+    void metricsAreNotServedOnTheApiPort() throws Exception {
+        HttpResponse<String> metrics = get(port, "/actuator/prometheus");
+
+        assertThat(metrics.statusCode()).isEqualTo(404);
+        assertThat(metrics.body()).doesNotContain("http_server_requests");
+    }
+
+    private HttpResponse<String> get(int port, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
