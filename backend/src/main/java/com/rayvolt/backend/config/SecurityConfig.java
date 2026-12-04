@@ -62,6 +62,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/bookings", "/api/bookings/**").hasRole(rider)
                 .requestMatchers("/api/trips", "/api/trips/**").hasRole(rider)
                 .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets").hasRole(operator)
+                .requestMatchers("/api/metrics/**").hasRole(Role.ADMIN.name())
                 .requestMatchers(HttpMethod.GET, "/api/scooters", "/api/scooters/**").hasAnyRole(fleetReaders)
                 .requestMatchers("/api/scooters", "/api/scooters/**").hasRole(operator)
                 // New endpoints need login until a rule above names their roles.

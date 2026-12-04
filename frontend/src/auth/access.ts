@@ -10,6 +10,7 @@ export const PAGES: Page[] = [
   { path: '/availability', label: 'Find a scooter', roles: ['USER'] },
   { path: '/fleet', label: 'Fleet', roles: ['OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER'] },
   { path: '/hubs', label: 'Hubs', roles: ['OPERATOR'] },
+  { path: '/metrics', label: 'Metrics', roles: ['ADMIN'] },
   { path: '/users', label: 'Accounts', roles: ['ADMIN'] },
 ]
 

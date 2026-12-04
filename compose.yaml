@@ -35,6 +35,7 @@ services:
       # First admin account, created once if both are set.
       RAYVOLT_BOOTSTRAP_ADMIN_EMAIL: ${RAYVOLT_ADMIN_EMAIL:-}
       RAYVOLT_BOOTSTRAP_ADMIN_PASSWORD: ${RAYVOLT_ADMIN_PASSWORD:-}
+      RAYVOLT_PROMETHEUS_URL: http://prometheus:9090
     ports:
       - "8080:8080"
     depends_on:
