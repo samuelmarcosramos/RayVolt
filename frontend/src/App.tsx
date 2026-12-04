@@ -6,6 +6,7 @@ import HomePage from './components/home/HomePage'
 import HubsPage from './components/hubs/HubsPage'
 import Navbar from './components/layout/Navbar'
 import LoginPage from './components/login/LoginPage'
+import TechMetricsPage from './components/metrics/TechMetricsPage'
 import './App.css'
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
             <Route path="/availability" element={<ScooterAvailabilityPage />} />
             <Route path="/fleet" element={<FleetPage />} />
             <Route path="/hubs" element={<HubsPage />} />
+            <Route path="/metrics" element={<TechMetricsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

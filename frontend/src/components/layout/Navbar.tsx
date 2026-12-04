@@ -56,6 +56,9 @@ function Navbar() {
             <li>
               <NavLink to="/hubs">Hubs</NavLink>
             </li>
+            <li>
+              <NavLink to="/metrics">Metrics</NavLink>
+            </li>
           </ul>
         </nav>
       )}

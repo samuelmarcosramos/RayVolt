@@ -1,4 +1,3 @@
 {
-  "*PrometheusMetricsIT*": ["PT-563"],
-  "*TelemetryServiceTest*": ["PT-36", "PT-46", "PT-563"]
+  "*TelemetryServiceTest*": ["PT-36", "PT-46"]
 }
