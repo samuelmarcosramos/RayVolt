@@ -9,6 +9,8 @@ import java.time.Instant;
 @Entity
 @Table(name = "trips")
 public class Trip {
+    public static final int GRACE_MINUTES = 5;
+    public static final BigDecimal NO_HUB_FEE = new BigDecimal("5.00");
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long riderId;
@@ -69,11 +71,11 @@ public class Trip {
         if (now.isBefore(startedAt) || state.getOdometerKm() < startOdometerKm) {
             throw new ConflictException("Trip time or telemetry distance is inconsistent");
         }
-        Duration extra = Duration.between(startedAt.plus(Duration.ofMinutes((long) maxMinutes + 5)), now);
+        Duration extra = Duration.between(startedAt.plus(Duration.ofMinutes((long) maxMinutes + GRACE_MINUTES)), now);
         overtimeMinutes = extra.isNegative() || extra.isZero() ? 0
                 : extra.toMinutes() + (extra.minusMinutes(extra.toMinutes()).isZero() ? 0 : 1);
         overtimeCharge = overtimeRate.multiply(BigDecimal.valueOf(overtimeMinutes));
-        noHubCharge = hubId == null ? new BigDecimal("5.00") : new BigDecimal("0.00");
+        noHubCharge = hubId == null ? NO_HUB_FEE : new BigDecimal("0.00");
         endedAt = now;
         endHubId = hubId;
         endLat = state.getLat();
