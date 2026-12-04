@@ -5,6 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.service.TokenService;
+import com.rayvolt.backend.support.TestTokens;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PrometheusMetricsIT {
     @LocalServerPort private int port;
     @LocalManagementPort private int managementPort;
+    @Autowired private TokenService tokens;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @Test
@@ -55,7 +60,8 @@ class PrometheusMetricsIT {
     }
 
     private HttpResponse<String> get(int port, String path) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", TestTokens.bearer(tokens, Role.OPERATOR)).build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 }
