@@ -1,3 +1,5 @@
+import { authFetch } from './http'
+
 export type MetricPoint = {
   time: string
   value: number
@@ -14,7 +16,7 @@ export type TechMetricReport = {
 }
 
 export async function getTechMetrics(signal?: AbortSignal): Promise<TechMetricReport[]> {
-  const response = await fetch('/api/metrics/tech', { signal })
+  const response = await authFetch('/api/metrics/tech', { signal })
   if (!response.ok) {
     throw new Error(`Failed to load the metrics (HTTP ${response.status})`)
   }

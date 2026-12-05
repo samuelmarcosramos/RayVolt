@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
+import org.springframework.security.test.context.support.WithMockUser;
 import com.rayvolt.backend.errors.ServiceUnavailableException;
 import com.rayvolt.backend.model.MetricPoint;
 import com.rayvolt.backend.model.TechMetric;
@@ -21,6 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TechMetricsController.class)
+@ImportApiSecurity
+@WithMockUser(roles = "ADMIN")
 @Tag("PT-54")
 class TechMetricsControllerTest {
     @Autowired private MockMvc mvc;

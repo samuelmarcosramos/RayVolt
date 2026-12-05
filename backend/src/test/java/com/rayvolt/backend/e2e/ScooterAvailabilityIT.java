@@ -5,6 +5,9 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.repository.UserAccountRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -30,6 +33,8 @@ class ScooterAvailabilityIT {
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");
 
     @LocalServerPort private int port;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder passwords;
     @Autowired private JdbcClient jdbc;
 
     public static class NoAnimations implements OptionsFactory {
@@ -65,7 +70,7 @@ class ScooterAvailabilityIT {
         Long otherHub = addScooter("Standard", 2, "AVAILABLE", 90);
         Long unknown = addScooter("Cargo", 1, "AVAILABLE", null);
 
-        page.navigate("http://localhost:" + port + "/");
+        logInAsRider(page);
         findAvailabilityPage(page);
         pickHub(page, "Main Gate");
 
@@ -91,7 +96,7 @@ class ScooterAvailabilityIT {
     void userSeesEmptyStateWhenNoScootersMatch(Page page) {
         addScooter("Standard", 2, "AVAILABLE", 100);
 
-        page.navigate("http://localhost:" + port + "/");
+        logInAsRider(page);
         findAvailabilityPage(page);
         pickHub(page, "Production Hall");
         pickType(page, "Cargo");
@@ -107,7 +112,7 @@ class ScooterAvailabilityIT {
         addScooter("Patrol", 1, "AVAILABLE", 80);
         addScooter("Patrol", 1, "IN_USE", 80);
 
-        page.navigate("http://localhost:" + port + "/");
+        logInAsRider(page);
         findAvailabilityPage(page);
         for (String hub : new String[] {"Production Hall", "Warehouse", "Security Post"}) {
             assertThat(mapHub(page, hub)).isVisible();
@@ -130,7 +135,7 @@ class ScooterAvailabilityIT {
                         'MOVING', false, 0)
                 """).param("id", inUse).update();
 
-        page.navigate("http://localhost:" + port + "/");
+        logInAsRider(page);
         findAvailabilityPage(page);
         assertThat(mapHub(page, "Main Gate")).isVisible();
         assertThat(siteMap(page).locator(".map-scooter")).hasCount(0);
@@ -142,6 +147,32 @@ class ScooterAvailabilityIT {
 
     private Locator mapHub(Page page, String name) {
         return siteMap(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(name));
+    }
+
+    /** A USER account with the trip_riders row of the same id, which the rider endpoints look up. */
+    private void logInAsRider(Page page) {
+        String email = "rider.availability@e2e.valdren.example";
+        jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email = :email)")
+                .param("email", email).update();
+        E2eLogin.account(users, passwords, email, Role.USER, null);
+        Long id = users.findByEmail(email).orElseThrow().getId();
+        jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', TRUE)").param("id", id).update();
+        ensureDefaultWorkerPolicy();
+        E2eLogin.submit(page, port, email, E2eLogin.PASSWORD);
+        assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
+    }
+
+    /** Other tests in this JVM may clear trip_policies; put back the seeded WORKER policy (V9). */
+    private void ensureDefaultWorkerPolicy() {
+        jdbc.sql("""
+                INSERT INTO trip_policies (category, allowed_from, allowed_until, time_zone,
+                                           minimum_battery, max_minutes, overtime_rate)
+                SELECT 'WORKER', TIME '00:00:00', TIME '00:00:00', 'Europe/Lisbon', 10, 30, 0.50
+                WHERE NOT EXISTS (SELECT 1 FROM trip_policies WHERE category = 'WORKER')""").update();
+        jdbc.sql("""
+                INSERT INTO trip_policy_types (category, scooter_type)
+                SELECT 'WORKER', types.scooter_type FROM (VALUES ('standard'), ('cargo'), ('patrol')) AS types(scooter_type)
+                WHERE NOT EXISTS (SELECT 1 FROM trip_policy_types WHERE category = 'WORKER')""").update();
     }
 
     private void findAvailabilityPage(Page page) {

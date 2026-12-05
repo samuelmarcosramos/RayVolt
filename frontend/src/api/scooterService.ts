@@ -1,7 +1,8 @@
 import type { ScooterLive } from '../utils/fleet'
+import { authFetch } from './http'
 
 export async function getScooterStates(signal?: AbortSignal): Promise<ScooterLive[]> {
-  const response = await fetch('/api/scooters/state', { signal })
+  const response = await authFetch('/api/scooters/state', { signal })
   if (!response.ok) {
     throw new Error(`Failed to load the fleet (HTTP ${response.status})`)
   }

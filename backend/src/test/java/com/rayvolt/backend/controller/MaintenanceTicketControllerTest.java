@@ -1,5 +1,6 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.MaintenanceTicket;
@@ -19,6 +20,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@ImportApiSecurity
 @WebMvcTest(MaintenanceTicketController.class)
 @Tag("PT-38")
 class MaintenanceTicketControllerTest {

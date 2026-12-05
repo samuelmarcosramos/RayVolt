@@ -1,28 +1,22 @@
 package com.rayvolt.backend.e2e;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.microsoft.playwright.*;
 import com.microsoft.playwright.junit.*;
 import com.microsoft.playwright.options.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.StubScooterGateway;
-import jakarta.servlet.*;
-import jakarta.servlet.http.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.convention.TestBean;
-import org.springframework.web.filter.OncePerRequestFilter;
-import java.io.IOException;
 import java.nio.file.Path;
-import java.security.Principal;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,11 +26,11 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.web.resources.static-locations=file:../frontend/dist/",
         "spring.datasource.url=jdbc:h2:mem:ride-journey", "rayvolt.bookings.expiry-enabled=false"})
-@Import(RideJourneyIT.TestIdentity.class)
 @UsePlaywright(RideJourneyIT.NoAnimations.class)
 @Tag("PT-15") @Tag("PT-16") @Tag("PT-17")
 class RideJourneyIT {
     static final Instant NOW = Instant.parse("2026-11-25T10:00:00Z");
+    static final String RIDER_EMAIL = "rider.8103@e2e.valdren.example";
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
     @Autowired TripRiderRepository riders;
@@ -45,6 +39,7 @@ class RideJourneyIT {
     @Autowired ScooterRepository scooters;
     @Autowired ScooterStateRepository states;
     @Autowired StubScooterGateway gateway;
+    @Autowired PasswordEncoder passwords;
     @TestBean java.time.Clock clock;
     private Long scooterId;
     private Long hubId;
@@ -64,26 +59,6 @@ class RideJourneyIT {
         }
     }
 
-    // This fixture supplies the PT-9 principal contract only in this test context.
-    @TestConfiguration
-    static class TestIdentity {
-        @Bean FilterRegistrationBean<OncePerRequestFilter> syntheticPrincipal() {
-            return new FilterRegistrationBean<>(new OncePerRequestFilter() {
-                @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                        FilterChain chain) throws ServletException, IOException {
-                    if ("true".equals(request.getHeader("X-Test-Anonymous"))) {
-                        chain.doFilter(request, response);
-                    } else {
-                        chain.doFilter(new HttpServletRequestWrapper(request) {
-                            @Override public Principal getUserPrincipal() { return () -> "8103"; }
-                            @Override public String getRemoteUser() { return "8103"; }
-                        }, response);
-                    }
-                }
-            });
-        }
-    }
-
     @BeforeAll static void frontendBuilt() {
         org.assertj.core.api.Assertions.assertThat(Path.of("../frontend/dist/index.html")).exists();
     }
@@ -95,9 +70,13 @@ class RideJourneyIT {
                 "trip_policy_types", "trip_policies", "maintenance_tickets", "scooter_state_history", "scooter_state", "scooters")) {
             jdbc.sql("DELETE FROM " + table).update();
         }
+        TestRiders.deleteAccounts(jdbc);
         policies.save(new TripPolicy(RiderCategory.CONTRACTOR, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
                 10, 30, new java.math.BigDecimal("0.50"), Set.of("Standard", "Cargo", "Patrol")));
-        riders.save(new TripRider(8103L, RiderCategory.CONTRACTOR, true, LocalDate.of(2026, 12, 25)));
+        TestRiders.save(jdbc, riders, new TripRider(8103L, RiderCategory.CONTRACTOR, true, LocalDate.of(2026, 12, 25)));
+        // The rider logs in through the real login page: their account id is the rider id.
+        jdbc.sql("UPDATE users SET email = :email, password_hash = :hash WHERE id = 8103")
+                .param("email", RIDER_EMAIL).param("hash", passwords.encode(E2eLogin.PASSWORD)).update();
         accounts.save(new DepositAccount(8103L, new java.math.BigDecimal("40.00")));
         hubId = jdbc.sql("SELECT id FROM hubs WHERE name = 'Main Gate'").query(Long.class).single();
         scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
@@ -106,9 +85,9 @@ class RideJourneyIT {
     }
 
     private void open(Page page) {
-        E2eLogin.serveAppRoutes(page, port);
         page.clock().setFixedTime(Date.from(NOW));
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.submit(page, port, RIDER_EMAIL, E2eLogin.PASSWORD);
+        assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Find a scooter").setExact(true)).click();
         mapHub(page).click();
     }
@@ -230,11 +209,11 @@ class RideJourneyIT {
         org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT status FROM deposit_holds").query(String.class).single()).isEqualTo("RELEASED");
     }
 
-    @Test void anonymousUsersCanBrowseButCannotBook(Page page) {
-        page.setExtraHTTPHeaders(Map.of("X-Test-Anonymous", "true"));
-        open(page);
-        assertThat(page.getByText("Sign in to book or start a ride.", new Page.GetByTextOptions().setExact(true))).isVisible();
-        assertThat(book(page)).isDisabled();
+    @Test void anonymousUsersAreSentToLoginBeforeBooking(Page page) {
+        E2eLogin.serveAppRoutes(page, port);
+        page.navigate("http://localhost:" + port + "/availability");
+        assertThat(page).hasURL("http://localhost:" + port + "/login");
+        assertThat(book(page)).not().isVisible();
     }
 
     @Test void narrowKeyboardFlowAndLightThemeRemainUsable(Page page) {

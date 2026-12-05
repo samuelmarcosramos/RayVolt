@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../auth/useAuth'
 import Brand from './Brand'
 import './Navbar.css'
 
@@ -20,6 +21,8 @@ function remember(theme: Theme): boolean {
 
 function Navbar() {
   const [theme, setTheme] = useState<Theme>(currentTheme)
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
 
   const toggleTheme = () => {
@@ -28,30 +31,45 @@ function Navbar() {
     setTheme(nextTheme)
   }
 
+  const logOut = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <header className="navbar">
       <Brand />
-      <nav aria-label="Main">
-        <ul className="nav-links">
-          <li>
-            <NavLink to="/" end>
-              Home
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to="/availability">Find a scooter</NavLink>
-          </li>
-          <li>
-            <NavLink to="/fleet">Fleet</NavLink>
-          </li>
-          <li>
-            <NavLink to="/hubs">Hubs</NavLink>
-          </li>
-          <li>
-            <NavLink to="/metrics">Metrics</NavLink>
-          </li>
-        </ul>
-      </nav>
+      {user && (
+        <nav aria-label="Main">
+          <ul className="nav-links">
+            <li>
+              <NavLink to="/" end>
+                Home
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/availability">Find a scooter</NavLink>
+            </li>
+            <li>
+              <NavLink to="/fleet">Fleet</NavLink>
+            </li>
+            <li>
+              <NavLink to="/hubs">Hubs</NavLink>
+            </li>
+            <li>
+              <NavLink to="/metrics">Metrics</NavLink>
+            </li>
+          </ul>
+        </nav>
+      )}
+      {user && (
+        <div className="session">
+          <span className="session-user">{user.name}</span>
+          <button type="button" className="logout" onClick={logOut}>
+            Log out
+          </button>
+        </div>
+      )}
       <button type="button" className="theme-toggle" aria-label={`Switch to ${nextTheme} theme`} onClick={toggleTheme}>
         {theme === 'dark' ? (
           <svg viewBox="0 0 24 24" aria-hidden="true">

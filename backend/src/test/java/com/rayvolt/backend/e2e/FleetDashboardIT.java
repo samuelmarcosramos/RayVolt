@@ -6,6 +6,9 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.repository.UserAccountRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -37,6 +40,8 @@ class FleetDashboardIT {
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");
 
     @LocalServerPort private int port;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder passwords;
     @Autowired private TelemetryService telemetry;
     @Autowired private JdbcClient jdbc;
 
@@ -284,7 +289,7 @@ class FleetDashboardIT {
     }
 
     private void openFleetPage(Page page) {
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
     }
@@ -305,7 +310,7 @@ class FleetDashboardIT {
     }
 
     private Locator openFleet(Page page, Long scooter) {
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
         return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText("#" + scooter));

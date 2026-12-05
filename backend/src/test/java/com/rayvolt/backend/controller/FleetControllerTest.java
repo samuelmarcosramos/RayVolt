@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
+
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
@@ -19,11 +21,13 @@ import java.util.Set;
 import java.time.LocalTime;
 import java.math.BigDecimal;
 import com.rayvolt.backend.model.*;
+import static com.rayvolt.backend.support.TestTokens.rider;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(FleetController.class)
+@ImportApiSecurity
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;
@@ -190,7 +194,7 @@ class FleetControllerTest {
         when(service.findAvailable(1L, null, 20)).thenReturn(List.of(
                 new AvailableScooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE, 20),
                 new AvailableScooter(8L, "Patrol", 1L, ScooterStatus.AVAILABLE, 80)));
-        mvc.perform(get("/api/scooters/available").param("hubId", "1").principal(() -> "1"))
+        mvc.perform(get("/api/scooters/available").param("hubId", "1").with(rider("1")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(7));
         verify(service).findAvailable(1L, null, 20);

@@ -15,6 +15,8 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ReducedMotion;
 import com.rayvolt.backend.errors.ServiceUnavailableException;
 import com.rayvolt.backend.model.MetricPoint;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.repository.UserAccountRepository;
 import com.rayvolt.backend.model.TechMetric;
 import com.rayvolt.backend.service.MetricsGateway;
 import java.io.IOException;
@@ -28,7 +30,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -43,6 +47,8 @@ class TechMetricsPageIT {
 
     @LocalServerPort private int port;
     @MockitoBean private MetricsGateway metrics;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder passwords;
     private final Instant now = Instant.now();
 
     public static class NoAnimations implements OptionsFactory {
@@ -128,7 +134,7 @@ class TechMetricsPageIT {
     }
 
     private void openMetrics(Page page) {
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.ADMIN, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Metrics").setExact(true)).click();
     }
 

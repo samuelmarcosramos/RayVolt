@@ -1,5 +1,6 @@
 package com.rayvolt.backend.acceptance;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.PositionStatus;
@@ -72,7 +73,7 @@ public class MaintenanceTicketSteps {
         }
         if (status == ScooterStatus.RESERVED) {
             long riderId = scooterId + 10_000_000L;
-            riders.save(new TripRider(riderId, RiderCategory.WORKER, true, null));
+            TestRiders.save(jdbc, riders, new TripRider(riderId, RiderCategory.WORKER, true, null));
             bookings.save(new TripBooking(scooterId, riderId, NOW.plusSeconds(600)));
         }
         if (status == ScooterStatus.IN_USE) {

@@ -1,3 +1,5 @@
+import { authFetch } from './http'
+
 export type MaintenanceTicketType = 'REPAIR' | 'BATTERY_SWAP'
 export type MaintenanceTicketPriority = 'HIGH' | 'MEDIUM' | 'LOW'
 
@@ -22,7 +24,7 @@ export type MaintenanceTicket = {
 export async function createMaintenanceTicket(
   request: CreateMaintenanceTicketRequest,
 ): Promise<MaintenanceTicket> {
-  const response = await fetch('/api/maintenance-tickets', {
+  const response = await authFetch('/api/maintenance-tickets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
