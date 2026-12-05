@@ -1,0 +1,11 @@
+{
+  "com.rayvolt.backend.e2e.LoginIT": ["PT-9"],
+  "com.rayvolt.backend.acceptance.LoginAcceptanceIT": ["PT-9"],
+  "com.rayvolt.backend.controller.AuthControllerTest": ["PT-9"],
+  "com.rayvolt.backend.controller.RiderTokenIT": ["PT-9"],
+  "com.rayvolt.backend.service.AuthServiceTest": ["PT-9"],
+  "com.rayvolt.backend.service.TokenServiceTest": ["PT-9"],
+  "com.rayvolt.backend.model.UserAccountTest": ["PT-9"],
+  "com.rayvolt.backend.config.JwtConfigTest": ["PT-9"],
+  "com.rayvolt.backend.config.AdminBootstrapTest": ["PT-9"]
+}
