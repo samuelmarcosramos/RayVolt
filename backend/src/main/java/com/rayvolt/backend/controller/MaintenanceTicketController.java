@@ -9,8 +9,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -34,10 +38,32 @@ public class MaintenanceTicketController {
         return service.create(request.scooterId(), request.type(), request.description(), request.priority());
     }
 
+    @GetMapping("/open")
+    @Operation(summary = "List open maintenance tickets", description = "Returns open tickets ordered by SLA deadline.")
+    public List<MaintenanceTicket> openTickets() {
+        return service.openTickets();
+    }
+
+    @GetMapping("/technicians")
+    @Operation(summary = "List technician accounts", description = "Returns accounts whose role is TECHNICIAN.")
+    public List<MaintenanceTicketService.TechnicianOption> technicians() {
+        return service.technicians();
+    }
+
+    @PatchMapping("/{ticketId}/assignee")
+    @Operation(summary = "Assign an open ticket", description = "Assigns or reassigns an open ticket to a technician.")
+    public MaintenanceTicket assign(@PathVariable Long ticketId,
+            @Valid @RequestBody AssignMaintenanceTicketRequest request) {
+        return service.assign(ticketId, request.technicianId());
+    }
+
     public record CreateMaintenanceTicketRequest(
             @NotNull @Positive Long scooterId,
             @NotNull MaintenanceTicketType type,
             @NotBlank String description,
             @NotNull MaintenanceTicketPriority priority) {
+    }
+
+    public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
     }
 }
