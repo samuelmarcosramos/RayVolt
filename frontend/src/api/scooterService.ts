@@ -1,5 +1,5 @@
 import type { ScooterLive } from '../utils/fleet'
-import { authFetch } from './http'
+import { authFetch, currentToken } from './http'
 
 export async function getScooterStates(signal?: AbortSignal): Promise<ScooterLive[]> {
   const response = await authFetch('/api/scooters/state', { signal })
@@ -16,7 +16,9 @@ type StreamHandlers = {
 }
 
 export function subscribeToScooters({ onUpdate, onOpen, onError }: StreamHandlers): () => void {
-  const source = new EventSource('/api/scooters/stream')
+  // EventSource cannot send headers, so the stream takes the token as a query parameter.
+  const token = encodeURIComponent(currentToken() ?? '')
+  const source = new EventSource(`/api/scooters/stream?access_token=${token}`)
   source.onopen = onOpen
   source.onerror = onError
   source.onmessage = (event: MessageEvent<string>) => onUpdate(JSON.parse(event.data) as ScooterLive)

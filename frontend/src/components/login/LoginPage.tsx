@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { roleHome } from '../../auth/session'
+import { roleHome } from '../../auth/access'
 import { useAuth } from '../../auth/useAuth'
 import './LoginPage.css'
 

@@ -94,6 +94,8 @@ A story is done only when all of these are true:
 - Before implementing a change, read the related Jira story, its acceptance criteria and the existing code.
 - Follow the existing architecture and module responsibilities. Do not change architectural boundaries without justification
   (e.g. the backend talks to the simulator only through the MQTT broker, and only the MQTT adapter knows MQTT).
+- Every new `/api` endpoint gets a role rule in `SecurityConfig.accessRules` and a row in `AccessRulesTest`;
+  a new page also gets an entry in `frontend/src/auth/access.ts`. Without a rule an endpoint only needs login.
 - Do not add dependencies with known security vulnerabilities, and respect the dependency security checks in CI.
 - A PR description written by an agent follows `.github/pull_request_template.md`: it starts with the Jira item `PT-<n>`
   and the AC → test table, with each acceptance criterion copied from Jira and the test that covers it.

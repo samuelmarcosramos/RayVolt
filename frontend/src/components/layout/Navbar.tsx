@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { pagesFor } from '../../auth/access'
 import { useAuth } from '../../auth/useAuth'
 import Brand from './Brand'
 import './Navbar.css'
@@ -42,28 +43,13 @@ function Navbar() {
       {user && (
         <nav aria-label="Main">
           <ul className="nav-links">
-            <li>
-              <NavLink to="/" end>
-                Home
-              </NavLink>
-            </li>
-            <li>
-              <NavLink to="/availability">Find a scooter</NavLink>
-            </li>
-            <li>
-              <NavLink to="/fleet">Fleet</NavLink>
-            </li>
-            <li>
-              <NavLink to="/hubs">Hubs</NavLink>
-            </li>
-            <li>
-              <NavLink to="/metrics">Metrics</NavLink>
-            </li>
-            {user.role === 'ADMIN' && (
-              <li>
-                <NavLink to="/users">Accounts</NavLink>
+            {pagesFor(user.role).map(page => (
+              <li key={page.path}>
+                <NavLink to={page.path} end={page.path === '/'}>
+                  {page.label}
+                </NavLink>
               </li>
-            )}
+            ))}
           </ul>
         </nav>
       )}

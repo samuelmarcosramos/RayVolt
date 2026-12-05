@@ -6,6 +6,9 @@ import com.rayvolt.backend.model.TechMetric;
 import com.rayvolt.backend.model.TelemetryReading;
 import com.rayvolt.backend.service.FleetService;
 import com.rayvolt.backend.service.TelemetryService;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.service.TokenService;
+import com.rayvolt.backend.support.TestTokens;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -37,6 +40,7 @@ class PrometheusMetricsAdapterIT {
     @Autowired private FleetService fleet;
     @Autowired private TelemetryService telemetry;
     @Autowired private JdbcClient jdbc;
+    @Autowired private TokenService tokens;
     private final HttpClient client = HttpClient.newHttpClient();
     private GenericContainer<?> prometheus;
     private PrometheusMetricsAdapter adapter;
@@ -91,7 +95,8 @@ class PrometheusMetricsAdapterIT {
     }
 
     private void requestHubs() throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/hubs")).build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/hubs"))
+                .header("Authorization", TestTokens.bearer(tokens, Role.OPERATOR)).build();
         assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
     }
 

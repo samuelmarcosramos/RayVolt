@@ -1,18 +1,6 @@
-import type { Role, Session } from '../api/authService'
+import type { Session } from '../api/authService'
 
 const STORAGE_KEY = 'rayvolt.session'
-
-const HOME_BY_ROLE: Record<Role, string> = {
-  USER: '/availability',
-  OPERATOR: '/fleet',
-  TECHNICIAN: '/',
-  CLIENT_MANAGER: '/',
-  ADMIN: '/users',
-}
-
-export function roleHome(role: Role): string {
-  return HOME_BY_ROLE[role]
-}
 
 export function loadSession(): Session | null {
   try {
