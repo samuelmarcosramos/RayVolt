@@ -59,6 +59,11 @@ function Navbar() {
             <li>
               <NavLink to="/metrics">Metrics</NavLink>
             </li>
+            {user.role === 'ADMIN' && (
+              <li>
+                <NavLink to="/users">Accounts</NavLink>
+              </li>
+            )}
           </ul>
         </nav>
       )}

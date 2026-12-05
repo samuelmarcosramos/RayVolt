@@ -7,7 +7,7 @@ const HOME_BY_ROLE: Record<Role, string> = {
   OPERATOR: '/fleet',
   TECHNICIAN: '/',
   CLIENT_MANAGER: '/',
-  ADMIN: '/',
+  ADMIN: '/users',
 }
 
 export function roleHome(role: Role): string {

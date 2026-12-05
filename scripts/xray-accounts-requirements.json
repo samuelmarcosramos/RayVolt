@@ -1,0 +1,9 @@
+{
+  "com.rayvolt.backend.acceptance.ManageAccountsAcceptanceIT": ["PT-10"],
+  "com.rayvolt.backend.controller.UserControllerTest": ["PT-10"],
+  "com.rayvolt.backend.service.UserServiceTest": ["PT-10"],
+  "com.rayvolt.backend.e2e.UsersPageIT": ["PT-10"],
+  "com.rayvolt.backend.controller.RiderTokenIT": ["PT-10"],
+  "com.rayvolt.backend.model.UserAccountTest": ["PT-10"],
+  "com.rayvolt.backend.controller.AuthControllerTest": ["PT-10"]
+}
