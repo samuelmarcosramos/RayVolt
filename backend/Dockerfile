@@ -2,14 +2,12 @@
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 
-# Download dependencies first so they are cached when only src changes
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN ./mvnw -q dependency:go-offline
-
 COPY src src
 # Tests run in CI, not in the image build
-RUN ./mvnw -q package -DskipTests
+# The cache mount keeps the downloaded dependencies between builds
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -q package -DskipTests
 
 # Run stage: only the JRE and the jar
 FROM eclipse-temurin:21-jre

@@ -43,9 +43,10 @@ class SseServiceTest {
         when(states.findAll()).thenReturn(List.of(stateOf(1L), stateOf(3L)));
         when(hubs.findAll()).thenReturn(List.of(mainGate));
         assertThat(service.list()).containsExactly(
-                new ScooterLive(1L, ScooterStatus.AVAILABLE, 87, 40.612, -8.7175, PositionStatus.AT_HUB, "Main Gate",
-                        false, RECEIVED),
-                new ScooterLive(2L, ScooterStatus.MAINTENANCE, null, null, null, null, null, false, null));
+                new ScooterLive(1L, "Standard", ScooterStatus.AVAILABLE, 87, 40.612, -8.7175, PositionStatus.AT_HUB,
+                        1L, "Main Gate", false, RECEIVED, false),
+                new ScooterLive(2L, "Cargo", ScooterStatus.MAINTENANCE, null, null, null, null, 1L, "Main Gate",
+                        false, null, false));
     }
 
     @Test
@@ -74,13 +75,16 @@ class SseServiceTest {
     }
 
     @Test
-    void scooterOutsideAHubHasNoHubName() {
+    @Tag("PT-36")
+    void movingScooterKeepsTheHubItLeft() {
         ScooterState moving = new ScooterState(new TelemetryReading(1L, Instant.parse("2026-11-24T10:00:00Z"), 87,
                 false, 15, null, 40.61, -8.716, PositionStatus.MOVING, false), RECEIVED);
         when(scooters.findById(1L)).thenReturn(Optional.of(new Scooter(1L, "Standard", 1L, ScooterStatus.IN_USE)));
         when(states.findById(1L)).thenReturn(Optional.of(moving));
-        assertThat(service.get(1L).hubName()).isNull();
-        verifyNoInteractions(hubs);
+        when(hubs.findById(1L)).thenReturn(Optional.of(mainGate));
+        assertThat(service.get(1L).hubId()).isEqualTo(1L);
+        assertThat(service.get(1L).hubName()).isEqualTo("Main Gate");
+        assertThat(service.get(1L).positionStatus()).isEqualTo(PositionStatus.MOVING);
     }
 
     @Test

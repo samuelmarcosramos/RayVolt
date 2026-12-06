@@ -30,6 +30,12 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-rayvolt}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-rayvolt}
       RAYVOLT_MQTT_URL: tcp://broker:1883
+      # Base64 key of at least 32 bytes (openssl rand -base64 32). Empty: random key per start.
+      RAYVOLT_JWT_SECRET: ${RAYVOLT_JWT_SECRET:-}
+      # First admin account, created once if both are set.
+      RAYVOLT_BOOTSTRAP_ADMIN_EMAIL: ${RAYVOLT_ADMIN_EMAIL:-}
+      RAYVOLT_BOOTSTRAP_ADMIN_PASSWORD: ${RAYVOLT_ADMIN_PASSWORD:-}
+      RAYVOLT_PROMETHEUS_URL: http://prometheus:9090
     ports:
       - "8080:8080"
     depends_on:
@@ -45,12 +51,42 @@ services:
     depends_on:
       - broker
 
-  frontend:
-    build: ./frontend
-    ports:
-      - "3000:80"
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
     depends_on:
       - backend
 
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SERVER_ROOT_URL: /grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+      - grafana
+
 volumes:
   db-data:
+  prometheus-data:
+  grafana-data:

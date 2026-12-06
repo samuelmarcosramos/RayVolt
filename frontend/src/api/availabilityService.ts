@@ -1,7 +1,4 @@
-export type Hub = {
-  id: number
-  name: string
-}
+import { requestJson } from './http'
 
 export type AvailableScooter = {
   id: number
@@ -9,12 +6,6 @@ export type AvailableScooter = {
   hubId: number
   status: string
   batteryPercent: number | null
-}
-
-function isHub(value: unknown): value is Hub {
-  return typeof value === 'object' && value !== null &&
-    'id' in value && typeof value.id === 'number' &&
-    'name' in value && typeof value.name === 'string'
 }
 
 function isScooter(value: unknown): value is AvailableScooter {
@@ -27,34 +18,14 @@ function isScooter(value: unknown): value is AvailableScooter {
     (typeof value.batteryPercent === 'number' || value.batteryPercent === null)
 }
 
-async function getJson<T>(
-  url: string,
-  signal: AbortSignal,
-  isExpectedData: (value: unknown) => value is T,
-): Promise<T> {
-  const response = await fetch(url, { signal })
-  if (!response.ok) {
-    throw new Error(`The service responded with HTTP ${response.status}.`)
-  }
-  const body: unknown = await response.json()
-  if (!isExpectedData(body)) {
-    throw new Error('The service returned an unexpected response.')
-  }
-  return body
-}
-
-export function getHubs(signal: AbortSignal): Promise<Hub[]> {
-  return getJson('/api/hubs', signal, (value): value is Hub[] =>
-    Array.isArray(value) && value.every(isHub))
-}
-
 export function getAvailableScooters(
-  hubId: string,
-  type: string,
   signal: AbortSignal,
+  filters: { hubId?: number; type?: string } = {},
 ): Promise<AvailableScooter[]> {
-  const parameters = new URLSearchParams({ hubId })
-  if (type) parameters.set('type', type)
-  return getJson(`/api/scooters/available?${parameters.toString()}`, signal, (value): value is AvailableScooter[] =>
-    Array.isArray(value) && value.every(isScooter))
+  const parameters = new URLSearchParams()
+  if (filters.hubId !== undefined) parameters.set('hubId', String(filters.hubId))
+  if (filters.type) parameters.set('type', filters.type)
+  const query = parameters.toString()
+  return requestJson(`/api/scooters/available${query ? `?${query}` : ''}`, (value): value is AvailableScooter[] =>
+    Array.isArray(value) && value.every(isScooter), { signal })
 }

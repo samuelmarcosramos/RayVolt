@@ -1,0 +1,11 @@
+{
+  "com.rayvolt.backend.model.TripTest": [
+    "PT-17"
+  ],
+  "com.rayvolt.backend.service.TripServiceTest": [
+    "PT-17"
+  ],
+  "com.rayvolt.backend.controller.TripControllerTest": [
+    "PT-17"
+  ]
+}

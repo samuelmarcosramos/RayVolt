@@ -19,6 +19,7 @@ COMMANDS_TOPIC = "rayvolt/scooters/+/commands"
 MIN_SPEED_KMH = 10
 MAX_SPEED_KMH = 20
 BATTERY_PER_100_M = 1
+HUB_RADIUS_M = 110
 
 
 def distance_m(lat1, lon1, lat2, lon2):
@@ -55,10 +56,14 @@ class Scooter:
         self.status = "MOVING"
         return None
 
-    def lock(self):
+    def lock(self, hubs=()):
         self.locked = True
         self.speed_kmh = 0
         self.destination = None
+        if self.hub_id is None:
+            near = [hub for hub in hubs if distance_m(self.lat, self.lon, hub["lat"], hub["lon"]) <= HUB_RADIUS_M]
+            if near:
+                self.hub_id = min(near, key=lambda hub: distance_m(self.lat, self.lon, hub["lat"], hub["lon"]))["id"]
         self.status = "AT_HUB" if self.hub_id is not None else "OUTSIDE_HUB"
 
     def step(self, seconds, rng=random):
@@ -164,7 +169,7 @@ class Fleet:
             elif command == "UNLOCK":
                 reason = scooter.unlock(self.hubs.values(), self.rng)
             elif command == "LOCK":
-                scooter.lock()
+                scooter.lock(self.hubs.values())
                 reason = None
             elif command == "FAULT":
                 if not scooter.fault:

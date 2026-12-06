@@ -7,6 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import com.rayvolt.backend.model.RiderCategory;
+import com.rayvolt.backend.model.TripRider;
+import com.rayvolt.backend.repository.TripRiderRepository;
+import com.rayvolt.backend.support.TestRiders;
+import static com.rayvolt.backend.support.TestTokens.rider;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,12 +21,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class ScooterAvailabilitySteps {
     @Autowired private JdbcClient jdbc;
     @Autowired private MockMvc mvc;
+    @Autowired private TripRiderRepository riders;
     private ResultActions result;
     private Long mainHub;
     private Long productionHub;
 
     @Before("@PT-14")
     void seedSyntheticFleet() {
+        jdbc.sql("DELETE FROM trip_bookings").update();
+        jdbc.sql("DELETE FROM trips").update();
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -58,15 +67,23 @@ public class ScooterAvailabilitySteps {
                 """).param("id", scooterId).param("battery", battery).param("hub", hubId).update();
     }
 
+    /** A WORKER rider under the default policy: 10% minimum battery and every scooter type. */
+    private org.springframework.test.web.servlet.request.RequestPostProcessor worker() {
+        TestRiders.ensureDefaultWorkerPolicy(jdbc);
+        TestRiders.save(jdbc, riders, new TripRider(9301L, RiderCategory.WORKER, true, null));
+        return rider("9301");
+    }
+
     @When("the user searches hub {string} without a type")
     void searchHubWithoutType(String name) throws Exception {
-        result = mvc.perform(get("/api/scooters/available").param("hubId", String.valueOf(hubId(name))));
+        result = mvc.perform(get("/api/scooters/available").with(worker())
+                .param("hubId", String.valueOf(hubId(name))));
     }
 
     @When("the user searches hub {string} for {string} scooters")
     void searchHubByType(String name, String type) throws Exception {
         Long hubId = hubId(name);
-        result = mvc.perform(get("/api/scooters/available")
+        result = mvc.perform(get("/api/scooters/available").with(worker())
                         .param("hubId", String.valueOf(hubId))
                         .param("type", type));
     }
