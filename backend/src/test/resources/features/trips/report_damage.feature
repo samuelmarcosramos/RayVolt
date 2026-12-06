@@ -4,7 +4,7 @@ Feature: Riders report damage when ending a trip
   Scenario: Rider reports damage with a description when ending a trip
     Given a rider with an active trip on scooter 1 parked at a hub
     When the rider ends the trip reporting damage "Front brake does not work"
-    Then the trip is ended
+    Then the trip is saved as ended
     And a damage report for scooter 1 is saved with the description "Front brake does not work"
 
   Scenario: Damage report without a description is rejected
