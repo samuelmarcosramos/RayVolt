@@ -21,7 +21,7 @@ class TripServiceTest {
     private final SseService sse = mock(SseService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            commands, sse, Clock.fixed(now, ZoneOffset.UTC));
+            commands, sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC));
     private Trip trip;
     private Scooter scooter;
 

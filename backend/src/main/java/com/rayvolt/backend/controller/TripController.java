@@ -1,5 +1,6 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.model.DamageReport;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.service.TripService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,9 +20,18 @@ public class TripController {
             + "The response includes endedAt, endHubId, endLat, endLon, kmRidden, overtimeMinutes, "
             + "overtimeCharge and noHubCharge in EUR. Overtime is charged per started minute after "
             + "the stored maximum duration plus five minutes; ending outside a hub adds EUR 5.00. "
-            + "The telemetry fault flag temporarily stands in for reported damage and sends the "
-            + "scooter to maintenance with TELEMETRY cause. Physical lock confirmation is asynchronous. "
-            + "Requires the authenticated rider: returns 401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
+            + "A telemetry fault sends the scooter to maintenance with TELEMETRY cause. "
+            + "The optional body {\"reportDamage\": true, \"damageDescription\": \"...\"} reports damage: "
+            + "it opens a MEDIUM priority REPAIR ticket for the scooter, which then goes to maintenance. "
+            + "No damage charge is taken and a held deposit stays on hold. Physical lock confirmation is asynchronous. "
+            + "Requires the authenticated rider: returns 400 for a damage report without a description or with more than 500 characters, "
+            + "401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
             + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
-    public Trip end(@PathVariable Long id, Principal principal) { return service.endForRider(id, RiderIdentity.requireId(principal)); }
+    public Trip end(@PathVariable Long id, Principal principal, @RequestBody(required = false) EndRequest request) {
+        Long riderId = RiderIdentity.requireId(principal);
+        if (request == null || !request.reportDamage()) return service.endForRider(id, riderId);
+        return service.endForRider(id, riderId, new DamageReport(request.damageDescription()));
+    }
+
+    public record EndRequest(boolean reportDamage, String damageDescription) { }
 }

@@ -81,10 +81,10 @@ export function useRide() {
   const start = (id: number) => act('start', async () => {
     setTrip(await api.startTrip(id)); setBooking(null); setSummary(null); setMessage('Trip started.')
   })
-  const end = () => act('end', async () => {
+  const end = (damageDescription?: string) => act('end', async () => {
     if (!trip) return
     let completed: api.Trip
-    try { completed = await api.endTrip(trip.id) }
+    try { completed = await api.endTrip(trip.id, damageDescription) }
     catch (failure) {
       // A lost response must never cause a second end or a misleading empty state.
       if (!(failure instanceof ApiError)) {
@@ -93,15 +93,16 @@ export function useRide() {
         completed = saved
       } else throw failure
     }
-    setSummary(completed); setTrip(null); setMessage('Trip ended.')
+    setSummary(completed); setTrip(null)
+    setMessage(damageDescription === undefined ? 'Trip ended.' : 'Trip ended. Damage reported, the scooter goes to repair.')
   })
   const requestStart = (id: number) => {
     if (terms?.depositRequired) setConfirmation({ kind: 'start', scooterId: id })
     else void start(id)
   }
-  const confirm = () => {
+  const confirm = (damageDescription?: string) => {
     if (confirmation?.kind === 'start') void start(confirmation.scooterId)
-    if (confirmation?.kind === 'end') void end()
+    if (confirmation?.kind === 'end') void end(damageDescription)
   }
   const bookingExpired = useCallback(() => {
     setMessage('Your booking time has elapsed. Checking availability…')
