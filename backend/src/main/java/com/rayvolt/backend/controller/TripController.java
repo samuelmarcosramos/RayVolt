@@ -29,9 +29,9 @@ public class TripController {
             + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
     public Trip end(@PathVariable Long id, Principal principal, @RequestBody(required = false) EndRequest request) {
         Long riderId = RiderIdentity.requireId(principal);
-        if (request == null || !request.reportDamage()) return service.endForRider(id, riderId);
+        if (request == null || !Boolean.TRUE.equals(request.reportDamage())) return service.endForRider(id, riderId);
         return service.endForRider(id, riderId, new DamageReport(request.damageDescription()));
     }
 
-    public record EndRequest(boolean reportDamage, String damageDescription) { }
+    public record EndRequest(Boolean reportDamage, String damageDescription) { }
 }
