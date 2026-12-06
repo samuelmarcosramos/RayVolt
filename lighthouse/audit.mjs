@@ -1,0 +1,144 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import puppeteer from 'puppeteer';
+import { startFlow } from 'lighthouse';
+import desktopConfig from 'lighthouse/core/config/desktop-config.js';
+
+const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const MIN_SCORE = Number(process.env.MIN_SCORE || 90);
+const OUT = process.env.OUT_DIR || 'reports';
+
+const config = {
+  ...desktopConfig,
+  settings: {
+    ...desktopConfig.settings,
+    onlyCategories: ['accessibility'],
+    disableStorageReset: true,
+    maxWaitForLoad: 15000,
+  },
+};
+
+async function api(path, body, token) {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(`POST ${path} failed with ${res.status}`);
+  }
+  return res.json();
+}
+
+async function get(path, token) {
+  const res = await fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) {
+    throw new Error(`GET ${path} failed with ${res.status}`);
+  }
+  return res.json();
+}
+
+async function seedFleetIfEmpty(operatorToken) {
+  if ((await get('/api/scooters', operatorToken)).length > 0) {
+    return;
+  }
+  const hubs = await get('/api/hubs', operatorToken);
+  const types = ['Standard', 'Cargo', 'Patrol'];
+  for (let i = 0; i < 8; i++) {
+    await api('/api/scooters', { type: types[i % types.length], hubId: hubs[i % hubs.length].id }, operatorToken);
+  }
+}
+
+async function createAccount(adminToken, role, riderCategory) {
+  const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const email = `lighthouse-${role.toLowerCase()}-${run}@rayvolt.test`;
+  const password = `lh-${run}`;
+  const endDate = new Date().toISOString().slice(0, 10);
+  await api('/api/users', { name: `Lighthouse ${role.toLowerCase()}`, email, password, role, endDate, riderCategory }, adminToken);
+  return { email, password };
+}
+
+async function logIn(page, account) {
+  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle2' });
+  await page.locator('input[name="email"]').fill(account.email);
+  await page.locator('input[name="password"]').fill(account.password);
+  await Promise.all([
+    page.waitForFunction(() => !location.pathname.startsWith('/login')),
+    page.locator('button[type="submit"]').click(),
+  ]);
+}
+
+async function logOut(page) {
+  await page.evaluate(() => localStorage.clear());
+}
+
+async function clickButton(page, name) {
+  await page.locator(`::-p-aria([name="${name}"][role="button"])`).click();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+}
+
+async function audit(browser, name, account, steps) {
+  const page = await browser.newPage();
+  const flow = await startFlow(page, { config, name });
+  if (account) {
+    await logIn(page, account);
+  }
+  for (const step of steps) {
+    if (step.path) {
+      await flow.navigate(`${BASE}${step.path}`, { name: step.name });
+    } else {
+      await clickButton(page, step.click);
+      await flow.snapshot({ name: step.name });
+    }
+  }
+  await logOut(page);
+  await page.close();
+  const result = await flow.createFlowResult();
+  await writeFile(`${OUT}/${name}.html`, await flow.generateReport());
+  return result.steps.map((step) => ({
+    report: name,
+    step: step.name,
+    score: Math.round((step.lhr.categories.accessibility.score ?? 0) * 100),
+  }));
+}
+
+const admin = { email: process.env.RAYVOLT_ADMIN_EMAIL, password: process.env.RAYVOLT_ADMIN_PASSWORD };
+if (!admin.email || !admin.password) {
+  throw new Error('RAYVOLT_ADMIN_EMAIL and RAYVOLT_ADMIN_PASSWORD must be set');
+}
+const { token } = await api('/api/auth/login', admin);
+const rider = await createAccount(token, 'USER', 'WORKER');
+const operator = await createAccount(token, 'OPERATOR', null);
+await seedFleetIfEmpty((await api('/api/auth/login', operator)).token);
+
+await mkdir(OUT, { recursive: true });
+const browser = await puppeteer.launch({ args: ['--no-sandbox'] });
+const scores = [
+  ...await audit(browser, 'logged-out', null, [
+    { path: '/login', name: 'Login' },
+  ]),
+  ...await audit(browser, 'rider', rider, [
+    { path: '/', name: 'Home' },
+    { path: '/availability', name: 'Find a scooter' },
+  ]),
+  ...await audit(browser, 'operator', operator, [
+    { path: '/fleet', name: 'Fleet dashboard' },
+    { click: 'Map', name: 'Fleet map view' },
+    { path: '/hubs', name: 'Hubs' },
+    { click: 'Add hub', name: 'Add hub form' },
+  ]),
+  ...await audit(browser, 'admin', admin, [
+    { path: '/metrics', name: 'Metrics' },
+    { path: '/users', name: 'Accounts' },
+  ]),
+];
+await browser.close();
+
+const failed = scores.filter((s) => s.score < MIN_SCORE);
+const table = ['| Report | Page or screen | Accessibility |', '|---|---|---|',
+  ...scores.map((s) => `| ${s.report} | ${s.step} | ${s.score}${s.score < MIN_SCORE ? ' (below ' + MIN_SCORE + ')' : ''} |`)].join('\n');
+await writeFile(`${OUT}/scores.md`, `${table}\n`);
+console.log(table);
+if (failed.length > 0) {
+  console.error(`${failed.length} page(s) below the minimum accessibility score of ${MIN_SCORE}`);
+  process.exit(1);
+}
