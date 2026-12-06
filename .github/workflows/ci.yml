@@ -183,6 +183,30 @@ jobs:
       - if: always()
         run: docker image prune -f
 
+  load-test-staging:
+    needs: deploy-staging
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: self-hosted
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: k6 SLO test against staging
+        run: |
+          mkdir -p k6-report
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            --env-file "$HOME/rayvolt/staging/.env" \
+            -e BASE_URL=http://localhost:3001 \
+            -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 -e K6_WEB_DASHBOARD_EXPORT=/out/k6-report.html \
+            -v "$PWD/load-test:/scripts:ro" -v "$PWD/k6-report:/out" \
+            grafana/k6:2.3.0 run --summary-export /out/k6-summary.json /scripts/slo.js
+      - name: Archive the k6 report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: k6-staging-report
+          path: k6-report/
+          if-no-files-found: error
+
   deploy-production:
     needs: [backend, e2e, frontend, simulator, compose, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
