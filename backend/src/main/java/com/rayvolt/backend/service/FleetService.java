@@ -22,7 +22,6 @@ import java.util.stream.Stream;
 
 @Service
 public class FleetService {
-    private static final int MINIMUM_BATTERY_PERCENT = 10;
     private static final Set<String> SCOOTER_TYPES = Set.of("standard", "cargo", "patrol");
     private static final Logger LOG = LoggerFactory.getLogger(FleetService.class);
     private final ScooterRepository scooters;
@@ -44,8 +43,12 @@ public class FleetService {
     }
 
     public List<AvailableScooter> findAvailable(Long hubId, String type) {
-        if (hubId == null || hubId <= 0) {
-            throw new BadRequestException("A positive hub ID is required");
+        return findAvailable(hubId, type, Scooter.MINIMUM_BATTERY_PERCENT);
+    }
+
+    public List<AvailableScooter> findAvailable(Long hubId, String type, int minimumBattery) {
+        if (hubId != null && hubId <= 0) {
+            throw new BadRequestException("Hub ID must be positive");
         }
         if (type != null && type.isBlank()) {
             throw new BadRequestException("Scooter type must not be blank");
@@ -54,7 +57,7 @@ public class FleetService {
         if (normalizedType != null && !SCOOTER_TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
             throw new BadRequestException("Unsupported scooter type");
         }
-        return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, MINIMUM_BATTERY_PERCENT);
+        return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, minimumBattery);
     }
 
     public Scooter get(Long id) {

@@ -61,3 +61,11 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+:root { scrollbar-color: var(--text-muted) var(--bg); scrollbar-width: thin; scrollbar-gutter: stable; }
+::-webkit-scrollbar { width: 0.65rem; height: 0.65rem; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--text-muted); border: 2px solid var(--bg); border-radius: 1rem; }
+::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+::-webkit-scrollbar-thumb:active { background: var(--primary-strong); }
+@media (forced-colors: active) { :root { scrollbar-color: auto; } }

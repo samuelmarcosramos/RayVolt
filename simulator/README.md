@@ -47,7 +47,7 @@ Sending `UNLOCK` to an unlocked scooter, or `LOCK` to a locked one, is `COMPLETE
 
 - The simulator reads the hubs first, then the fleet.
 - `UNLOCK`: the scooter rides in a straight line to a random other hub, at 10-20 km/h, using 1% battery per 100 m.
-- `LOCK`: the scooter locks where it is, also between hubs (`OUTSIDE_HUB`).
+- `LOCK`: the scooter locks where it is. Within 110 m of a hub it is `AT_HUB` at the nearest one, otherwise `OUTSIDE_HUB`.
 - A scooter locked at a hub charges 3% per minute, up to 100%. Locked outside a hub or unlocked, it does not charge.
 - With `SEED` set, two runs with the same commands give the same speeds and destinations. Without it, every run is random.
 
