@@ -145,4 +145,34 @@ class ReportDamageJourneyIT {
         org.assertj.core.api.Assertions.assertThat(scooters.findById(scooterId).orElseThrow().getStatus())
                 .isEqualTo(ScooterStatus.AVAILABLE);
     }
+
+    @Test void damageReportIsKeptAfterAFailedEndAndSentWithTheRetry(Page page) {
+        jdbc.sql("UPDATE scooter_state SET position_status = 'MOVING', hub_id = NULL WHERE scooter_id = :id")
+                .param("id", scooterId).update();
+        Locator dialog = openEndDialog(page);
+        dialog.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("Report damage")).check();
+        dialog.getByLabel("What happened?").fill("Front brake does not work");
+        confirmEnd(dialog).click();
+
+        assertThat(page.getByRole(AriaRole.ALERT)).containsText("The scooter position is still updating");
+        assertThat(dialog).not().isVisible();
+        org.assertj.core.api.Assertions.assertThat(tickets.findAll()).isEmpty();
+
+        jdbc.sql("UPDATE scooter_state SET position_status = 'AT_HUB', hub_id = :hub WHERE scooter_id = :id")
+                .param("hub", hubId).param("id", scooterId).update();
+        dialog = openEndDialog(page);
+        assertThat(dialog.getByRole(AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName("Report damage"))).isChecked();
+        assertThat(dialog.getByLabel("What happened?")).hasValue("Front brake does not work");
+        confirmEnd(dialog).click();
+
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Trip complete"))).isVisible();
+        assertThat(page.getByText("Damage reported, the scooter goes to repair.")).isVisible();
+        org.assertj.core.api.Assertions.assertThat(tickets.findAll()).singleElement().satisfies(ticket -> {
+            org.assertj.core.api.Assertions.assertThat(ticket.getScooterId()).isEqualTo(scooterId);
+            org.assertj.core.api.Assertions.assertThat(ticket.getType()).isEqualTo(MaintenanceTicketType.REPAIR);
+            org.assertj.core.api.Assertions.assertThat(ticket.getDescription()).isEqualTo("Front brake does not work");
+        });
+        org.assertj.core.api.Assertions.assertThat(scooters.findById(scooterId).orElseThrow().getStatus())
+                .isEqualTo(ScooterStatus.MAINTENANCE);
+    }
 }
