@@ -23,6 +23,11 @@ export default function RidePanel({ ride }: { ride: RideState }) {
   const feedback = useRef<HTMLDivElement>(null)
   const [reportDamage, setReportDamage] = useState(false)
   const [damage, setDamage] = useState('')
+  const [damageTripId, setDamageTripId] = useState(ride.trip?.id)
+  if (ride.trip?.id !== damageTripId) {
+    setDamageTripId(ride.trip?.id); setReportDamage(false); setDamage('')
+  }
+  const closeDialog = () => { setReportDamage(false); setDamage(''); ride.closeConfirmation() }
   const damageMissing = reportDamage && damage.trim() === ''
   const remaining = ride.booking ? Math.max(0, Math.ceil((Date.parse(ride.booking.expiresAt) - now) / 1000)) : 0
 
@@ -79,7 +84,7 @@ export default function RidePanel({ ride }: { ride: RideState }) {
     {ride.trip && <section className="ride-card" aria-labelledby="trip-title">
       <div className="ride-card-heading"><div><h2 id="trip-title" ref={tripHeading} tabIndex={-1}>Your trip</h2><p>Scooter #{ride.trip.scooterId}</p></div><div className="ride-clock"><span>Elapsed time</span><strong>{duration(elapsed)}</strong></div></div>
       {!ride.trip.unlockConfirmed && <p role="status">Unlock confirmation is pending. Refresh your ride status before trying again.</p>}
-      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed} onClick={() => { setReportDamage(false); setDamage(''); ride.requestEnd() }} pending={ride.busy === 'end'}>End trip</ActionButton>
+      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed} onClick={ride.requestEnd} pending={ride.busy === 'end'}>End trip</ActionButton>
     </section>}
     {ride.summary && <section className="ride-card" aria-labelledby="trip-summary-title">
       <h2 id="trip-summary-title" ref={summary} tabIndex={-1}>Trip complete</h2>
@@ -97,7 +102,7 @@ export default function RidePanel({ ride }: { ride: RideState }) {
       {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start.</p>}
     </div>}
     <dialog ref={dialog} className="ride-dialog" aria-labelledby="ride-confirm-title" onCancel={event => {
-      if (ride.busy) event.preventDefault(); else ride.closeConfirmation()
+      if (ride.busy) event.preventDefault(); else closeDialog()
     }}>
       <h2 id="ride-confirm-title">{ride.confirmation?.kind === 'start' ? 'Start this trip?' : 'End this trip?'}</h2>
       <p>{ride.confirmation?.kind === 'start'
@@ -116,7 +121,7 @@ export default function RidePanel({ ride }: { ride: RideState }) {
         </>}
       </div>}
       <div className="ride-actions">
-        <button ref={cancel} className="action-button" type="button" disabled={!!ride.busy} onClick={ride.closeConfirmation}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
+        <button ref={cancel} className="action-button" type="button" disabled={!!ride.busy} onClick={closeDialog}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
         <ActionButton emphasis="primary" pending={!!ride.busy} disabled={damageMissing}
           onClick={() => ride.confirm(reportDamage ? damage : undefined)}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
       </div>
