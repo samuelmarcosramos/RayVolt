@@ -1,0 +1,73 @@
+package com.rayvolt.backend.service;
+
+import com.rayvolt.backend.errors.ConflictException;
+import com.rayvolt.backend.errors.ForbiddenException;
+import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.CommandReply;
+import com.rayvolt.backend.model.PositionStatus;
+import com.rayvolt.backend.model.ScooterCommand;
+import com.rayvolt.backend.model.Trip;
+import com.rayvolt.backend.repository.ScooterStateRepository;
+import com.rayvolt.backend.repository.TripRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import java.time.Duration;
+import java.util.concurrent.CompletionException;
+
+@Service
+public class TripEndService {
+    private static final Duration POLL = Duration.ofMillis(100);
+    private final TripRepository trips;
+    private final ScooterStateRepository states;
+    private final CommandService commands;
+    private final TripService tripService;
+    private final Duration stopWait;
+
+    public TripEndService(TripRepository trips, ScooterStateRepository states, CommandService commands,
+            TripService tripService, @Value("${rayvolt.trips.stop-wait}") Duration stopWait) {
+        this.trips = trips;
+        this.states = states;
+        this.commands = commands;
+        this.tripService = tripService;
+        this.stopWait = stopWait;
+    }
+
+    public Trip endForRider(Long tripId, Long riderId) {
+        Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Trip not found"));
+        if (!trip.getRiderId().equals(riderId)) throw new ForbiddenException("Only the rider can end this trip");
+        trip.requireActive();
+        lock(trip.getScooterId());
+        waitUntilStopped(trip.getScooterId());
+        return tripService.endForRider(tripId, riderId);
+    }
+
+    private void lock(Long scooterId) {
+        CommandReply reply;
+        try {
+            reply = commands.send(scooterId, ScooterCommand.LOCK).join();
+        } catch (CompletionException exception) {
+            throw new ConflictException("The scooter did not confirm the lock");
+        }
+        if (reply.rejected()) throw new ConflictException("The scooter refused the lock: " + reply.reason());
+    }
+
+    private void waitUntilStopped(Long scooterId) {
+        long deadline = System.nanoTime() + stopWait.toNanos();
+        while (isMoving(scooterId)) {
+            if (System.nanoTime() >= deadline) {
+                throw new ConflictException("Wait for stationary telemetry before ending the trip");
+            }
+            try {
+                Thread.sleep(POLL);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new ConflictException("Wait for stationary telemetry before ending the trip");
+            }
+        }
+    }
+
+    private boolean isMoving(Long scooterId) {
+        return states.findById(scooterId).map(state -> state.getPositionStatus() == PositionStatus.MOVING)
+                .orElse(false);
+    }
+}
