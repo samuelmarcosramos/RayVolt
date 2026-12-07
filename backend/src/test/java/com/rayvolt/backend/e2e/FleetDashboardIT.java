@@ -94,9 +94,9 @@ class FleetDashboardIT {
         Locator row = openFleet(page, scooter);
         assertThat(row).containsText("Available");
 
-        page.getByLabel("Scooter").selectOption(scooter.toString());
-        page.getByLabel("Ticket type").selectOption("REPAIR");
-        page.getByLabel("Priority").selectOption("HIGH");
+        E2eSelect.choose(page, "Scooter", "#" + scooter + " ·");
+        E2eSelect.choose(page, "Ticket type", "Repair");
+        E2eSelect.choose(page, "Priority", "High · 4 hours");
         page.getByLabel("Description").fill("Synthetic brake fault");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
 
@@ -120,7 +120,7 @@ class FleetDashboardIT {
                         .setContentType("application/json")
                         .setBody("{\"detail\":\"Synthetic request rejected by backend\"}")));
 
-        page.getByLabel("Scooter").selectOption(scooter.toString());
+        E2eSelect.choose(page, "Scooter", "#" + scooter + " ·");
         page.getByLabel("Description").fill("Synthetic maintenance request");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
 
