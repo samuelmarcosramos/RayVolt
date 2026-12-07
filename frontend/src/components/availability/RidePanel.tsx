@@ -56,14 +56,17 @@ export default function RidePanel({ ride }: { ride: RideState }) {
   }, [ride.error, ride.message])
 
   const elapsed = ride.trip ? (now - Date.parse(ride.trip.startedAt)) / 1000 : 0
-  return <div className="ride-panel">
+  return <div className="ride-status">
+    {!ride.trip && ride.terms && ride.session === 'ready' && <div className="ride-terms">
+      <p>Trips up to {ride.terms.maxMinutes} minutes, plus {ride.terms.graceMinutes} minutes of grace. Overtime: {money(ride.terms.overtimeRate)} per extra minute. Outside a hub: {money(ride.terms.noHubFee)}.</p>
+      {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start.</p>}
+    </div>}
     <div className="ride-feedback" ref={feedback} tabIndex={-1}>
       {ride.error && <p role="alert" className="availability-error">{ride.error}</p>}
       {!ride.error && ride.message && <p role="status">{ride.message}</p>}
       {ride.session === 'loading' && <p role="status">Loading your ride…</p>}
       {ride.session === 'signed-out' && <p role="status">Sign in to book or start a ride.</p>}
     </div>
-    <div className="ride-refresh"><ActionButton disabled={!!ride.busy} onClick={() => { void ride.refresh(true) }}>Refresh ride</ActionButton></div>
     {ride.booking && <section className="ride-card" aria-labelledby="booking-title">
       <div className="ride-card-heading"><div><h2 id="booking-title" ref={bookingHeading} tabIndex={-1}>Your booking</h2><p>Scooter #{ride.booking.scooterId}</p></div>
         <div className="ride-clock"><span>Time left</span><strong aria-label="Time left on booking">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</strong></div></div>
@@ -74,7 +77,7 @@ export default function RidePanel({ ride }: { ride: RideState }) {
     </section>}
     {ride.trip && <section className="ride-card" aria-labelledby="trip-title">
       <div className="ride-card-heading"><div><h2 id="trip-title" ref={tripHeading} tabIndex={-1}>Your trip</h2><p>Scooter #{ride.trip.scooterId}</p></div><div className="ride-clock"><span>Elapsed time</span><strong>{duration(elapsed)}</strong></div></div>
-      {!ride.trip.unlockConfirmed && <p role="status">Unlock confirmation is pending. Refresh your ride status before trying again.</p>}
+      {!ride.trip.unlockConfirmed && <p role="status">Waiting for the scooter to confirm the unlock…</p>}
       <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed} onClick={ride.requestEnd} pending={ride.busy === 'end'}>End trip</ActionButton>
     </section>}
     {ride.summary && <section className="ride-card" aria-labelledby="trip-summary-title">
@@ -88,10 +91,6 @@ export default function RidePanel({ ride }: { ride: RideState }) {
         <div className="ride-total"><dt>Total charges</dt><dd>{money((ride.summary.overtimeCharge ?? 0) + (ride.summary.noHubCharge ?? 0))}</dd></div>
       </dl>
     </section>}
-    {!ride.trip && ride.terms && ride.session === 'ready' && <div className="ride-terms">
-      <p>Trips up to {ride.terms.maxMinutes} minutes, plus {ride.terms.graceMinutes} minutes of grace. Overtime: {money(ride.terms.overtimeRate)} per extra minute. Outside a hub: {money(ride.terms.noHubFee)}.</p>
-      {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start.</p>}
-    </div>}
     <dialog ref={dialog} className="ride-dialog" aria-labelledby="ride-confirm-title" onCancel={event => {
       if (ride.busy) event.preventDefault(); else ride.closeConfirmation()
     }}>
