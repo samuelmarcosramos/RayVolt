@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import type { Role } from '../../api/authService'
 import { changeRole, createAccount, listAccounts, RIDER_CATEGORY_LABELS, ROLE_LABELS } from '../../api/userService'
 import type { Account, RiderCategory } from '../../api/userService'
+import { formProblem } from '../../utils/formCheck'
+import Select from '../reusable/Select'
 import './UsersPage.css'
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
@@ -19,6 +21,7 @@ export default function UsersPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [newRole, setNewRole] = useState<Role>('USER')
+  const [newCategory, setNewCategory] = useState<RiderCategory>('WORKER')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -49,6 +52,12 @@ export default function UsersPage() {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
+    const problem = formProblem(form)
+    if (problem) {
+      setMessage('')
+      setError(problem)
+      return
+    }
     const data = new FormData(form)
     const endDate = String(data.get('endDate') ?? '')
     const created = await run(() => createAccount({
@@ -57,11 +66,12 @@ export default function UsersPage() {
       password: String(data.get('password')),
       role: newRole,
       endDate: endDate || null,
-      riderCategory: newRole === 'USER' ? data.get('riderCategory') as RiderCategory : null,
+      riderCategory: newRole === 'USER' ? newCategory : null,
     }), 'Account created.')
     if (created) {
       form.reset()
       setNewRole('USER')
+      setNewCategory('WORKER')
     }
   }
 
@@ -72,19 +82,16 @@ export default function UsersPage() {
     {message && <p role="status">{message}</p>}
 
     <h2>Create an account</h2>
-    <form className="users-form" onSubmit={create}>
+    <form className="users-form" onSubmit={create} noValidate>
       <label>Name<input name="name" required maxLength={120} /></label>
       <label>Email<input name="email" type="email" required maxLength={254} autoComplete="off" /></label>
       <label>Initial password<input name="password" type="password" required minLength={8} maxLength={72}
         autoComplete="new-password" /></label>
-      <label>Role<select name="role" aria-label="Role" required value={newRole}
-        onChange={event => setNewRole(event.target.value as Role)}>
-        {ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-      </select></label>
-      {newRole === 'USER' && <label>Rider category<select name="riderCategory" aria-label="Rider category" required
-        defaultValue="WORKER">
-        {RIDER_CATEGORIES.map(category => <option key={category} value={category}>{RIDER_CATEGORY_LABELS[category]}</option>)}
-      </select></label>}
+      <label>Role<Select label="Role" value={newRole} onChange={value => setNewRole(value as Role)}
+        options={ROLES.map(role => ({ value: role, label: ROLE_LABELS[role] }))} /></label>
+      {newRole === 'USER' && <label>Rider category<Select label="Rider category" value={newCategory}
+        onChange={value => setNewCategory(value as RiderCategory)}
+        options={RIDER_CATEGORIES.map(category => ({ value: category, label: RIDER_CATEGORY_LABELS[category] }))} /></label>}
       <label>End date (optional)<input name="endDate" type="date" /></label>
       <div><button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Create account'}</button></div>
     </form>
@@ -98,11 +105,10 @@ export default function UsersPage() {
         {account.endDate && <small>Ends {account.endDate}</small>}
       </div>
       <label>Role
-        <select aria-label={`Role for ${account.email}`} value={account.role} disabled={saving}
-          onChange={event => run(() => changeRole(account.id, event.target.value as Role),
-            `Role of ${account.name} changed. It applies at their next login.`)}>
-          {ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-        </select>
+        <Select label={`Role for ${account.email}`} value={account.role} disabled={saving}
+          onChange={value => run(() => changeRole(account.id, value as Role),
+            `Role of ${account.name} changed. It applies at their next login.`)}
+          options={ROLES.map(role => ({ value: role, label: ROLE_LABELS[role] }))} />
       </label>
     </li>)}</ul>
   </section>

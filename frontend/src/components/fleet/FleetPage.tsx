@@ -6,6 +6,8 @@ import {
   type MaintenanceTicketType,
 } from '../../api/maintenanceTicketService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
+import ActionButton from '../reusable/ActionButton'
+import Select from '../reusable/Select'
 import SiteMap, { type MapHub, type MapScooter } from '../reusable/SiteMap'
 import StatCard from '../reusable/StatCard'
 import HubCards from './HubCards'
@@ -21,6 +23,7 @@ import {
   upsert,
   where,
 } from '../../utils/fleet'
+import { formProblem } from '../../utils/formCheck'
 import './Fleet.css'
 
 type Connection = 'connecting' | 'live' | 'reconnecting'
@@ -136,6 +139,11 @@ function FleetPage() {
     event.preventDefault()
     setTicketError(null)
     setTicketSuccess(null)
+    const problem = ticketScooterId ? formProblem(event.currentTarget) : 'Choose the scooter.'
+    if (problem) {
+      setTicketError(problem)
+      return
+    }
     setTicketSubmitting(true)
     try {
       const ticket = await createMaintenanceTicket({
@@ -185,48 +193,48 @@ function FleetPage() {
 
       <section className="maintenance-ticket-panel" aria-labelledby="maintenance-ticket-title">
         <h2 id="maintenance-ticket-title">Create maintenance ticket</h2>
-        <form className="maintenance-ticket-form" onSubmit={submitMaintenanceTicket}>
+        <form className="maintenance-ticket-form" onSubmit={submitMaintenanceTicket} noValidate>
           <label>
             Scooter
-            <select
-              required
+            <Select
+              label="Scooter"
+              placeholder="Select a scooter"
               value={ticketScooterId}
-              onChange={(event) => setTicketScooterId(event.target.value)}
-            >
-              <option value="">Select a scooter</option>
-              {scooters.map((scooter) => (
-                <option key={scooter.scooterId} value={scooter.scooterId}>
-                  #{scooter.scooterId} · {scooter.type} · {STATUS_LABELS[scooter.status]}
-                </option>
-              ))}
-            </select>
+              onChange={setTicketScooterId}
+              options={scooters.map((scooter) => ({
+                value: String(scooter.scooterId),
+                label: `#${scooter.scooterId} · ${scooter.type} · ${STATUS_LABELS[scooter.status]}`,
+              }))}
+            />
           </label>
           <label>
             Ticket type
-            <select
+            <Select
+              label="Ticket type"
               value={ticketType}
-              onChange={(event) => {
-                const value = event.target.value
+              onChange={(value) => {
                 if (value === 'REPAIR' || value === 'BATTERY_SWAP') setTicketType(value)
               }}
-            >
-              <option value="REPAIR">Repair</option>
-              <option value="BATTERY_SWAP">Battery swap</option>
-            </select>
+              options={[
+                { value: 'REPAIR', label: 'Repair' },
+                { value: 'BATTERY_SWAP', label: 'Battery swap' },
+              ]}
+            />
           </label>
           <label>
             Priority
-            <select
+            <Select
+              label="Priority"
               value={ticketPriority}
-              onChange={(event) => {
-                const value = event.target.value
+              onChange={(value) => {
                 if (value === 'HIGH' || value === 'MEDIUM' || value === 'LOW') setTicketPriority(value)
               }}
-            >
-              <option value="HIGH">High · 4 hours</option>
-              <option value="MEDIUM">Medium · 24 hours</option>
-              <option value="LOW">Low · 72 hours</option>
-            </select>
+              options={[
+                { value: 'HIGH', label: 'High · 4 hours' },
+                { value: 'MEDIUM', label: 'Medium · 24 hours' },
+                { value: 'LOW', label: 'Low · 72 hours' },
+              ]}
+            />
           </label>
           <label className="maintenance-ticket-description">
             Description
@@ -237,9 +245,9 @@ function FleetPage() {
               rows={3}
             />
           </label>
-          <button type="submit" className="filter" disabled={ticketSubmitting || scooters.length === 0}>
+          <ActionButton type="submit" emphasis="primary" pending={ticketSubmitting} disabled={scooters.length === 0}>
             {ticketSubmitting ? 'Creating…' : 'Create ticket'}
-          </button>
+          </ActionButton>
         </form>
         {ticketError && <p className="error-message" role="alert">{ticketError}</p>}
         {ticketSuccess && <p role="status">{ticketSuccess}</p>}

@@ -175,3 +175,21 @@ h1 {
   }
 }
 
+.app {
+  accent-color: var(--primary);
+}
+
+.app input[type='number'] {
+  appearance: textfield;
+}
+
+.app input[type='number']::-webkit-inner-spin-button,
+.app input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.app input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.7;
+}
