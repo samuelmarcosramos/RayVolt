@@ -156,12 +156,26 @@ abstract class FleetRepositoryContract {
                 .satisfies(scooter -> assertThat(scooter.batteryPercent()).isNull());
     }
 
+    @Test
+    @Tag("PT-14")
+    void scooterLeftOutsideAHubIsNotAvailableAtItsLastHub() {
+        Scooter parked = service.add("Standard", hub);
+        Scooter outside = service.add("Standard", hub);
+        addTelemetry(parked, 80);
+        addTelemetry(outside, 80);
+        jdbc.sql("UPDATE scooter_state SET position_status = 'OUTSIDE_HUB', hub_id = NULL WHERE scooter_id = :id")
+                .param("id", outside.getId()).update();
+
+        assertThat(service.findAvailable(hub, null))
+                .extracting(AvailableScooter::id).containsExactly(parked.getId());
+    }
+
     private void addTelemetry(Scooter scooter, int battery) {
         jdbc.sql("""
                 INSERT INTO scooter_state
                     (scooter_id, reading_at, received_at, battery, locked, speed_kmh, hub_id, lat, lon,
                      position_status, fault, odometer_km)
-                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, :battery, false, 0, :hub, 0, 0,
+                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, :battery, true, 0, :hub, 0, 0,
                         'AT_HUB', false, 0)
                 """)
                 .param("id", scooter.getId()).param("battery", battery).param("hub", scooter.getHubId()).update();
