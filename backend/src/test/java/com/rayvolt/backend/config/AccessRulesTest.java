@@ -41,6 +41,7 @@ class AccessRulesTest {
     @MockitoBean HubService hubs;
     @MockitoBean FleetService fleet;
     @MockitoBean TripService trips;
+    @MockitoBean TripEndService tripEnds;
     @MockitoBean SseService sse;
     @MockitoBean RiderPolicyService riderPolicies;
     @MockitoBean PaymentGateway payments;
