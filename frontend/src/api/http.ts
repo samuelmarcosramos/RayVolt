@@ -25,7 +25,6 @@ function friendlyMessage(status: number, detail: string): string {
   if (status === 401) return 'Sign in to book or start a ride.'
   if (detail.includes('SCOOTER_FAULT')) return 'The scooter reported a fault. Choose another scooter.'
   if (detail.includes('NO_BATTERY')) return 'The scooter battery is empty. Choose another scooter.'
-  if (detail.includes('stationary telemetry')) return 'The scooter position is still updating. Wait a moment and try again.'
   return detail || `The service responded with HTTP ${status}.`
 }
 
