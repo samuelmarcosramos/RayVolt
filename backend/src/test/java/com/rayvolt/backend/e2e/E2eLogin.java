@@ -19,9 +19,13 @@ final class E2eLogin {
 
     static String account(UserAccountRepository users, PasswordEncoder passwords, String email, Role role,
             LocalDate endDate) {
+        return account(users, passwords, email, "E2E " + role.name().toLowerCase(Locale.ROOT), role, endDate);
+    }
+
+    static String account(UserAccountRepository users, PasswordEncoder passwords, String email, String name, Role role,
+            LocalDate endDate) {
         users.findByEmail(email).ifPresent(users::delete);
-        users.save(new UserAccount("E2E " + role.name().toLowerCase(Locale.ROOT), email,
-                passwords.encode(PASSWORD), role, endDate));
+        users.save(new UserAccount(name, email, passwords.encode(PASSWORD), role, endDate));
         return email;
     }
 

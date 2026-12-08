@@ -2,5 +2,5 @@
   "*MaintenanceTicket*": ["PT-38"],
   "com.rayvolt.backend.service.MaintenanceTicketServiceTest": ["PT-39"],
   "com.rayvolt.backend.controller.MaintenanceTicketControllerTest": ["PT-39"],
-  "com.rayvolt.backend.e2e.FleetDashboardIT": ["PT-39"]
+  "*TicketAssignmentIT*": ["PT-39"]
 }

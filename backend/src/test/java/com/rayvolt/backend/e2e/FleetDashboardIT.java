@@ -110,77 +110,6 @@ class FleetDashboardIT {
     }
 
     @Test
-    @Tag("PT-39")
-    void operatorAssignsAndReassignsOpenTicketOnlyToTechnicians(Page page) {
-        Long scooter = addScooterAtMainGate();
-        addUserAccount("pt39-operator@e2e.valdren.example", Role.OPERATOR);
-        Long firstTechnician = addUserAccount("pt39-technician-a@e2e.valdren.example", Role.TECHNICIAN);
-        Long secondTechnician = addUserAccount("pt39-technician-b@e2e.valdren.example", Role.TECHNICIAN);
-        Locator row = openFleet(page, scooter);
-
-        page.getByLabel("Scooter").selectOption(scooter.toString());
-        page.getByLabel("Ticket type").selectOption("REPAIR");
-        page.getByLabel("Priority").selectOption("HIGH");
-        page.getByLabel("Description").fill("Synthetic brake fault");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
-
-        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
-        Long ticketId = jdbc.sql("""
-                SELECT id FROM maintenance_tickets WHERE scooter_id = :scooterId
-                """).param("scooterId", scooter).query(Long.class).single();
-        Locator technician = page.getByLabel("Technician for ticket #" + ticketId);
-        assertThat(technician.locator("option")).hasCount(3);
-        Assertions.assertThat(technician.locator("option").allInnerTexts())
-                .doesNotContain("Synthetic Operator");
-
-        technician.selectOption(firstTechnician.toString());
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
-        assertThat(page.locator(".maintenance-ticket-assignment"))
-                .containsText("Assigned to Synthetic Technician A");
-
-        technician.selectOption(secondTechnician.toString());
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
-        assertThat(page.locator(".maintenance-ticket-assignment"))
-                .containsText("Assigned to Synthetic Technician B");
-        Assertions.assertThat(jdbc.sql("""
-                SELECT assigned_technician_id FROM maintenance_tickets WHERE id = :ticketId
-                """).param("ticketId", ticketId).query(Long.class).single())
-                .as("An open ticket can be reassigned to another technician")
-                .isEqualTo(secondTechnician);
-        assertThat(row).containsText("Maintenance");
-    }
-
-    @Test
-    @Tag("PT-39")
-    void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
-        Long scooter = addScooterAtMainGate();
-        Long technicianId = addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN);
-        openFleet(page, scooter);
-
-        page.getByLabel("Scooter").selectOption(scooter.toString());
-        page.getByLabel("Description").fill("Synthetic maintenance issue");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
-
-        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
-        Long ticketId = jdbc.sql("""
-                SELECT id FROM maintenance_tickets WHERE scooter_id = :scooterId
-                """).param("scooterId", scooter).query(Long.class).single();
-        page.route("**/api/maintenance-tickets/*/assignee", route -> route.fulfill(
-                new Route.FulfillOptions()
-                        .setStatus(409)
-                        .setContentType("application/json")
-                        .setBody("{\"detail\":\"Synthetic assignment rejected by backend\"}")));
-
-        page.getByLabel("Technician for ticket #" + ticketId).selectOption(technicianId.toString());
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
-
-        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Synthetic assignment rejected by backend");
-    }
-
-    @Test
     @Tag("PT-38")
     void operatorSeesBackendDetailWhenTicketCreationFails(Page page) {
         Long scooter = addScooterAtMainGate();
@@ -378,11 +307,6 @@ class FleetDashboardIT {
     private Long addScooter(String type, long hubId, String status) {
         jdbc.sql("INSERT INTO scooters (type, hub_id, status) VALUES (?, ?, ?)").params(type, hubId, status).update();
         return jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
-    }
-
-    private Long addUserAccount(String email, Role role) {
-        E2eLogin.account(users, passwords, email, role, null);
-        return users.findByEmail(email).orElseThrow().getId();
     }
 
     private Locator openFleet(Page page, Long scooter) {
