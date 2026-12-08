@@ -9,6 +9,7 @@ import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.service.MaintenanceTicketService;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.Mockito.*;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -96,5 +99,44 @@ class MaintenanceTicketControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", not("Request body is missing or malformed.")));
         verifyNoInteractions(service);
+    }
+
+    @Test
+    @Tag("PT-39")
+    void listsOpenTicketsAndTechnicianOptions() throws Exception {
+        when(service.openTickets()).thenReturn(List.of());
+        when(service.technicians()).thenReturn(
+                List.of(new MaintenanceTicketService.TechnicianOption(31L, "Tech One")));
+
+        mvc.perform(get("/api/maintenance-tickets/open"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+        mvc.perform(get("/api/maintenance-tickets/technicians"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(31))
+                .andExpect(jsonPath("$[0].displayName").value("Tech One"));
+    }
+
+    @Test
+    @Tag("PT-39")
+    void assignsOpenTicketToTechnician() throws Exception {
+        MaintenanceTicket ticket = new MaintenanceTicket(11L, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+                MaintenanceTicketPriority.HIGH, Instant.parse("2026-12-02T10:00:00Z"));
+        ticket.assignToTechnician(31L);
+        when(service.assign(11L, 31L)).thenReturn(ticket);
+
+        mvc.perform(patch("/api/maintenance-tickets/11/assignee").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":31}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedTechnicianId").value(31));
+
+        mvc.perform(patch("/api/maintenance-tickets/11/assignee").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"technicianId":0}
+                                """))
+                .andExpect(status().isBadRequest());
+        verify(service, times(1)).assign(11L, 31L);
     }
 }

@@ -16,6 +16,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     List<UserAccount> findAllByOrderByNameAscIdAsc();
 
+    List<UserAccount> findByRoleOrderByNameAscIdAsc(Role role);
+
     long countByRole(Role role);
 
     /** Locks every admin row, so two demotions cannot both pass the last-admin check. */
