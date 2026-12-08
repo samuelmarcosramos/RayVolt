@@ -26,7 +26,7 @@ export function rolesFor(path: string): Role[] {
 const HOME_BY_ROLE: Record<Role, string> = {
   USER: '/availability',
   OPERATOR: '/fleet',
-  TECHNICIAN: '/fleet',
+  TECHNICIAN: '/technician/tickets',
   CLIENT_MANAGER: '/fleet',
   ADMIN: '/users',
 }

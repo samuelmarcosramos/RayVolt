@@ -3,5 +3,7 @@
   "com.rayvolt.backend.service.MaintenanceTicketServiceTest": ["PT-39", "PT-40", "PT-41"],
   "com.rayvolt.backend.controller.MaintenanceTicketControllerTest": ["PT-39", "PT-40", "PT-41"],
   "com.rayvolt.backend.acceptance.MaintenanceTicketAcceptanceIT": ["PT-40", "PT-41"],
-  "com.rayvolt.backend.e2e.FleetDashboardIT": ["PT-39", "PT-40", "PT-41"]
+  "*TicketAssignmentIT*": ["PT-39"],
+  "*TechnicianQueueIT*": ["PT-40"],
+  "*TicketClosingIT*": ["PT-41"]
 }
