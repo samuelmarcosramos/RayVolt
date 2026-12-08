@@ -4,8 +4,7 @@ import com.rayvolt.backend.errors.UnauthorizedException;
 import java.security.Principal;
 
 final class UserIdentity {
-    private UserIdentity() {
-    }
+    private UserIdentity() { }
 
     static Long requireId(Principal principal) {
         if (principal == null) {
@@ -13,12 +12,10 @@ final class UserIdentity {
         }
         try {
             Long id = Long.valueOf(principal.getName());
-            if (id > 0) {
-                return id;
-            }
+            if (id <= 0) throw new NumberFormatException();
+            return id;
         } catch (NumberFormatException exception) {
             throw new UnauthorizedException("Authenticated principal must identify a user account");
         }
-        throw new UnauthorizedException("Authenticated principal must identify a user account");
     }
 }
