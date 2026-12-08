@@ -1,5 +1,8 @@
 {
   "com.rayvolt.backend.e2e.LateTicketsAcceptanceIT": [
     "PT-43"
+  ],
+  "*OpenTickets*": [
+    "PT-43"
   ]
 }
