@@ -2,7 +2,13 @@
   "com.rayvolt.backend.e2e.LateTicketsAcceptanceIT": [
     "PT-43"
   ],
-  "*OpenTickets*": [
+  "com.rayvolt.backend.service.OpenTicketsServiceTest": [
+    "PT-43"
+  ],
+  "com.rayvolt.backend.repository.PostgresOpenTicketsRepositoryIT": [
+    "PT-43"
+  ],
+  "com.rayvolt.backend.e2e.OpenTicketsAssignFormIT": [
     "PT-43"
   ]
 }

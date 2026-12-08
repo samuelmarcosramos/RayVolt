@@ -157,6 +157,7 @@ public class LateTicketsSteps {
 
     @Then("the {string} box shows {int}")
     public void boxShows(String label, int value) {
+        assertThat(page.getByRole(AriaRole.ARTICLE)).hasCount(ticketOfScooter.size());
         assertThat(page.locator("dt:text-is('" + label + "') + dd")).hasText(String.valueOf(value));
     }
 
