@@ -1,6 +1,8 @@
 {
   "*MaintenanceTicket*": ["PT-38"],
-  "com.rayvolt.backend.service.MaintenanceTicketServiceTest": ["PT-39"],
-  "com.rayvolt.backend.controller.MaintenanceTicketControllerTest": ["PT-39"],
-  "*TicketAssignmentIT*": ["PT-39"]
+  "com.rayvolt.backend.service.MaintenanceTicketServiceTest": ["PT-39", "PT-40"],
+  "com.rayvolt.backend.controller.MaintenanceTicketControllerTest": ["PT-39", "PT-40"],
+  "com.rayvolt.backend.acceptance.MaintenanceTicketAcceptanceIT": ["PT-40"],
+  "*TicketAssignmentIT*": ["PT-39"],
+  "*TechnicianQueueIT*": ["PT-40"]
 }

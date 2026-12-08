@@ -6,6 +6,7 @@ import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
+import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.service.MaintenanceTicketService;
 import java.time.Instant;
@@ -17,6 +18,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.mockito.Mockito.*;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -138,5 +142,39 @@ class MaintenanceTicketControllerTest {
                                 """))
                 .andExpect(status().isBadRequest());
         verify(service, times(1)).assign(11L, 31L);
+    }
+
+    @Test
+    @Tag("PT-40")
+    void technicianCanListAndStartOnlyWithAnIdentity() throws Exception {
+        when(service.assignedTickets(31L)).thenReturn(List.of(
+                new MaintenanceTicketService.TechnicianTicket(11L, 7L, "Standard", "Main Gate",
+                        MaintenanceTicketType.REPAIR, MaintenanceTicketPriority.HIGH,
+                        Instant.parse("2026-12-02T14:00:00Z"),
+                        MaintenanceTicketStatus.OPEN, "Brake fault", 31L)));
+        MaintenanceTicket inProgress = new MaintenanceTicket(11L, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
+                MaintenanceTicketPriority.HIGH, Instant.parse("2026-12-02T10:00:00Z"));
+        inProgress.assignToTechnician(31L);
+        inProgress.startWork();
+        when(service.startWork(11L, 31L)).thenReturn(inProgress);
+
+        mvc.perform(get("/api/maintenance-tickets/assigned")
+                        .with(jwt().jwt(token -> token.subject("31"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_TECHNICIAN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].scooterId").value(7))
+                .andExpect(jsonPath("$[0].hubName").value("Main Gate"))
+                .andExpect(jsonPath("$[0].type").value("REPAIR"))
+                .andExpect(jsonPath("$[0].priority").value("HIGH"))
+                .andExpect(jsonPath("$[0].status").value("OPEN"));
+        mvc.perform(patch("/api/maintenance-tickets/11/start")
+                        .with(jwt().jwt(token -> token.subject("31"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_TECHNICIAN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        mvc.perform(get("/api/maintenance-tickets/assigned").with(anonymous()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/maintenance-tickets/11/start").with(anonymous()))
+                .andExpect(status().isUnauthorized());
     }
 }

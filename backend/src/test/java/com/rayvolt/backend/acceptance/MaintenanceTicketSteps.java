@@ -2,6 +2,7 @@ package com.rayvolt.backend.acceptance;
 
 import com.rayvolt.backend.support.TestRiders;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
+import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.RiderCategory;
@@ -23,6 +24,7 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import static com.rayvolt.backend.support.TestTokens.operator;
+import static com.rayvolt.backend.support.TestTokens.technician;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,15 +50,20 @@ public class MaintenanceTicketSteps {
     @Autowired private TelemetryService telemetry;
 
     private Long scooterId;
+    private Long otherScooterId;
     private Long tripId;
     private Long hubId;
+    private Long firstTechnicianId;
+    private Long secondTechnicianId;
     private JsonNode createdTicket;
+    private JsonNode assignedTickets;
 
     @Before("@PT-38")
     public void cleanDatabase() {
         jdbc.sql("DELETE FROM trip_bookings").update();
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
+        jdbc.sql("DELETE FROM users WHERE email LIKE 'synthetic.maintenance.%@test.valdren.example'").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -68,6 +75,9 @@ public class MaintenanceTicketSteps {
         Scooter scooter = fleet.add("Standard", hubId);
         scooterId = scooter.getId();
         tripId = null;
+        otherScooterId = null;
+        firstTechnicianId = null;
+        secondTechnicianId = null;
         ScooterStatus status = ScooterStatus.valueOf(state);
         if (status != ScooterStatus.AVAILABLE) {
             fleet.changeStatus(scooterId, status, StateChangeCause.USER);
@@ -101,6 +111,97 @@ public class MaintenanceTicketSteps {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         createdTicket = objectMapper.readTree(response);
+    }
+
+    @Given("staff accounts exist for ticket assignment")
+    public void staffAccountsExistForAssignment() {
+        firstTechnicianId = insertTechnician("Synthetic Technician A",
+                "synthetic.maintenance.a@test.valdren.example");
+        secondTechnicianId = insertTechnician("Synthetic Technician B",
+                "synthetic.maintenance.b@test.valdren.example");
+    }
+
+    @Given("another scooter is available")
+    public void anotherScooterIsAvailable() {
+        otherScooterId = fleet.add("Cargo", hubId).getId();
+    }
+
+    @When("the operator assigns the latest ticket to the first technician")
+    public void assignLatestTicketToFirstTechnician() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/api/maintenance-tickets/" + createdTicket.path("id").asLong() + "/assignee")
+                        .with(operator())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AssignTicketRequest(firstTechnicianId))))
+                .andExpect(status().isOk());
+    }
+
+    @When("the operator creates an earlier ticket on the other scooter")
+    public void createEarlierTicketOnOtherScooter() throws Exception {
+        String request = objectMapper.writeValueAsString(new TicketRequest(otherScooterId,
+                MaintenanceTicketType.REPAIR, "Synthetic urgent issue", MaintenanceTicketPriority.HIGH));
+        String response = mvc.perform(post("/api/maintenance-tickets")
+                        .with(operator())
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        createdTicket = objectMapper.readTree(response);
+    }
+
+    @Then("the first technician sees only their tickets ordered by SLA deadline")
+    public void verifyAssignedTicketsAreSortedAndIncludeScooterDetails() throws Exception {
+        var result = mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                .get("/api/maintenance-tickets/assigned")
+                                .with(technician(firstTechnicianId.toString())))
+                .andExpect(status().isOk())
+                .andReturn();
+        assignedTickets = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(assignedTickets.size()).isEqualTo(2);
+        assertThat(assignedTickets.get(0).path("priority").asText()).isEqualTo("HIGH");
+        assertThat(assignedTickets.get(0).path("scooterType").asText()).isEqualTo("Cargo");
+        assertThat(assignedTickets.get(0).path("hubName").asText()).isEqualTo("Main Gate");
+        assertThat(assignedTickets.get(0).path("type").asText()).isEqualTo("REPAIR");
+        assertThat(Instant.parse(assignedTickets.get(0).path("slaDeadline").asText()))
+                .isBefore(Instant.parse(assignedTickets.get(1).path("slaDeadline").asText()));
+    }
+
+    @Then("the second technician sees no assigned tickets")
+    public void secondTechnicianHasNoAssignedTickets() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/maintenance-tickets/assigned")
+                        .with(technician(secondTechnicianId.toString())))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .json("[]"));
+    }
+
+    @When("the first technician starts their earliest ticket")
+    public void firstTechnicianStartsEarliestTicket() throws Exception {
+        Long ticketId = assignedTickets.get(0).path("id").asLong();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance-tickets/" + ticketId + "/start")
+                        .with(technician(firstTechnicianId.toString())))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.status").value("IN_PROGRESS"));
+    }
+
+    @Then("the earliest ticket is IN_PROGRESS")
+    public void earliestTicketIsInProgress() {
+        Long ticketId = assignedTickets.get(0).path("id").asLong();
+        String status = jdbc.sql("SELECT status FROM maintenance_tickets WHERE id = :ticketId")
+                .param("ticketId", ticketId).query(String.class).single();
+        assertThat(status).isEqualTo(MaintenanceTicketStatus.IN_PROGRESS.name());
+    }
+
+    @Then("the second technician cannot start the earliest ticket")
+    public void secondTechnicianCannotStartEarliestTicket() throws Exception {
+        Long ticketId = assignedTickets.get(0).path("id").asLong();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance-tickets/" + ticketId + "/start")
+                        .with(technician(secondTechnicianId.toString())))
+                .andExpect(status().isForbidden());
     }
 
     @Then("the ticket is open with SLA deadline {string} and the scooter is in {word} state")
@@ -138,5 +239,19 @@ public class MaintenanceTicketSteps {
 
     private record TicketRequest(Long scooterId, MaintenanceTicketType type, String description,
             MaintenanceTicketPriority priority) {
+    }
+
+    private record AssignTicketRequest(Long technicianId) {
+    }
+
+    private Long insertTechnician(String name, String email) {
+        return jdbc.sql("""
+                INSERT INTO users (name, email, password_hash, role)
+                VALUES (:name, :email, 'unused-test-hash', 'TECHNICIAN')
+                RETURNING id
+                """)
+                .param("name", name)
+                .param("email", email)
+                .query(Long.class).single();
     }
 }

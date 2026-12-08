@@ -23,5 +23,5 @@ public class TripController {
             + "scooter to maintenance with TELEMETRY cause. Physical lock confirmation is asynchronous. "
             + "Requires the authenticated rider: returns 401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
             + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
-    public Trip end(@PathVariable Long id, Principal principal) { return service.endForRider(id, RiderIdentity.requireId(principal)); }
+    public Trip end(@PathVariable Long id, Principal principal) { return service.endForRider(id, UserIdentity.requireId(principal)); }
 }
