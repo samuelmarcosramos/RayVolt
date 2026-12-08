@@ -3,8 +3,8 @@ package com.rayvolt.backend.controller;
 import com.rayvolt.backend.errors.UnauthorizedException;
 import java.security.Principal;
 
-final class RiderIdentity {
-    private RiderIdentity() { }
+final class UserIdentity {
+    private UserIdentity() { }
 
     static Long requireId(Principal principal) {
         if (principal == null) {
@@ -15,7 +15,7 @@ final class RiderIdentity {
             if (id <= 0) throw new NumberFormatException();
             return id;
         } catch (NumberFormatException exception) {
-            throw new UnauthorizedException("Authenticated principal must identify a rider");
+            throw new UnauthorizedException("Authenticated principal must identify a user account");
         }
     }
 }

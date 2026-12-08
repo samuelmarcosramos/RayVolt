@@ -291,7 +291,7 @@ class FleetDashboardIT {
     private void openFleetPage(Page page) {
         E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
+        assertThat(page.getByText("Live", new Page.GetByTextOptions().setExact(true))).isVisible();
     }
 
     private Locator hubCard(Page page, String hub) {
@@ -312,7 +312,7 @@ class FleetDashboardIT {
     private Locator openFleet(Page page, Long scooter) {
         E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Live");
+        assertThat(page.getByText("Live", new Page.GetByTextOptions().setExact(true))).isVisible();
         return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText("#" + scooter));
     }
 
