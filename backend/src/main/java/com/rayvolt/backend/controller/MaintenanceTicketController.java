@@ -5,6 +5,7 @@ import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.service.MaintenanceTicketService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/maintenance-tickets")
-// TODO: enforce operator authorization when Users is integrated.
+@SecurityRequirement(name = "bearer")
 public class MaintenanceTicketController {
     private final MaintenanceTicketService service;
 

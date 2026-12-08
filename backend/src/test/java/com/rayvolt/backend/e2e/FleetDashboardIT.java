@@ -66,7 +66,6 @@ class FleetDashboardIT {
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
-        jdbc.sql("DELETE FROM staff_accounts").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
@@ -114,9 +113,9 @@ class FleetDashboardIT {
     @Tag("PT-39")
     void operatorAssignsAndReassignsOpenTicketOnlyToTechnicians(Page page) {
         Long scooter = addScooterAtMainGate();
-        addStaffAccount("Synthetic Operator", "OPERATOR");
-        Long firstTechnician = addStaffAccount("Synthetic Technician A", "TECHNICIAN");
-        Long secondTechnician = addStaffAccount("Synthetic Technician B", "TECHNICIAN");
+        addUserAccount("pt39-operator@e2e.valdren.example", Role.OPERATOR);
+        Long firstTechnician = addUserAccount("pt39-technician-a@e2e.valdren.example", Role.TECHNICIAN);
+        Long secondTechnician = addUserAccount("pt39-technician-b@e2e.valdren.example", Role.TECHNICIAN);
         Locator row = openFleet(page, scooter);
 
         page.getByLabel("Scooter").selectOption(scooter.toString());
@@ -157,7 +156,7 @@ class FleetDashboardIT {
     @Tag("PT-39")
     void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
         Long scooter = addScooterAtMainGate();
-        Long technicianId = addStaffAccount("Synthetic Technician", "TECHNICIAN");
+        Long technicianId = addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN);
         openFleet(page, scooter);
 
         page.getByLabel("Scooter").selectOption(scooter.toString());
@@ -381,9 +380,9 @@ class FleetDashboardIT {
         return jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
     }
 
-    private Long addStaffAccount(String name, String role) {
-        jdbc.sql("INSERT INTO staff_accounts (display_name, role) VALUES (?, ?)").params(name, role).update();
-        return jdbc.sql("SELECT max(id) FROM staff_accounts").query(Long.class).single();
+    private Long addUserAccount(String email, Role role) {
+        E2eLogin.account(users, passwords, email, role, null);
+        return users.findByEmail(email).orElseThrow().getId();
     }
 
     private Locator openFleet(Page page, Long scooter) {
