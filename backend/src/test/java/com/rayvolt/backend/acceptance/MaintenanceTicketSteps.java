@@ -1,5 +1,6 @@
 package com.rayvolt.backend.acceptance;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.CommandReply;
@@ -25,6 +26,8 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import static com.rayvolt.backend.support.TestTokens.operator;
+import static com.rayvolt.backend.support.TestTokens.technician;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -79,7 +82,7 @@ public class MaintenanceTicketSteps {
         jdbc.sql("DELETE FROM trip_bookings").update();
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
-        jdbc.sql("DELETE FROM staff_accounts").update();
+        jdbc.sql("DELETE FROM users WHERE email LIKE 'synthetic.maintenance.%@test.valdren.example'").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
@@ -100,7 +103,7 @@ public class MaintenanceTicketSteps {
         }
         if (status == ScooterStatus.RESERVED) {
             long riderId = scooterId + 10_000_000L;
-            riders.save(new TripRider(riderId, RiderCategory.WORKER, true, null));
+            TestRiders.save(jdbc, riders, new TripRider(riderId, RiderCategory.WORKER, true, null));
             bookings.save(new TripBooking(scooterId, riderId, NOW.plusSeconds(600)));
         }
         if (status == ScooterStatus.IN_USE) {
@@ -135,7 +138,7 @@ public class MaintenanceTicketSteps {
         String request = objectMapper.writeValueAsString(new TicketRequest(
                 scooterId, MaintenanceTicketType.valueOf(type), "Synthetic maintenance issue",
                 MaintenanceTicketPriority.valueOf(priority)));
-        String response = mvc.perform(post("/api/maintenance-tickets")
+        String response = mvc.perform(post("/api/maintenance-tickets").with(operator())
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -144,15 +147,10 @@ public class MaintenanceTicketSteps {
 
     @Given("staff accounts exist for ticket assignment")
     public void staffAccountsExistForAssignment() {
-        jdbc.sql("INSERT INTO staff_accounts (display_name, role) VALUES ('Synthetic Operator', 'OPERATOR')").update();
-        firstTechnicianId = jdbc.sql("""
-                INSERT INTO staff_accounts (display_name, role) VALUES ('Synthetic Technician A', 'TECHNICIAN')
-                RETURNING id
-                """).query(Long.class).single();
-        secondTechnicianId = jdbc.sql("""
-                INSERT INTO staff_accounts (display_name, role) VALUES ('Synthetic Technician B', 'TECHNICIAN')
-                RETURNING id
-                """).query(Long.class).single();
+        firstTechnicianId = insertTechnician("Synthetic Technician A",
+                "synthetic.maintenance.a@test.valdren.example");
+        secondTechnicianId = insertTechnician("Synthetic Technician B",
+                "synthetic.maintenance.b@test.valdren.example");
     }
 
     @Given("another scooter is available")
@@ -164,6 +162,7 @@ public class MaintenanceTicketSteps {
     public void assignLatestTicketToFirstTechnician() throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
                         "/api/maintenance-tickets/" + createdTicket.path("id").asLong() + "/assignee")
+                        .with(operator())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new AssignTicketRequest(firstTechnicianId))))
                 .andExpect(status().isOk());
@@ -173,7 +172,7 @@ public class MaintenanceTicketSteps {
     public void firstTechnicianStartsLatestTicket() throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .patch("/api/maintenance-tickets/" + createdTicket.path("id").asLong() + "/start")
-                        .principal(() -> firstTechnicianId.toString()))
+                        .with(technician(firstTechnicianId.toString())))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .jsonPath("$.status").value("IN_PROGRESS"));
@@ -188,7 +187,7 @@ public class MaintenanceTicketSteps {
     public void firstTechnicianClosesTicket(String note) throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post("/api/maintenance-tickets/" + createdTicket.path("id").asLong() + "/close")
-                        .principal(() -> firstTechnicianId.toString())
+                        .with(technician(firstTechnicianId.toString()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CloseTicketRequest(note))))
                 .andExpect(status().isOk())
@@ -215,7 +214,7 @@ public class MaintenanceTicketSteps {
             throw new IllegalStateException("Concurrent close did not start");
         }
         return mvc.perform(post("/api/maintenance-tickets/" + ticketId + "/close")
-                        .principal(() -> firstTechnicianId.toString())
+                        .with(technician(firstTechnicianId.toString()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CloseTicketRequest(note))))
                 .andReturn().getResponse().getStatus();
@@ -257,6 +256,7 @@ public class MaintenanceTicketSteps {
         String request = objectMapper.writeValueAsString(new TicketRequest(otherScooterId,
                 MaintenanceTicketType.REPAIR, "Synthetic urgent issue", MaintenanceTicketPriority.HIGH));
         String response = mvc.perform(post("/api/maintenance-tickets")
+                        .with(operator())
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -268,7 +268,7 @@ public class MaintenanceTicketSteps {
         var result = mvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                                 .get("/api/maintenance-tickets/assigned")
-                                .principal(() -> firstTechnicianId.toString()))
+                                .with(technician(firstTechnicianId.toString())))
                 .andExpect(status().isOk())
                 .andReturn();
         assignedTickets = objectMapper.readTree(result.getResponse().getContentAsString());
@@ -285,7 +285,7 @@ public class MaintenanceTicketSteps {
     public void secondTechnicianHasNoAssignedTickets() throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/api/maintenance-tickets/assigned")
-                        .principal(() -> secondTechnicianId.toString()))
+                        .with(technician(secondTechnicianId.toString())))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .json("[]"));
@@ -296,7 +296,7 @@ public class MaintenanceTicketSteps {
         Long ticketId = assignedTickets.get(0).path("id").asLong();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .patch("/api/maintenance-tickets/" + ticketId + "/start")
-                        .principal(() -> firstTechnicianId.toString()))
+                        .with(technician(firstTechnicianId.toString())))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .jsonPath("$.status").value("IN_PROGRESS"));
@@ -315,7 +315,7 @@ public class MaintenanceTicketSteps {
         Long ticketId = assignedTickets.get(0).path("id").asLong();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .patch("/api/maintenance-tickets/" + ticketId + "/start")
-                        .principal(() -> secondTechnicianId.toString()))
+                        .with(technician(secondTechnicianId.toString())))
                 .andExpect(status().isForbidden());
     }
 
@@ -360,5 +360,16 @@ public class MaintenanceTicketSteps {
     }
 
     private record CloseTicketRequest(String note) {
+    }
+
+    private Long insertTechnician(String name, String email) {
+        return jdbc.sql("""
+                INSERT INTO users (name, email, password_hash, role)
+                VALUES (:name, :email, 'unused-test-hash', 'TECHNICIAN')
+                RETURNING id
+                """)
+                .param("name", name)
+                .param("email", email)
+                .query(Long.class).single();
     }
 }

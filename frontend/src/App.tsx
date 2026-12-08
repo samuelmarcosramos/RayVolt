@@ -1,10 +1,16 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { rolesFor } from './auth/access'
+import RequireAuth from './auth/RequireAuth'
+import RequireRole from './auth/RequireRole'
 import ScooterAvailabilityPage from './components/availability/ScooterAvailabilityPage'
 import FleetPage from './components/fleet/FleetPage'
 import HomePage from './components/home/HomePage'
 import HubsPage from './components/hubs/HubsPage'
 import Navbar from './components/layout/Navbar'
 import TechnicianTicketsPage from './components/technician-tickets/TechnicianTicketsPage'
+import LoginPage from './components/login/LoginPage'
+import TechMetricsPage from './components/metrics/TechMetricsPage'
+import UsersPage from './components/users/UsersPage'
 import './App.css'
 
 function App() {
@@ -13,11 +19,17 @@ function App() {
       <Navbar />
       <main className="content">
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/availability" element={<ScooterAvailabilityPage />} />
-          <Route path="/fleet" element={<FleetPage />} />
-          <Route path="/technician/tickets" element={<TechnicianTicketsPage />} />
-          <Route path="/hubs" element={<HubsPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/availability" element={<RequireRole roles={rolesFor('/availability')}><ScooterAvailabilityPage /></RequireRole>} />
+            <Route path="/fleet" element={<RequireRole roles={rolesFor('/fleet')}><FleetPage /></RequireRole>} />
+            <Route path="/technician/tickets" element={<RequireRole roles={rolesFor('/technician/tickets')}><TechnicianTicketsPage /></RequireRole>} />
+            <Route path="/hubs" element={<RequireRole roles={rolesFor('/hubs')}><HubsPage /></RequireRole>} />
+            <Route path="/metrics" element={<RequireRole roles={rolesFor('/metrics')}><TechMetricsPage /></RequireRole>} />
+            <Route path="/users" element={<RequireRole roles={rolesFor('/users')}><UsersPage /></RequireRole>} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       <footer className="footer">

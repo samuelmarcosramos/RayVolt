@@ -1,5 +1,7 @@
 package com.rayvolt.backend.errors;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
+
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ApiExceptionHandlerTest.OtherController.class)
+@ImportApiSecurity
 @Import(ApiExceptionHandlerTest.OtherController.class)
 @Tag("PT-32")
 class ApiExceptionHandlerTest {

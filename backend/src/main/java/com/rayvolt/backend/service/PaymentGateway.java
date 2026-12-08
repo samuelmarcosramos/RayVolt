@@ -4,6 +4,7 @@ import com.rayvolt.backend.model.DepositHold;
 import java.math.BigDecimal;
 
 public interface PaymentGateway {
+    BigDecimal depositAmount();
     DepositHold hold(Long riderId);
     void attach(DepositHold hold, Long tripId);
     void release(Long tripId);

@@ -6,6 +6,9 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.repository.UserAccountRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.microsoft.playwright.junit.Options;
 import com.microsoft.playwright.junit.OptionsFactory;
 import com.microsoft.playwright.junit.UsePlaywright;
@@ -37,6 +40,8 @@ class FleetDashboardIT {
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");
 
     @LocalServerPort private int port;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder passwords;
     @Autowired private TelemetryService telemetry;
     @Autowired private JdbcClient jdbc;
 
@@ -61,7 +66,8 @@ class FleetDashboardIT {
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
-        jdbc.sql("DELETE FROM staff_accounts").update();
+        jdbc.sql("DELETE FROM users WHERE email LIKE 'pt39-%@e2e.valdren.example' "
+                + "OR email LIKE 'pt40-%@e2e.valdren.example'").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
@@ -109,9 +115,11 @@ class FleetDashboardIT {
     @Tag("PT-39")
     void operatorAssignsAndReassignsOpenTicketOnlyToTechnicians(Page page) {
         Long scooter = addScooterAtMainGate();
-        addStaffAccount("Synthetic Operator", "OPERATOR");
-        Long firstTechnician = addStaffAccount("Synthetic Technician A", "TECHNICIAN");
-        Long secondTechnician = addStaffAccount("Synthetic Technician B", "TECHNICIAN");
+        addUserAccount("pt39-operator@e2e.valdren.example", Role.OPERATOR, "Synthetic Operator");
+        Long firstTechnician = addUserAccount(
+                "pt39-technician-a@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician A");
+        Long secondTechnician = addUserAccount(
+                "pt39-technician-b@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician B");
         Locator row = openFleet(page, scooter);
 
         page.getByLabel("Scooter").selectOption(scooter.toString());
@@ -125,8 +133,8 @@ class FleetDashboardIT {
                 SELECT id FROM maintenance_tickets WHERE scooter_id = :scooterId
                 """).param("scooterId", scooter).query(Long.class).single();
         Locator technician = page.getByLabel("Technician for ticket #" + ticketId);
-        assertThat(technician.locator("option")).hasCount(3);
         Assertions.assertThat(technician.locator("option").allInnerTexts())
+                .contains("Synthetic Technician A", "Synthetic Technician B")
                 .doesNotContain("Synthetic Operator");
 
         technician.selectOption(firstTechnician.toString());
@@ -152,7 +160,7 @@ class FleetDashboardIT {
     @Tag("PT-39")
     void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
         Long scooter = addScooterAtMainGate();
-        Long technicianId = addStaffAccount("Synthetic Technician", "TECHNICIAN");
+        Long technicianId = addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN);
         openFleet(page, scooter);
 
         page.getByLabel("Scooter").selectOption(scooter.toString());
@@ -179,32 +187,19 @@ class FleetDashboardIT {
     @Test
     @Tag("PT-40")
     void technicianQueueShowsTicketDetailsInDeadlineOrderAndStartsTicket(Page page) {
-        page.route("**/api/maintenance-tickets/assigned", route -> route.fulfill(
-                new Route.FulfillOptions()
-                        .setStatus(200)
-                        .setContentType("application/json")
-                        .setBody("""
-                                [
-                                  {"id":11,"scooterId":7,"scooterType":"Standard","hubName":"Main Gate",
-                                   "type":"REPAIR","priority":"HIGH","slaDeadline":"2026-12-03T14:00:00Z",
-                                   "status":"OPEN","description":"Synthetic brake issue","assignedTechnicianId":31},
-                                  {"id":12,"scooterId":8,"scooterType":"Cargo","hubName":"Warehouse",
-                                   "type":"BATTERY_SWAP","priority":"MEDIUM","slaDeadline":"2026-12-04T10:00:00Z",
-                                   "status":"OPEN","description":"Synthetic battery issue","assignedTechnicianId":31}
-                                ]
-                                """)));
-        page.route("**/api/maintenance-tickets/11/start", route -> route.fulfill(
-                new Route.FulfillOptions()
-                        .setStatus(200)
-                        .setContentType("application/json")
-                        .setBody("""
-                                {"id":11,"scooterId":7,"type":"REPAIR","description":"Synthetic brake issue",
-                                 "priority":"HIGH","createdAt":"2026-12-03T10:00:00Z",
-                                 "slaDeadline":"2026-12-03T14:00:00Z","status":"IN_PROGRESS",
-                                 "assignedTechnicianId":31}
-                                """)));
+        Long technicianId = addUserAccount("pt40-technician@e2e.valdren.example", Role.TECHNICIAN);
+        Long otherTechnicianId = addUserAccount("pt40-other-technician@e2e.valdren.example", Role.TECHNICIAN);
+        Long earlierScooter = addScooter("Standard", 1, "MAINTENANCE");
+        Long laterScooter = addScooter("Cargo", 3, "MAINTENANCE");
+        Long otherScooter = addScooter("Patrol", 4, "MAINTENANCE");
+        Long earlierTicket = addAssignedTicket(earlierScooter, "Synthetic earlier ticket",
+                "2026-12-09T10:00:00Z", "2026-12-09T14:00:00Z", technicianId);
+        addAssignedTicket(laterScooter, "Synthetic later ticket",
+                "2026-12-09T10:00:00Z", "2026-12-11T10:00:00Z", technicianId);
+        addAssignedTicket(otherScooter, "Synthetic other technician ticket",
+                "2026-12-09T10:00:00Z", "2026-12-09T12:00:00Z", otherTechnicianId);
 
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.submit(page, port, "pt40-technician@e2e.valdren.example", E2eLogin.PASSWORD);
         page.getByRole(AriaRole.LINK,
                 new Page.GetByRoleOptions().setName("Technician tickets").setExact(true)).click();
 
@@ -217,16 +212,18 @@ class FleetDashboardIT {
         assertThat(rows.nth(0)).containsText("Type");
         assertThat(rows.nth(0)).containsText("Priority");
         assertThat(rows.nth(0)).containsText("SLA deadline");
-        assertThat(rows.nth(1)).containsText("#7 · Standard");
+        assertThat(rows.nth(1)).containsText("#" + earlierScooter + " · Standard");
         assertThat(rows.nth(1)).containsText("Main Gate");
-        assertThat(rows.nth(1)).containsText("Synthetic brake issue");
-        assertThat(rows.nth(2)).containsText("#8 · Cargo");
+        assertThat(rows.nth(1)).containsText("Synthetic earlier ticket");
+        assertThat(rows.nth(2)).containsText("#" + laterScooter + " · Cargo");
+        assertThat(page.getByText("Synthetic other technician ticket")).not().isVisible();
 
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start ticket #11")).click();
+        page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Start ticket #" + earlierTicket)).click();
 
         assertThat(rows.nth(1)).containsText("IN PROGRESS");
         assertThat(page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Start ticket #11"))).not().isVisible();
+                new Page.GetByRoleOptions().setName("Start ticket #" + earlierTicket))).not().isVisible();
     }
 
     @Test
@@ -255,7 +252,7 @@ class FleetDashboardIT {
                                  "closedAt":"2026-12-03T11:00:00Z","closedLate":false}
                                 """)));
 
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.TECHNICIAN, users, passwords);
         page.getByRole(AriaRole.LINK,
                 new Page.GetByRoleOptions().setName("Technician tickets").setExact(true)).click();
         Locator ticketRow = page.getByRole(AriaRole.ROW).filter(
@@ -448,7 +445,7 @@ class FleetDashboardIT {
     }
 
     private void openFleetPage(Page page) {
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
         assertThat(page.getByText("Live", new Page.GetByTextOptions().setExact(true))).isVisible();
     }
@@ -468,13 +465,38 @@ class FleetDashboardIT {
         return jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
     }
 
-    private Long addStaffAccount(String name, String role) {
-        jdbc.sql("INSERT INTO staff_accounts (display_name, role) VALUES (?, ?)").params(name, role).update();
-        return jdbc.sql("SELECT max(id) FROM staff_accounts").query(Long.class).single();
+    private Long addUserAccount(String email, Role role) {
+        return addUserAccount(email, role, "E2E " + role.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private Long addUserAccount(String email, Role role, String name) {
+        E2eLogin.account(users, passwords, email, name, role, null);
+        return users.findByEmail(email).orElseThrow().getId();
+    }
+
+    private Long addAssignedTicket(Long scooterId, String description, String createdAt, String deadline,
+            Long technicianId) {
+        jdbc.sql("""
+                INSERT INTO maintenance_tickets
+                    (scooter_id, ticket_type, description, priority, created_at, sla_deadline,
+                     assigned_technician_id, status)
+                VALUES (:scooterId, 'REPAIR', :description, 'HIGH',
+                        CAST(:createdAt AS TIMESTAMP WITH TIME ZONE),
+                        CAST(:deadline AS TIMESTAMP WITH TIME ZONE), :technicianId, 'OPEN')
+                """)
+                .param("scooterId", scooterId)
+                .param("description", description)
+                .param("createdAt", createdAt)
+                .param("deadline", deadline)
+                .param("technicianId", technicianId)
+                .update();
+        return jdbc.sql("SELECT id FROM maintenance_tickets WHERE description = :description")
+                .param("description", description)
+                .query(Long.class).single();
     }
 
     private Locator openFleet(Page page, Long scooter) {
-        page.navigate("http://localhost:" + port + "/");
+        E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
         assertThat(page.getByText("Live", new Page.GetByTextOptions().setExact(true))).isVisible();
         return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText("#" + scooter));

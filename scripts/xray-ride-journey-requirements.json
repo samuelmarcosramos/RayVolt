@@ -1,0 +1,11 @@
+{
+  "com.rayvolt.backend.e2e.RideJourneyIT": [
+    "PT-15",
+    "PT-16",
+    "PT-17"
+  ],
+  "com.rayvolt.backend.controller.RideTermsControllerTest": [
+    "PT-16",
+    "PT-17"
+  ]
+}

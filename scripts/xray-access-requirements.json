@@ -1,0 +1,8 @@
+{
+  "com.rayvolt.backend.config.AccessRulesTest": ["PT-24"],
+  "com.rayvolt.backend.acceptance.RoleAccessAcceptanceIT": ["PT-24"],
+  "com.rayvolt.backend.e2e.RoleMenusIT": ["PT-24"],
+  "com.rayvolt.backend.controller.RiderTokenIT": ["PT-24"],
+  "com.rayvolt.backend.controller.SseStreamIT": ["PT-24"],
+  "com.rayvolt.backend.e2e.UsersPageIT": ["PT-24"]
+}

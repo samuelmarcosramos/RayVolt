@@ -1,9 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { homePage } from '../../auth/access'
+import { useAuth } from '../../auth/useAuth'
 import HomeIntro from './HomeIntro'
 import './Home.css'
 
 function HomePage() {
+  const { user } = useAuth()
+  const start = user ? homePage(user.role) : undefined
   const [intro, setIntro] = useState(true)
   const pageRef = useRef<HTMLElement>(null)
   const endIntro = useCallback(() => setIntro(false), [])
@@ -24,9 +28,11 @@ function HomePage() {
           Shared e-scooters for the people who keep Valdren Works moving.
           Find a ride, get where you need to be, and leave the fleet to us.
         </p>
-        <Link className="button" to="/fleet">
-          See the fleet
-        </Link>
+        {start && (
+          <Link className="button" to={start.path}>
+            {start.label}
+          </Link>
+        )}
       </section>
       {intro && <HomeIntro page={pageRef} onDone={endIntro} />}
     </>

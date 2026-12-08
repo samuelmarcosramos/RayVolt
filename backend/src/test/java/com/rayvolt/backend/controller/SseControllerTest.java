@@ -1,5 +1,8 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
+import org.springframework.security.test.context.support.WithMockUser;
+
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.ScooterLive;
@@ -18,6 +21,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(SseController.class)
+@ImportApiSecurity
+@WithMockUser(roles = "OPERATOR")
 @Tag("PT-46")
 class SseControllerTest {
     @Autowired private MockMvc mvc;

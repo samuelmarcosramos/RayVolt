@@ -1,5 +1,6 @@
 package com.rayvolt.backend.acceptance;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.*;
@@ -15,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import static com.rayvolt.backend.support.TestTokens.rider;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -53,8 +55,8 @@ public class TripStartSteps {
     public void fixture(String riderCategory, String status, int battery) {
         category = RiderCategory.valueOf(riderCategory);
         hubId = jdbc.sql("SELECT id FROM hubs WHERE name = 'Main Gate'").query(Long.class).single();
-        riders.save(new TripRider(8101L, category, true, LocalDate.of(2026, 12, 1)));
-        riders.save(new TripRider(8102L, category, true, LocalDate.of(2026, 12, 1)));
+        TestRiders.save(jdbc, riders, new TripRider(8101L, category, true, LocalDate.of(2026, 12, 1)));
+        TestRiders.save(jdbc, riders, new TripRider(8102L, category, true, LocalDate.of(2026, 12, 1)));
         setPolicy("00:00", "00:00", Set.of("Standard"));
         Scooter scooter = scooters.save(new Scooter("Standard", hubId));
         originalStatus = ScooterStatus.valueOf(status);
@@ -90,7 +92,7 @@ public class TripStartSteps {
 
     @Given("the rider account expired yesterday")
     public void expired() {
-        riders.save(new TripRider(8101L, category, true, LocalDate.of(2026, 11, 24)));
+        TestRiders.save(jdbc, riders, new TripRider(8101L, category, true, LocalDate.of(2026, 11, 24)));
     }
 
     @Given("the scooter rejects the next unlock with {string}")
@@ -110,7 +112,7 @@ public class TripStartSteps {
 
     @When("the authenticated rider starts the scooter")
     public void start() throws Exception {
-        response = mvc.perform(post("/api/trips").principal(() -> "8101").contentType("application/json")
+        response = mvc.perform(post("/api/trips").with(rider("8101")).contentType("application/json")
                 .content("{\"scooterId\":" + scooterId + "}"));
     }
 

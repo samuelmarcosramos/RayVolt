@@ -22,6 +22,9 @@ public class DepositService implements PaymentGateway {
     }
 
     @Override
+    public BigDecimal depositAmount() { return DEPOSIT; }
+
+    @Override
     @Transactional
     public DepositHold hold(Long riderId) {
         DepositAccount account = accounts.findByRiderIdForUpdate(riderId)
