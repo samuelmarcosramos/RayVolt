@@ -33,4 +33,5 @@ public class TripRider {
 
     public Long getId() { return id; }
     public RiderCategory getCategory() { return category; }
+    public LocalDate getValidUntil() { return validUntil; }
 }

@@ -64,6 +64,7 @@ public class TripPolicy {
     }
 
     public ZoneId zone() { return ZoneId.of(timeZone); }
+    public RiderCategory getCategory() { return category; }
     public int getMinimumBattery() { return minimumBattery; }
     public boolean allowsType(String type) { return allowedTypes.contains(type.toLowerCase(Locale.ROOT)); }
     public int getMaxMinutes() { return maxMinutes; }

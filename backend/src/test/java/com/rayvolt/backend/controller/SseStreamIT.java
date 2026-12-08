@@ -1,6 +1,10 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.model.PositionStatus;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.UserAccountRepository;
+import com.rayvolt.backend.service.TokenService;
 import com.rayvolt.backend.model.TelemetryReading;
 import com.rayvolt.backend.service.TelemetryService;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +32,29 @@ class SseStreamIT {
     @LocalServerPort private int port;
     @Autowired private TelemetryService telemetry;
     @Autowired private JdbcClient jdbc;
+    @Autowired private UserAccountRepository users;
+    @Autowired private TokenService tokens;
+
+    private String tokenFor(Role role) {
+        String email = "stream." + role.name().toLowerCase() + "@test.valdren.example";
+        UserAccount user = users.findByEmail(email)
+                .orElseGet(() -> users.save(new UserAccount("Stream " + role, email, "unused-hash", role, null)));
+        return tokens.issue(user).value();
+    }
+
+    private HttpResponse<Void> openStream(String query) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/scooters/stream" + query))
+                .header("Accept", "text/event-stream").build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());
+    }
+
+    @Test
+    @Tag("PT-24")
+    void streamNeedsATokenWithAFleetRole() throws Exception {
+        assertThat(openStream("").statusCode()).as("No token").isEqualTo(401);
+        assertThat(openStream("?access_token=not-a-jwt").statusCode()).as("Invalid token").isEqualTo(401);
+        assertThat(openStream("?access_token=" + tokenFor(Role.USER)).statusCode()).as("User role").isEqualTo(403);
+    }
 
     @AfterEach
     void clearFleet() {
@@ -44,7 +71,8 @@ class SseStreamIT {
         Long scooter = jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
         BlockingQueue<String> events = new LinkedBlockingQueue<>();
         HttpClient client = HttpClient.newHttpClient();
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/scooters/stream"))
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                        + "/api/scooters/stream?access_token=" + tokenFor(Role.OPERATOR)))
                 .header("Accept", "text/event-stream").build();
         CompletableFuture<HttpResponse<Void>> stream = client.sendAsync(request,
                 HttpResponse.BodyHandlers.fromLineSubscriber(new LineCollector(events)));

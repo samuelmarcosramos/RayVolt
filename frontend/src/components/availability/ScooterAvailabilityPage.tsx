@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useRide } from './useRide'
+import RidePanel from './RidePanel'
+import ActionButton from '../reusable/ActionButton'
 import { getAvailableScooters, type AvailableScooter } from '../../api/availabilityService'
 import { getHubs, type Hub } from '../../api/hubService'
 import { batteryColor } from '../../utils/fleet'
@@ -15,21 +19,41 @@ function ScooterAvailabilityPage() {
   const [hubs, setHubs] = useState<Hub[]>([])
   const [scooters, setScooters] = useState<AvailableScooter[]>([])
   const [loadError, setLoadError] = useState(false)
-  const [selectedType, setSelectedType] = useState('All')
-  const [selectedHubId, setSelectedHubId] = useState<number | null>(null)
+  const ride = useRide()
+  const [parameters, setParameters] = useSearchParams()
+  const selectedType = parameters.get('type') || 'All'
+  const hubParameter = parameters.get('hub')
+  const selectedHubId = hubParameter ? Number(hubParameter) : null
+  const [retry, setRetry] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const setSelectedHubId = (id: number | null) => {
+    const next = new URLSearchParams(parameters)
+    if (id === null) next.delete('hub'); else next.set('hub', String(id))
+    setParameters(next, { replace: true })
+  }
+  const setSelectedType = (type: string) => {
+    const next = new URLSearchParams(parameters)
+    if (type === 'All') next.delete('type'); else next.set('type', type)
+    setParameters(next, { replace: true })
+  }
 
   useEffect(() => {
     const controller = new AbortController()
     Promise.all([getHubs(controller.signal), getAvailableScooters(controller.signal)])
       .then(([loadedHubs, loadedScooters]) => {
+        if (controller.signal.aborted) return
+        setLoadError(false)
+        setLoading(false)
         setHubs(loadedHubs)
         setScooters(loadedScooters)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLoadError(true)
+        if (!controller.signal.aborted) { setLoadError(true); setLoading(false) }
       })
     return () => controller.abort()
-  }, [])
+  }, [ride.revision, retry])
+
+  useEffect(() => { document.title = 'Find your ride | RayVolt' }, [])
 
   const scootersOfType = useMemo(
     () => scooters.filter((scooter) => isOfType(scooter, selectedType)),
@@ -96,9 +120,14 @@ function ScooterAvailabilityPage() {
                       </span>
                       {scooter.batteryPercent === null ? 'Unknown' : `${battery}%`}
                     </span>
-                    <button className="ride-book" type="button" disabled>
-                      Book
-                    </button>
+                    <div className="ride-actions">
+                      <ActionButton disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip || loadError}
+                        aria-label={`Book scooter #${scooter.id}`} pending={ride.busy === 'book'}
+                        onClick={() => { void ride.book(scooter.id) }}>Book</ActionButton>
+                      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip || loadError}
+                        aria-label={`Start trip on scooter #${scooter.id}`} pending={ride.busy === 'start'}
+                        onClick={() => ride.requestStart(scooter.id)}>Start trip</ActionButton>
+                    </div>
                   </li>
                 )
               })}
@@ -137,9 +166,12 @@ function ScooterAvailabilityPage() {
         </div>
       </header>
 
+      <RidePanel ride={ride} />
+      {loading && <p role="status">Loading hubs and scooters...</p>}
       {loadError && (
         <p className="error-message" role="alert">
-          Could not load the hubs and scooters. Try again later.
+          Could not load the hubs and scooters.
+          <button type="button" onClick={() => setRetry(value => value + 1)}>Try again</button>
         </p>
       )}
 

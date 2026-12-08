@@ -10,16 +10,16 @@ import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.ScooterStatus;
-import com.rayvolt.backend.model.StaffAccount;
-import com.rayvolt.backend.model.StaffAccountRole;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.model.UserAccount;
 import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
-import com.rayvolt.backend.repository.StaffAccountRepository;
-import java.time.Instant;
+import com.rayvolt.backend.repository.UserAccountRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MaintenanceTicketService {
     private static final Logger LOG = LoggerFactory.getLogger(MaintenanceTicketService.class);
     private final MaintenanceTicketRepository tickets;
-    private final StaffAccountRepository staff;
+    private final UserAccountRepository users;
     private final ScooterRepository scooters;
     private final HubRepository hubs;
     private final ScooterStateRepository states;
@@ -39,11 +39,11 @@ public class MaintenanceTicketService {
     private final SseService sse;
     private final Clock clock;
 
-    public MaintenanceTicketService(MaintenanceTicketRepository tickets, StaffAccountRepository staff,
+    public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
             ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse, Clock clock) {
         this.tickets = tickets;
-        this.staff = staff;
+        this.users = users;
         this.scooters = scooters;
         this.hubs = hubs;
         this.states = states;
@@ -89,8 +89,8 @@ public class MaintenanceTicketService {
 
     @Transactional(readOnly = true)
     public List<TechnicianOption> technicians() {
-        return staff.findByRoleOrderByDisplayName(StaffAccountRole.TECHNICIAN).stream()
-                .map(account -> new TechnicianOption(account.getId(), account.getDisplayName()))
+        return users.findByRoleOrderByNameAscIdAsc(Role.TECHNICIAN).stream()
+                .map(account -> new TechnicianOption(account.getId(), account.getName()))
                 .toList();
     }
 
@@ -130,14 +130,17 @@ public class MaintenanceTicketService {
         if (ticket.getStatus() != MaintenanceTicketStatus.OPEN) {
             throw new ConflictException("Only open tickets can be assigned");
         }
-        StaffAccount technician = staff.findByIdAndRole(technicianId, StaffAccountRole.TECHNICIAN)
+        UserAccount technician = users.findById(technicianId)
+                .filter(account -> account.getRole() == Role.TECHNICIAN)
                 .orElseThrow(() -> new NotFoundException("Technician account not found"));
         ticket.assignToTechnician(technician.getId());
         return tickets.save(ticket);
     }
 
     private void requireTechnician(Long technicianId) {
-        if (staff.findByIdAndRole(technicianId, StaffAccountRole.TECHNICIAN).isEmpty()) {
+        UserAccount user = users.findById(technicianId)
+                .orElseThrow(() -> new ForbiddenException("Technician account is required"));
+        if (user.getRole() != Role.TECHNICIAN) {
             throw new ForbiddenException("Technician account is required");
         }
     }

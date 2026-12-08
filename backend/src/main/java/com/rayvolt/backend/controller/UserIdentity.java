@@ -3,8 +3,8 @@ package com.rayvolt.backend.controller;
 import com.rayvolt.backend.errors.UnauthorizedException;
 import java.security.Principal;
 
-final class StaffIdentity {
-    private StaffIdentity() {
+final class UserIdentity {
+    private UserIdentity() {
     }
 
     static Long requireId(Principal principal) {
@@ -17,8 +17,8 @@ final class StaffIdentity {
                 return id;
             }
         } catch (NumberFormatException exception) {
-            throw new UnauthorizedException("Authenticated principal must identify a staff account");
+            throw new UnauthorizedException("Authenticated principal must identify a user account");
         }
-        throw new UnauthorizedException("Authenticated principal must identify a staff account");
+        throw new UnauthorizedException("Authenticated principal must identify a user account");
     }
 }

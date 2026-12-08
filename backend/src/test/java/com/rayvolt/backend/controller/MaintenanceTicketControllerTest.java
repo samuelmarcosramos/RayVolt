@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import org.springframework.security.test.context.support.WithMockUser;
+import com.rayvolt.backend.config.ImportApiSecurity;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.MaintenanceTicket;
@@ -16,6 +18,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.mockito.Mockito.*;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,7 +28,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@ImportApiSecurity
 @WebMvcTest(MaintenanceTicketController.class)
+@WithMockUser(roles = "OPERATOR")
 @Tag("PT-38")
 class MaintenanceTicketControllerTest {
     @Autowired private MockMvc mvc;
@@ -151,19 +158,23 @@ class MaintenanceTicketControllerTest {
         inProgress.startWork();
         when(service.startWork(11L, 31L)).thenReturn(inProgress);
 
-        mvc.perform(get("/api/maintenance-tickets/assigned").principal(() -> "31"))
+        mvc.perform(get("/api/maintenance-tickets/assigned")
+                        .with(jwt().jwt(token -> token.subject("31"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_TECHNICIAN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].scooterId").value(7))
                 .andExpect(jsonPath("$[0].hubName").value("Main Gate"))
                 .andExpect(jsonPath("$[0].type").value("REPAIR"))
                 .andExpect(jsonPath("$[0].priority").value("HIGH"))
                 .andExpect(jsonPath("$[0].status").value("OPEN"));
-        mvc.perform(patch("/api/maintenance-tickets/11/start").principal(() -> "31"))
+        mvc.perform(patch("/api/maintenance-tickets/11/start")
+                        .with(jwt().jwt(token -> token.subject("31"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_TECHNICIAN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
-        mvc.perform(get("/api/maintenance-tickets/assigned"))
+        mvc.perform(get("/api/maintenance-tickets/assigned").with(anonymous()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(patch("/api/maintenance-tickets/11/start"))
+        mvc.perform(patch("/api/maintenance-tickets/11/start").with(anonymous()))
                 .andExpect(status().isUnauthorized());
     }
 }

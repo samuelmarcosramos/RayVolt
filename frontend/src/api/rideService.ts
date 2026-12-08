@@ -1,0 +1,44 @@
+import { requestJson } from './http'
+
+export type Booking = { scooterId: number; riderId: number; expiresAt: string }
+export type Trip = {
+  id: number; scooterId: number; riderId: number; startedAt: string; endedAt: string | null;
+  unlockConfirmed: boolean; cancelledAt: string | null; kmRidden: number | null;
+  overtimeMinutes: number; overtimeCharge: number | null; noHubCharge: number | null;
+}
+export type RideTerms = {
+  depositRequired: boolean; depositAmount: number; maxMinutes: number; graceMinutes: number;
+  overtimeRate: number; noHubFee: number;
+}
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+function isBooking(value: unknown): value is Booking {
+  return record(value) && typeof value.scooterId === 'number' && typeof value.riderId === 'number'
+    && typeof value.expiresAt === 'string' && Number.isFinite(Date.parse(value.expiresAt))
+}
+function isTrip(value: unknown): value is Trip {
+  return record(value) && typeof value.id === 'number' && typeof value.scooterId === 'number'
+    && typeof value.riderId === 'number' && typeof value.startedAt === 'string'
+    && Number.isFinite(Date.parse(value.startedAt)) && typeof value.unlockConfirmed === 'boolean'
+    && (value.endedAt === null || typeof value.endedAt === 'string' && Number.isFinite(Date.parse(value.endedAt))
+      && typeof value.kmRidden === 'number' && typeof value.overtimeCharge === 'number' && typeof value.noHubCharge === 'number')
+}
+function isTerms(value: unknown): value is RideTerms {
+  return record(value) && typeof value.depositRequired === 'boolean'
+    && ['depositAmount', 'maxMinutes', 'graceMinutes', 'overtimeRate', 'noHubFee']
+      .every(key => typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0)
+}
+export const getCurrentBooking = (signal: AbortSignal) => requestJson('/api/bookings/current',
+  (v): v is Booking | null => v === null || isBooking(v), { signal })
+export const getCurrentTrip = (signal: AbortSignal) => requestJson('/api/trips/current',
+  (v): v is Trip | null => v === null || isTrip(v), { signal })
+export const getRideTerms = (signal: AbortSignal) => requestJson('/api/trips/terms', isTerms, { signal })
+export const bookScooter = (scooterId: number) => requestJson('/api/bookings', isBooking,
+  { method: 'POST', body: { scooterId } })
+export const cancelBooking = (scooterId: number) => requestJson(`/api/bookings/${scooterId}`,
+  (v): v is null => v === null, { method: 'DELETE' })
+export const startTrip = (scooterId: number) => requestJson('/api/trips', isTrip,
+  { method: 'POST', body: { scooterId } })
+export const endTrip = (tripId: number) => requestJson(`/api/trips/${tripId}/end`, isTrip, { method: 'POST' })
+export const getTrip = (tripId: number) => requestJson(`/api/trips/${tripId}`, isTrip)

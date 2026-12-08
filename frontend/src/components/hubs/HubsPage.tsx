@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { authFetch } from '../../api/http'
 import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates } from '../../api/scooterService'
 import Card from '../reusable/Card'
@@ -73,7 +74,7 @@ export default function HubsPage() {
     setError('')
     setMessage('')
     try {
-      const response = await fetch(editing ? `/api/hubs/${editing.id}` : '/api/hubs', {
+      const response = await authFetch(editing ? `/api/hubs/${editing.id}` : '/api/hubs', {
         method: editing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: data.get('name'), department: data.get('department'),

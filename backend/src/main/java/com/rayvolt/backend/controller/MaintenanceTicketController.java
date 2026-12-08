@@ -5,6 +5,7 @@ import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.service.MaintenanceTicketService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,7 +24,7 @@ import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/maintenance-tickets")
-// TODO: enforce operator authorization when Users is integrated.
+@SecurityRequirement(name = "bearer")
 public class MaintenanceTicketController {
     private final MaintenanceTicketService service;
 
@@ -55,14 +56,14 @@ public class MaintenanceTicketController {
     @Operation(summary = "List the authenticated technician's tickets",
             description = "Returns only this technician's non-closed tickets ordered by SLA deadline.")
     public List<MaintenanceTicketService.TechnicianTicket> assignedTickets(Principal principal) {
-        return service.assignedTickets(StaffIdentity.requireId(principal));
+        return service.assignedTickets(UserIdentity.requireId(principal));
     }
 
     @PatchMapping("/{ticketId}/start")
     @Operation(summary = "Start work on an assigned ticket",
             description = "Moves this technician's open ticket to IN_PROGRESS.")
     public MaintenanceTicket startWork(@PathVariable Long ticketId, Principal principal) {
-        return service.startWork(ticketId, StaffIdentity.requireId(principal));
+        return service.startWork(ticketId, UserIdentity.requireId(principal));
     }
 
     @PatchMapping("/{ticketId}/assignee")

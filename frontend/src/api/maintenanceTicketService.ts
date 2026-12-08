@@ -1,3 +1,5 @@
+import { authFetch } from './http'
+
 export type MaintenanceTicketType = 'REPAIR' | 'BATTERY_SWAP'
 export type MaintenanceTicketPriority = 'HIGH' | 'MEDIUM' | 'LOW'
 
@@ -48,7 +50,7 @@ async function responseError(response: Response, action: string): Promise<Error>
 export async function createMaintenanceTicket(
   request: CreateMaintenanceTicketRequest,
 ): Promise<MaintenanceTicket> {
-  const response = await fetch('/api/maintenance-tickets', {
+  const response = await authFetch('/api/maintenance-tickets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
@@ -60,17 +62,17 @@ export async function createMaintenanceTicket(
 }
 
 export async function getOpenMaintenanceTickets(signal?: AbortSignal): Promise<MaintenanceTicket[]> {
-  const response = await fetch('/api/maintenance-tickets/open', { signal })
+  const response = await authFetch('/api/maintenance-tickets/open', { signal })
   if (!response.ok) {
-    throw new Error(`Failed to load open maintenance tickets (HTTP ${response.status})`)
+    throw await responseError(response, 'load open maintenance tickets')
   }
   return response.json() as Promise<MaintenanceTicket[]>
 }
 
 export async function getTechnicians(signal?: AbortSignal): Promise<TechnicianOption[]> {
-  const response = await fetch('/api/maintenance-tickets/technicians', { signal })
+  const response = await authFetch('/api/maintenance-tickets/technicians', { signal })
   if (!response.ok) {
-    throw new Error(`Failed to load technician accounts (HTTP ${response.status})`)
+    throw await responseError(response, 'load technician accounts')
   }
   return response.json() as Promise<TechnicianOption[]>
 }
@@ -79,7 +81,7 @@ export async function assignMaintenanceTicket(
   ticketId: number,
   technicianId: number,
 ): Promise<MaintenanceTicket> {
-  const response = await fetch(`/api/maintenance-tickets/${ticketId}/assignee`, {
+  const response = await authFetch(`/api/maintenance-tickets/${ticketId}/assignee`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ technicianId }),
@@ -91,17 +93,17 @@ export async function assignMaintenanceTicket(
 }
 
 export async function getAssignedMaintenanceTickets(signal?: AbortSignal): Promise<TechnicianTicket[]> {
-  const response = await fetch('/api/maintenance-tickets/assigned', { signal })
+  const response = await authFetch('/api/maintenance-tickets/assigned', { signal })
   if (!response.ok) {
-    throw new Error(`Failed to load your maintenance tickets (HTTP ${response.status})`)
+    throw await responseError(response, 'load your maintenance tickets')
   }
   return response.json() as Promise<TechnicianTicket[]>
 }
 
 export async function startMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
-  const response = await fetch(`/api/maintenance-tickets/${ticketId}/start`, { method: 'PATCH' })
+  const response = await authFetch(`/api/maintenance-tickets/${ticketId}/start`, { method: 'PATCH' })
   if (!response.ok) {
-    throw new Error(`Failed to start maintenance ticket (HTTP ${response.status})`)
+    throw await responseError(response, 'start maintenance ticket')
   }
   return response.json() as Promise<MaintenanceTicket>
 }
