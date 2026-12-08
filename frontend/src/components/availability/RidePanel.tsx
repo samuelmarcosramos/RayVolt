@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ActionButton from '../reusable/ActionButton'
+import Dialog from '../reusable/Dialog'
 import type { RideState } from './useRide'
 import './RidePanel.css'
 
@@ -14,8 +15,6 @@ export default function RidePanel({ ride }: { ride: RideState }) {
   const { booking, bookingExpired } = ride
   const [now, setNow] = useState(Date.now)
   const expired = useRef('')
-  const dialog = useRef<HTMLDialogElement>(null)
-  const cancel = useRef<HTMLButtonElement>(null)
   const summary = useRef<HTMLHeadingElement>(null)
   const tripHeading = useRef<HTMLHeadingElement>(null)
   const bookingHeading = useRef<HTMLHeadingElement>(null)
@@ -31,10 +30,6 @@ export default function RidePanel({ ride }: { ride: RideState }) {
       expired.current = booking.expiresAt; bookingExpired()
     }
   }, [remaining, booking, bookingExpired])
-  useEffect(() => {
-    if (ride.confirmation && !dialog.current?.open) { dialog.current?.showModal(); cancel.current?.focus() }
-    else if (!ride.confirmation && dialog.current?.open) dialog.current.close()
-  }, [ride.confirmation])
   useEffect(() => {
     if (!ride.summary) return
     const timer = window.setTimeout(() => summary.current?.focus(), 0)
@@ -91,17 +86,15 @@ export default function RidePanel({ ride }: { ride: RideState }) {
         <div className="ride-total"><dt>Total charges</dt><dd>{money((ride.summary.overtimeCharge ?? 0) + (ride.summary.noHubCharge ?? 0))}</dd></div>
       </dl>
     </section>}
-    <dialog ref={dialog} className="ride-dialog" aria-labelledby="ride-confirm-title" onCancel={event => {
-      if (ride.busy) event.preventDefault(); else ride.closeConfirmation()
-    }}>
-      <h2 id="ride-confirm-title">{ride.confirmation?.kind === 'start' ? 'Start this trip?' : 'End this trip?'}</h2>
+    <Dialog open={!!ride.confirmation} busy={!!ride.busy} onClose={ride.closeConfirmation}
+      title={ride.confirmation?.kind === 'start' ? 'Start this trip?' : 'End this trip?'}>
       <p>{ride.confirmation?.kind === 'start'
         ? `A ${money(ride.terms?.depositAmount)} deposit will be held. Any applicable overtime or outside-hub charges will be recorded at the end.`
         : 'The trip time, distance and any applicable overtime or outside-hub charges will be saved.'}</p>
-      <div className="ride-actions">
-        <button ref={cancel} className="action-button" type="button" disabled={!!ride.busy} onClick={ride.closeConfirmation}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
+      <div className="dialog-actions">
+        <button data-autofocus className="action-button" type="button" disabled={!!ride.busy} onClick={ride.closeConfirmation}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
         <ActionButton emphasis="primary" pending={!!ride.busy} onClick={ride.confirm}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
       </div>
-    </dialog>
+    </Dialog>
   </div>
 }
