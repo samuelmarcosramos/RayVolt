@@ -96,13 +96,6 @@
   font-weight: 800;
 }
 
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.75rem;
-  margin: 0 0 2rem;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -256,17 +249,23 @@
   height: clamp(24rem, 60vh, 40rem);
 }
 
-.maintenance-ticket-panel {
-  margin: 0 0 2rem;
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--surface);
+.tickets-view {
+  display: grid;
+  gap: 2rem;
 }
 
-.maintenance-ticket-panel h2 {
+.maintenance-ticket-panel h2,
+.tickets-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
   margin: 0 0 1rem;
   font-size: 1.125rem;
+}
+
+.maintenance-ticket-panel .success-message,
+.maintenance-ticket-panel .error-message {
+  margin: 1rem 0 0;
 }
 
 .maintenance-ticket-form {
@@ -285,82 +284,22 @@
 }
 
 .maintenance-ticket-form textarea {
-  width: 100%;
   min-height: 2.75rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-}
-
-.maintenance-ticket-form textarea {
-  resize: vertical;
-}
-
-.maintenance-ticket-form textarea:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
 }
 
 .maintenance-ticket-description {
   grid-column: span 2;
 }
 
-.maintenance-ticket-assignment-list {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.maintenance-ticket-assignment {
-  display: grid;
-  grid-template-columns: minmax(12rem, 1fr) minmax(18rem, 2fr);
-  align-items: center;
-  gap: 1rem;
-  padding: 0.875rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.maintenance-ticket-assignment p {
-  margin: 0;
-}
-
-.maintenance-ticket-assignment form {
+.ticket-assign {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.maintenance-ticket-assignment label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
-.maintenance-ticket-assignment select {
-  min-height: 2.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
+  gap: 0.6rem;
 }
 
 @media (max-width: 520px) {
   .maintenance-ticket-description {
     grid-column: auto;
-  }
-
-  .maintenance-ticket-assignment {
-    grid-template-columns: 1fr;
   }
 }
