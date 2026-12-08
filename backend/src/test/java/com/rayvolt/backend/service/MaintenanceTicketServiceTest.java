@@ -8,9 +8,11 @@ import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.MaintenanceTicketType;
+import com.rayvolt.backend.model.CommandReply;
 import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.ScooterState;
+import com.rayvolt.backend.model.ScooterCommand;
 import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.UserAccount;
@@ -25,6 +27,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -46,8 +49,9 @@ class MaintenanceTicketServiceTest {
     private final BookingService bookings = mock(BookingService.class);
     private final FleetService fleet = mock(FleetService.class);
     private final SseService sse = mock(SseService.class);
+    private final CommandService commands = mock(CommandService.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(
-            tickets, users, scooters, hubs, states, bookings, fleet, sse, Clock.fixed(NOW, ZoneOffset.UTC));
+            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void createsOpenTicketAndMovesAvailableScooterToMaintenance() {
@@ -164,11 +168,8 @@ class MaintenanceTicketServiceTest {
     @Tag("PT-39")
     void assignsOpenTicketToTechnicianAccount() {
         MaintenanceTicket ticket = ticket(7L);
-        UserAccount technician = mock(UserAccount.class);
-        when(technician.getId()).thenReturn(31L);
-        when(technician.getRole()).thenReturn(Role.TECHNICIAN);
-        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
-        when(users.findById(31L)).thenReturn(Optional.of(technician));
+        stubTechnician(31L);
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
         when(tickets.save(ticket)).thenReturn(ticket);
 
         assertThat(service.assign(7L, 31L).getAssignedTechnicianId()).isEqualTo(31L);
@@ -179,9 +180,9 @@ class MaintenanceTicketServiceTest {
     void rejectsAssignmentToUnknownOrNonOpenTicket() {
         MaintenanceTicket inProgress = mock(MaintenanceTicket.class);
         when(inProgress.getStatus()).thenReturn(MaintenanceTicketStatus.IN_PROGRESS);
-        when(tickets.findById(7L)).thenReturn(Optional.empty());
-        when(tickets.findById(8L)).thenReturn(Optional.of(inProgress));
-        when(tickets.findById(9L)).thenReturn(Optional.of(ticket(9L)));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.empty());
+        when(tickets.findByIdForUpdate(8L)).thenReturn(Optional.of(inProgress));
+        when(tickets.findByIdForUpdate(9L)).thenReturn(Optional.of(ticket(9L)));
         UserAccount operator = mock(UserAccount.class);
         when(operator.getRole()).thenReturn(Role.OPERATOR);
         when(users.findById(99L)).thenReturn(Optional.of(operator));
@@ -218,13 +219,9 @@ class MaintenanceTicketServiceTest {
     void onlyAssignedTechnicianCanMoveOpenTicketToInProgress() {
         MaintenanceTicket ticket = ticket(7L);
         ticket.assignToTechnician(31L);
-        UserAccount firstTechnician = mock(UserAccount.class);
-        UserAccount secondTechnician = mock(UserAccount.class);
-        when(firstTechnician.getRole()).thenReturn(Role.TECHNICIAN);
-        when(secondTechnician.getRole()).thenReturn(Role.TECHNICIAN);
-        when(users.findById(31L)).thenReturn(Optional.of(firstTechnician));
-        when(users.findById(32L)).thenReturn(Optional.of(secondTechnician));
-        when(tickets.findById(7L)).thenReturn(Optional.of(ticket));
+        stubTechnician(31L);
+        stubTechnician(32L);
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
         when(tickets.save(ticket)).thenReturn(ticket);
 
         assertThat(service.startWork(7L, 31L).getStatus()).isEqualTo(MaintenanceTicketStatus.IN_PROGRESS);
@@ -243,6 +240,122 @@ class MaintenanceTicketServiceTest {
         verifyNoInteractions(tickets);
     }
 
+    @Test
+    @Tag("PT-41")
+    void closesTicketAndReturnsEligibleScooterToAvailableAfterCommit() {
+        MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
+        Scooter scooter = scooter(ScooterStatus.MAINTENANCE);
+        stubTechnician(31L);
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.save(ticket)).thenReturn(ticket);
+        when(fleet.changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.TICKET)).thenReturn(scooter);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            MaintenanceTicket closed = service.close(7L, 31L, "Brake pads replaced");
+            assertThat(closed.getStatus()).isEqualTo(MaintenanceTicketStatus.CLOSED);
+            assertThat(closed.getCloseNote()).isEqualTo("Brake pads replaced");
+            assertThat(closed.getClosedAt()).isEqualTo(NOW);
+            assertThat(closed.isClosedLate()).isFalse();
+            verify(fleet).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.TICKET);
+            verifyNoInteractions(sse);
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+            verify(sse).publish(scooter, null);
+            verify(commands, never()).send(any(), any());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @Tag("PT-41")
+    void leavesScooterInMaintenanceWhileAnotherTicketIsOpen() {
+        MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
+        stubTechnician(31L);
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.MAINTENANCE)));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.existsByScooterIdAndStatusNot(7L, MaintenanceTicketStatus.CLOSED)).thenReturn(true);
+
+        service.close(7L, 31L, "Completed repair");
+
+        verify(fleet, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @Tag("PT-41")
+    void leavesRetiredScooterRetiredWhenTicketCloses() {
+        MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
+        stubTechnician(31L);
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.RETIRED)));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+
+        service.close(7L, 31L, "Retired unit checked");
+
+        verify(fleet, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    @Tag("PT-41")
+    void marksLateClosureAndSendsClearFaultAfterCommitForFaultTicket() {
+        MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, true);
+        Scooter scooter = scooter(ScooterStatus.MAINTENANCE);
+        stubTechnician(31L);
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.save(ticket)).thenReturn(ticket);
+        when(fleet.changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.TICKET)).thenReturn(scooter);
+        when(commands.send(7L, ScooterCommand.CLEAR_FAULT))
+                .thenReturn(CompletableFuture.completedFuture(new CommandReply(7L, NOW, "id",
+                        ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)));
+        MaintenanceTicketService lateService = new MaintenanceTicketService(
+                tickets, users, scooters, hubs, states, bookings, fleet, sse, commands,
+                Clock.fixed(NOW.plusSeconds(5 * 60 * 60), ZoneOffset.UTC));
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            MaintenanceTicket closed = lateService.close(7L, 31L, "Repaired faulty brake");
+            assertThat(closed.isClosedLate()).isTrue();
+            assertThat(closed.isFaultRelated()).isTrue();
+            verify(commands, never()).send(any(), any());
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+            verify(commands).send(7L, ScooterCommand.CLEAR_FAULT);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @Tag("PT-41")
+    void clearsFaultReportedAfterTheTicketWasCreated() {
+        MaintenanceTicket ticket = assignedInProgressTicket(7L, 31L, false);
+        ScooterState currentFault = new ScooterState(new TelemetryReading(7L, NOW, 80, true, 0, 1L,
+                40, -8, PositionStatus.AT_HUB, true), NOW);
+        stubTechnician(31L);
+        when(tickets.findScooterIdById(7L)).thenReturn(Optional.of(7L));
+        when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter(ScooterStatus.MAINTENANCE)));
+        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
+        when(tickets.save(ticket)).thenReturn(ticket);
+        when(tickets.existsByScooterIdAndStatusNot(7L, MaintenanceTicketStatus.CLOSED)).thenReturn(false);
+        when(states.findById(7L)).thenReturn(Optional.of(currentFault));
+        when(fleet.changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.TICKET))
+                .thenReturn(scooter(ScooterStatus.AVAILABLE));
+        when(commands.send(7L, ScooterCommand.CLEAR_FAULT))
+                .thenReturn(CompletableFuture.completedFuture(new CommandReply(7L, NOW, "id",
+                        ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)));
+
+        service.close(7L, 31L, "Repaired reported fault");
+
+        verify(commands).send(7L, ScooterCommand.CLEAR_FAULT);
+    }
+
     @AfterEach
     void clearTransactionSynchronization() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -257,5 +370,23 @@ class MaintenanceTicketServiceTest {
     private MaintenanceTicket ticket(Long id) {
         return new MaintenanceTicket(id, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
                 MaintenanceTicketPriority.HIGH, NOW);
+    }
+
+    private MaintenanceTicket assignedInProgressTicket(Long id, Long technicianId, boolean faultRelated) {
+        MaintenanceTicket ticket = ticket(id);
+        ticket.assignToTechnician(technicianId);
+        ticket.startWork();
+        if (faultRelated) {
+            ticket.markFaultRelated();
+        }
+        return ticket;
+    }
+
+    private UserAccount stubTechnician(Long id) {
+        UserAccount technician = mock(UserAccount.class);
+        when(technician.getId()).thenReturn(id);
+        when(technician.getRole()).thenReturn(Role.TECHNICIAN);
+        when(users.findById(id)).thenReturn(Optional.of(technician));
+        return technician;
     }
 }

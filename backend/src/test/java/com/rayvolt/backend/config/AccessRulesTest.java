@@ -80,6 +80,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/assignee", OPERATORS),
                 new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/assigned", TECHNICIANS),
                 new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/start", TECHNICIANS),
+                new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/close", TECHNICIANS),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),

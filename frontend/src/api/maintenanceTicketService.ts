@@ -20,6 +20,10 @@ export type MaintenanceTicket = {
   slaDeadline: string
   status: 'OPEN' | 'IN_PROGRESS' | 'CLOSED'
   assignedTechnicianId: number | null
+  faultRelated: boolean
+  closeNote: string | null
+  closedAt: string | null
+  closedLate: boolean
 }
 
 export type TechnicianOption = {
@@ -104,6 +108,18 @@ export async function startMaintenanceTicket(ticketId: number): Promise<Maintena
   const response = await authFetch(`/api/maintenance-tickets/${ticketId}/start`, { method: 'PATCH' })
   if (!response.ok) {
     throw await responseError(response, 'start maintenance ticket')
+  }
+  return response.json() as Promise<MaintenanceTicket>
+}
+
+export async function closeMaintenanceTicket(ticketId: number, note: string): Promise<MaintenanceTicket> {
+  const response = await authFetch(`/api/maintenance-tickets/${ticketId}/close`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note }),
+  })
+  if (!response.ok) {
+    throw await responseError(response, 'close maintenance ticket')
   }
   return response.json() as Promise<MaintenanceTicket>
 }
