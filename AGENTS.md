@@ -13,6 +13,8 @@ All names are fictional.
 | `frontend/` | Web UI | React, npm |
 | `simulator/` | Telemetry simulator (separate container) | Python, paho-mqtt |
 | `broker/` | MQTT broker config | Mosquitto |
+| `prometheus/` | Metrics scrape config (backend `/actuator/prometheus`, 15 s, 7 days) | Prometheus |
+| `grafana/` | Data source, SLO dashboard and alert rules, loaded at startup (edit the files, not the UI) | Grafana |
 | `docs/` | Reports (PDF at each tag) | |
 | `.github/` | Workflows, PR template | GitHub Actions |
 | `.agents/skills/` | Agent skills (see section 8) | `SKILL.md` per skill |
@@ -29,6 +31,7 @@ backend/    ./mvnw test        # unit + slice tests, fast, no Docker
 frontend/   npm ci && npm run build
 simulator/  pip install -r requirements-dev.txt && pytest
 root        docker compose up --build   # whole system locally
+                                        # Grafana (SLO dashboard): http://localhost:3000/grafana/
 ```
 
 ## 3. Git flow
@@ -91,6 +94,8 @@ A story is done only when all of these are true:
 - Before implementing a change, read the related Jira story, its acceptance criteria and the existing code.
 - Follow the existing architecture and module responsibilities. Do not change architectural boundaries without justification
   (e.g. the backend talks to the simulator only through the MQTT broker, and only the MQTT adapter knows MQTT).
+- Every new `/api` endpoint gets a role rule in `SecurityConfig.accessRules` and a row in `AccessRulesTest`;
+  a new page also gets an entry in `frontend/src/auth/access.ts`. Without a rule an endpoint only needs login.
 - Do not add dependencies with known security vulnerabilities, and respect the dependency security checks in CI.
 - A PR description written by an agent follows `.github/pull_request_template.md`: it starts with the Jira item `PT-<n>`
   and the AC → test table, with each acceptance criterion copied from Jira and the test that covers it.

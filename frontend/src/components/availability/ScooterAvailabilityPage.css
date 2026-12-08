@@ -81,7 +81,7 @@
   z-index: 1000;
   width: min(21rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
-  overflow: hidden;
+  overflow: auto;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
@@ -228,3 +228,8 @@
     transition: none;
   }
 }
+
+.availability-battery { font-size: 1.2rem; }
+
+.ride-scooter .ride-actions { grid-column: 1 / -1; }
+.ride-scooter { grid-template-columns: minmax(0, 1fr) auto; }

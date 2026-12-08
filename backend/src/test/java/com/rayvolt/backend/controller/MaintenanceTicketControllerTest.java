@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import org.springframework.security.test.context.support.WithMockUser;
+import com.rayvolt.backend.config.ImportApiSecurity;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.MaintenanceTicket;
@@ -22,7 +24,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@ImportApiSecurity
 @WebMvcTest(MaintenanceTicketController.class)
+@WithMockUser(roles = "OPERATOR")
 @Tag("PT-38")
 class MaintenanceTicketControllerTest {
     @Autowired private MockMvc mvc;

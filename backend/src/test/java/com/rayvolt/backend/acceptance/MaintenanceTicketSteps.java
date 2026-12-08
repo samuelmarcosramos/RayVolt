@@ -1,5 +1,6 @@
 package com.rayvolt.backend.acceptance;
 
+import com.rayvolt.backend.support.TestRiders;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.PositionStatus;
@@ -21,6 +22,7 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import static com.rayvolt.backend.support.TestTokens.operator;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -72,7 +74,7 @@ public class MaintenanceTicketSteps {
         }
         if (status == ScooterStatus.RESERVED) {
             long riderId = scooterId + 10_000_000L;
-            riders.save(new TripRider(riderId, RiderCategory.WORKER, true, null));
+            TestRiders.save(jdbc, riders, new TripRider(riderId, RiderCategory.WORKER, true, null));
             bookings.save(new TripBooking(scooterId, riderId, NOW.plusSeconds(600)));
         }
         if (status == ScooterStatus.IN_USE) {
@@ -94,7 +96,7 @@ public class MaintenanceTicketSteps {
         String request = objectMapper.writeValueAsString(new TicketRequest(
                 scooterId, MaintenanceTicketType.valueOf(type), "Synthetic maintenance issue",
                 MaintenanceTicketPriority.valueOf(priority)));
-        String response = mvc.perform(post("/api/maintenance-tickets")
+        String response = mvc.perform(post("/api/maintenance-tickets").with(operator())
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
