@@ -56,80 +56,92 @@ class TicketAssignmentIT {
     void operatorAssignsAndReassignsOpenTicketOnlyToTechnicians(Page page) {
         Long scooter = addScooterAtMainGate();
         addUserAccount("pt39-operator@e2e.valdren.example", Role.OPERATOR, "Synthetic Operator");
-        Long firstTechnician = addUserAccount(
-                "pt39-technician-a@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician A");
+        addUserAccount("pt39-technician-a@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician A");
         Long secondTechnician = addUserAccount(
                 "pt39-technician-b@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician B");
         Locator row = openFleet(page, scooter);
+        showView(page, "Tickets");
 
-        page.getByLabel("Scooter").selectOption(scooter.toString());
-        page.getByLabel("Ticket type").selectOption("REPAIR");
-        page.getByLabel("Priority").selectOption("HIGH");
-        page.getByLabel("Description").fill("Synthetic brake fault");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
-
-        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
-        Long ticketId = ticketOf(scooter);
-        Locator technician = page.getByLabel("Technician for ticket #" + ticketId);
-        Assertions.assertThat(technician.locator("option").allInnerTexts())
+        Long ticketId = createTicket(page, scooter, "Synthetic brake fault");
+        Locator card = ticketCard(page, ticketId);
+        assertThat(technicianOf(card)).hasText("Not assigned");
+        String dropdown = "Technician for ticket #" + ticketId;
+        E2eSelect.dropdown(page, dropdown).click();
+        Assertions.assertThat(page.getByRole(AriaRole.OPTION).allInnerTexts())
                 .contains("Synthetic Technician A", "Synthetic Technician B")
                 .doesNotContain("Synthetic Operator");
+        page.getByRole(AriaRole.OPTION, new Page.GetByRoleOptions().setName("Synthetic Technician A")).click();
+        assign(page, ticketId);
+        assertThat(technicianOf(card)).hasText("Synthetic Technician A");
 
-        technician.selectOption(firstTechnician.toString());
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
-        assertThat(page.locator(".maintenance-ticket-assignment"))
-                .containsText("Assigned to Synthetic Technician A");
-
-        technician.selectOption(secondTechnician.toString());
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
-        assertThat(page.locator(".maintenance-ticket-assignment"))
-                .containsText("Assigned to Synthetic Technician B");
+        E2eSelect.choose(page, dropdown, "Synthetic Technician B");
+        assign(page, ticketId);
+        assertThat(technicianOf(card)).hasText("Synthetic Technician B");
         Assertions.assertThat(jdbc.sql("""
                 SELECT assigned_technician_id FROM maintenance_tickets WHERE id = :ticketId
                 """).param("ticketId", ticketId).query(Long.class).single())
                 .as("An open ticket can be reassigned to another technician")
                 .isEqualTo(secondTechnician);
+
+        showView(page, "Dashboard");
         assertThat(row).containsText("Maintenance");
     }
 
     @Test
     void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
         Long scooter = addScooterAtMainGate();
-        Long technicianId = addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN,
-                "Synthetic Technician");
+        addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician");
         openFleet(page, scooter);
-
-        page.getByLabel("Scooter").selectOption(scooter.toString());
-        page.getByLabel("Description").fill("Synthetic maintenance issue");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
-
-        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
-        Long ticketId = ticketOf(scooter);
+        showView(page, "Tickets");
+        Long ticketId = createTicket(page, scooter, "Synthetic maintenance issue");
         page.route("**/api/maintenance-tickets/*/assignee", route -> route.fulfill(
                 new Route.FulfillOptions()
                         .setStatus(409)
                         .setContentType("application/json")
                         .setBody("{\"detail\":\"Synthetic assignment rejected by backend\"}")));
 
-        page.getByLabel("Technician for ticket #" + ticketId).selectOption(technicianId.toString());
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
+        E2eSelect.choose(page, "Technician for ticket #" + ticketId, "Synthetic Technician");
+        assign(page, ticketId);
 
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Synthetic assignment rejected by backend");
     }
 
     @Test
-    void technicianDoesNotSeeTheAssignmentPanelOnTheFleetPage(Page page) {
+    void technicianHasNoTicketsViewOnTheFleetPage(Page page) {
         E2eLogin.as(page, port, Role.TECHNICIAN, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
 
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Fleet").setExact(true)))
-                .isVisible();
+        Locator views = page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Fleet view"));
+        assertThat(views.getByRole(AriaRole.BUTTON)).hasText(new String[] {"Dashboard", "Map"});
         assertThat(page.getByRole(AriaRole.HEADING,
-                new Page.GetByRoleOptions().setName("Open maintenance tickets"))).not().isVisible();
+                new Page.GetByRoleOptions().setName("Create maintenance ticket"))).not().isVisible();
         assertThat(page.getByRole(AriaRole.ALERT)).not().isVisible();
+    }
+
+    private Long createTicket(Page page, Long scooter, String description) {
+        E2eSelect.choose(page, "Scooter", "#" + scooter + " ·");
+        page.getByLabel("Description").fill(description);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
+        assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
+        return ticketOf(scooter);
+    }
+
+    private Locator ticketCard(Page page, Long ticketId) {
+        return page.getByRole(AriaRole.ARTICLE, new Page.GetByRoleOptions().setName("Ticket #" + ticketId + " · Repair"));
+    }
+
+    private Locator technicianOf(Locator card) {
+        return card.locator("dt:text-is('Technician') + dd");
+    }
+
+    private void assign(Page page, Long ticketId) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Assign ticket #" + ticketId)).click();
+    }
+
+    private void showView(Page page, String view) {
+        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Fleet view"))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(view).setExact(true))
+                .click();
     }
 
     private Long addScooterAtMainGate() {

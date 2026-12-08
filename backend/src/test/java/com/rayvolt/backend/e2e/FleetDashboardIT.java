@@ -94,6 +94,7 @@ class FleetDashboardIT {
         Locator row = openFleet(page, scooter);
         assertThat(row).containsText("Available");
 
+        showView(page, "Tickets");
         E2eSelect.choose(page, "Scooter", "#" + scooter + " ·");
         E2eSelect.choose(page, "Ticket type", "Repair");
         E2eSelect.choose(page, "Priority", "High · 4 hours");
@@ -101,6 +102,7 @@ class FleetDashboardIT {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
 
         assertThat(page.getByText(Pattern.compile("Ticket #\\d+ created\\."))).isVisible();
+        showView(page, "Dashboard");
         assertThat(row).containsText("Maintenance");
         Assertions.assertThat(jdbc.sql("""
                 SELECT count(*) FROM maintenance_tickets
@@ -120,6 +122,7 @@ class FleetDashboardIT {
                         .setContentType("application/json")
                         .setBody("{\"detail\":\"Synthetic request rejected by backend\"}")));
 
+        showView(page, "Tickets");
         E2eSelect.choose(page, "Scooter", "#" + scooter + " ·");
         page.getByLabel("Description").fill("Synthetic maintenance request");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create ticket")).click();
@@ -275,8 +278,12 @@ class FleetDashboardIT {
 
     private void openFleetMap(Page page) {
         openFleetPage(page);
+        showView(page, "Map");
+    }
+
+    private void showView(Page page, String view) {
         page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Fleet view"))
-                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Map").setExact(true))
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(view).setExact(true))
                 .click();
     }
 

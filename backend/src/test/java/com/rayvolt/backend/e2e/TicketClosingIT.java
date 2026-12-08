@@ -53,6 +53,21 @@ class TicketClosingIT {
     }
 
     @Test
+    void closingAsksForConfirmationAndKeepWorkingChangesNothing(Page page) {
+        Long ticket = addInProgressTicket("DATEADD('HOUR', -1, CURRENT_TIMESTAMP)");
+
+        E2eLogin.submit(page, port, TECHNICIAN, E2eLogin.PASSWORD);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Close ticket #" + ticket)).click();
+        Locator dialog = page.getByRole(AriaRole.DIALOG,
+                new Page.GetByRoleOptions().setName("Close ticket #" + ticket + "?"));
+        assertThat(dialog).containsText("It will be saved as closed late.");
+        dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Keep working")).click();
+
+        assertThat(dialog).not().isVisible();
+        Assertions.assertThat(column("status", ticket, String.class)).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
     void technicianClosesTicketWithNoteAndTheScooterIsAvailableAgain(Page page) {
         E2eLogin.account(users, passwords, TECHNICIAN, Role.TECHNICIAN, null);
         Long technicianId = users.findByEmail(TECHNICIAN).orElseThrow().getId();
@@ -70,20 +85,38 @@ class TicketClosingIT {
         Instant before = Instant.now();
 
         E2eLogin.submit(page, port, TECHNICIAN, E2eLogin.PASSWORD);
-        Locator row = page.getByRole(AriaRole.ROW).filter(
+        Locator card = page.getByRole(AriaRole.LISTITEM).filter(
                 new Locator.FilterOptions().setHasText("#" + scooter + " · Standard"));
-        assertThat(row).containsText("Synthetic brake issue");
-        page.getByLabel("Close note for ticket #" + ticket).fill("Synthetic brake pads replaced");
+        assertThat(card).containsText("Synthetic brake issue");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Close ticket #" + ticket)).click();
+        Locator dialog = page.getByRole(AriaRole.DIALOG,
+                new Page.GetByRoleOptions().setName("Close ticket #" + ticket + "?"));
+        assertThat(dialog).isVisible();
+        dialog.getByLabel("What did you do?").fill("Synthetic brake pads replaced");
+        dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Close ticket").setExact(true)).click();
 
-        assertThat(page.getByRole(AriaRole.STATUS)).containsText("Ticket #" + ticket + " closed at");
-        assertThat(row).not().isVisible();
+        assertThat(page.getByRole(AriaRole.STATUS)).containsText("Ticket #" + ticket + " closed on time at");
+        assertThat(dialog).not().isVisible();
+        assertThat(card).not().isVisible();
         Assertions.assertThat(column("status", ticket, String.class)).isEqualTo("CLOSED");
         Assertions.assertThat(column("close_note", ticket, String.class)).isEqualTo("Synthetic brake pads replaced");
         Assertions.assertThat(column("closed_late", ticket, Boolean.class)).isFalse();
         Assertions.assertThat(column("closed_at", ticket, Instant.class)).isAfterOrEqualTo(before.minusSeconds(1));
         Assertions.assertThat(jdbc.sql("SELECT status FROM scooters WHERE id = :id")
                 .param("id", scooter).query(String.class).single()).isEqualTo("AVAILABLE");
+    }
+
+    private Long addInProgressTicket(String deadline) {
+        E2eLogin.account(users, passwords, TECHNICIAN, Role.TECHNICIAN, null);
+        Long technicianId = users.findByEmail(TECHNICIAN).orElseThrow().getId();
+        jdbc.sql("INSERT INTO scooters (type, hub_id, status) VALUES ('Standard', 1, 'MAINTENANCE')").update();
+        Long scooter = jdbc.sql("SELECT max(id) FROM scooters").query(Long.class).single();
+        jdbc.sql("INSERT INTO maintenance_tickets (scooter_id, ticket_type, description, priority, created_at, "
+                + "sla_deadline, assigned_technician_id, status) VALUES (:scooterId, 'REPAIR', 'Synthetic late issue', "
+                + "'HIGH', DATEADD('HOUR', -5, CURRENT_TIMESTAMP), " + deadline + ", :technicianId, 'IN_PROGRESS')")
+                .param("scooterId", scooter).param("technicianId", technicianId).update();
+        return jdbc.sql("SELECT id FROM maintenance_tickets WHERE scooter_id = :scooterId")
+                .param("scooterId", scooter).query(Long.class).single();
     }
 
     private <T> T column(String name, Long ticket, Class<T> type) {
