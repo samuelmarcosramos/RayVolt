@@ -22,7 +22,7 @@ public class RideTermsController {
             + "and charge terms for confirmation before starting. Values come from the same policy and payment "
             + "gateway used at start; the client cannot supply them. Returns 401 or 403 for missing access.")
     public RideTerms terms(Principal principal) {
-        TripPolicy policy = policies.forRider(RiderIdentity.requireId(principal));
+        TripPolicy policy = policies.forRider(UserIdentity.requireId(principal));
         RuleValues values = rules.current().getValues();
         boolean required = policy.getCategory().requiresDeposit() && values.depositAmount().signum() > 0;
         return new RideTerms(required, required ? values.depositAmount() : BigDecimal.ZERO,

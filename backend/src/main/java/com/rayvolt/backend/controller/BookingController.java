@@ -22,7 +22,7 @@ public class BookingController {
     @Operation(summary = "Read the authenticated rider's active booking", description = "Returns the owner and exact "
             + "expiry for a page refresh, or 204 if there is no unexpired booking. Requires the PT-9 principal mapping.")
     public ResponseEntity<TripBooking> current(Principal principal) {
-        return service.current(RiderIdentity.requireId(principal)).map(ResponseEntity::ok)
+        return service.current(UserIdentity.requireId(principal)).map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
@@ -34,7 +34,7 @@ public class BookingController {
             + "403 for account or policy restrictions, 404 for an unknown scooter, and 409 for an "
             + "unavailable scooter, low battery or an existing booking or trip.")
     public TripBooking book(Principal principal, @Valid @RequestBody BookingRequest request) {
-        return service.book(RiderIdentity.requireId(principal), request.scooterId());
+        return service.book(UserIdentity.requireId(principal), request.scooterId());
     }
 
     @DeleteMapping("/{scooterId}")
@@ -44,7 +44,7 @@ public class BookingController {
             + "403 for another rider's booking, 404 for a missing booking and 409 at or after expiry. "
             + "A scooter already moved to maintenance is not made available.")
     public void cancel(Principal principal, @PathVariable Long scooterId) {
-        service.cancel(RiderIdentity.requireId(principal), scooterId);
+        service.cancel(UserIdentity.requireId(principal), scooterId);
     }
 
     public record BookingRequest(@NotNull @Positive Long scooterId) { }

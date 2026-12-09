@@ -18,6 +18,21 @@ visitors pay a deposit, and anyone who goes over the allowed time or damages a s
 **Concretization:** service pool (client: the company that owns the industrial complex; usage: work trips and
 security patrols between hubs inside the complex).
 
+## Running locally
+
+```
+docker compose up --build
+```
+
+The app opens at <http://localhost:3000> and asks for a login. No accounts are stored in the repository: set these
+variables in `.env` (never committed) before the first start, and the backend creates that admin account once.
+
+| Variable | What |
+|---|---|
+| `RAYVOLT_ADMIN_EMAIL` | Email of the first admin account |
+| `RAYVOLT_ADMIN_PASSWORD` | Its password |
+| `RAYVOLT_JWT_SECRET` | Key that signs login tokens: `openssl rand -base64 32`. Without it, a random key is used and everyone must log in again after a restart |
+
 ## Project team
 
 | Name | Student no. | Role |
@@ -37,7 +52,7 @@ Every member is also a developer.
 | Related repositories | none |
 | API documentation | Swagger UI: `/api/docs` (backend) |
 | Static analysis dashboard | not available yet |
-| Observability dashboard | not available yet |
+| Observability dashboard | Grafana: <http://deti-tqs-15.ua.pt:3000/grafana/d/rayvolt-slos/rayvolt-slos> (UA network) |
 | Deployed application | not available yet |
 
 ### Trip rules (PT-52)
@@ -57,12 +72,12 @@ Battery accepts integers from 0 to 100 inclusive. Grace accepts non-negative
 integer minutes. Amounts accept EUR cents from 0 to 9,999,999,999.99 inclusive.
 Missing, invalid or negative values return 400; missing authentication returns
 401 and a missing manager role returns 403. The server supplies the audit author
-and timestamp. The Users/authentication module must supply the principal and role;
-there is no client-supplied identity override or development login.
+and timestamp. The login JWT supplies the principal and role. All three endpoints
+and the Rules page are restricted to CLIENT_MANAGER accounts.
 
 Every new trip references its immutable rule revision. Existing trips retain
 their original pricing and grace period, including trips created before migration
-V11. Category access hours, scooter types and maximum trip duration still apply.
+V14. Category access hours, scooter types and maximum trip duration still apply.
 Deposit eligibility remains category-based; a zero deposit disables the hold.
 Damage and speeding amounts are captured for future penalty processing; this
 story does not introduce detection or charging for those events.

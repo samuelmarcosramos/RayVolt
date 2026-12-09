@@ -5,25 +5,17 @@ import com.microsoft.playwright.junit.UsePlaywright;
 import com.microsoft.playwright.options.AriaRole;
 import com.rayvolt.backend.RulesFixture;
 import com.rayvolt.backend.repository.TripRulesRepository;
-import jakarta.servlet.*;
-import jakarta.servlet.http.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.*;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.context.annotation.*;
 import org.springframework.test.context.bean.override.convention.TestBean;
-import org.springframework.web.filter.OncePerRequestFilter;
-import java.io.IOException;
-import java.security.Principal;
 import java.time.*;
 import java.time.Clock;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.web.resources.static-locations=file:../frontend/dist/", "spring.datasource.url=jdbc:h2:mem:rules-page"})
-@Import(RulesPageIT.ManagerIdentity.class)
 @UsePlaywright(FleetDashboardIT.NoAnimations.class)
 @Tag("PT-52")
 class RulesPageIT {
@@ -32,20 +24,8 @@ class RulesPageIT {
     @TestBean Clock clock;
     static Clock clock() { return Clock.fixed(Instant.parse("2026-12-08T12:00:00Z"), ZoneOffset.UTC); }
 
-    @TestConfiguration
-    static class ManagerIdentity {
-        @Bean FilterRegistrationBean<OncePerRequestFilter> managerPrincipal() {
-            return new FilterRegistrationBean<>(new OncePerRequestFilter() {
-                @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                        FilterChain chain) throws ServletException, IOException {
-                    chain.doFilter(new HttpServletRequestWrapper(request) {
-                        @Override public Principal getUserPrincipal() { return () -> "synthetic-manager"; }
-                        @Override public boolean isUserInRole(String role) { return "CLIENT_MANAGER".equals(role); }
-                    }, response);
-                }
-            });
-        }
-    }
+    @Autowired com.rayvolt.backend.repository.UserAccountRepository users;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
 
     @BeforeEach void reset() {
         rules.deleteAll();
@@ -54,7 +34,10 @@ class RulesPageIT {
 
     private void open(Page page) {
         E2eLogin.serveAppRoutes(page, port);
-        page.navigate("http://localhost:" + port + "/");
+        String email = E2eLogin.account(users, passwords, "manager@e2e.valdren.example", "synthetic-manager",
+                com.rayvolt.backend.model.Role.CLIENT_MANAGER, null);
+        E2eLogin.submit(page, port, email, E2eLogin.PASSWORD);
+        assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Rules").setExact(true)).click();
         assertThat(page.getByLabel("Minimum battery (%)")).hasValue("10");
     }
@@ -70,7 +53,7 @@ class RulesPageIT {
         page.getByLabel("Deposit (EUR)").fill("25");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Rules saved. New trips will use these values.");
-        assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false))).containsText("synthetic-manager");
+        assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false))).containsText(users.findByEmail("manager@e2e.valdren.example").orElseThrow().getId().toString());
         page.reload();
         assertThat(page.getByLabel("Minimum battery (%)")).hasValue("30");
         assertThat(page.getByLabel("Grace period (minutes)")).hasValue("8");

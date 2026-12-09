@@ -1,5 +1,6 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
 import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.TripPolicy;
 import com.rayvolt.backend.service.TripRulesService;
@@ -17,10 +18,12 @@ import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.Set;
 
+import static com.rayvolt.backend.support.TestTokens.rider;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@ImportApiSecurity
 @WebMvcTest(RideTermsController.class)
 @Tag("PT-16") @Tag("PT-17")
 class RideTermsControllerTest {
@@ -40,7 +43,7 @@ class RideTermsControllerTest {
     void returnsTheAuthenticatedRidersDepositAndPolicyTerms(RiderCategory category) throws Exception {
         when(policies.forRider(7L)).thenReturn(policy(category));
 
-        mvc.perform(get("/api/trips/terms").principal(() -> "7"))
+        mvc.perform(get("/api/trips/terms").with(rider("7")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.depositRequired").value(true))
                 .andExpect(jsonPath("$.depositAmount").value(25.00))
@@ -57,7 +60,7 @@ class RideTermsControllerTest {
     void returnsZeroDepositForCategoriesThatDoNotRequireIt(RiderCategory category) throws Exception {
         when(policies.forRider(7L)).thenReturn(policy(category));
 
-        mvc.perform(get("/api/trips/terms").principal(() -> "7"))
+        mvc.perform(get("/api/trips/terms").with(rider("7")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.depositRequired").value(false))
                 .andExpect(jsonPath("$.depositAmount").value(0))

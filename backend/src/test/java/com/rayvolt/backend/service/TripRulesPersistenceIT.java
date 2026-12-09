@@ -40,6 +40,7 @@ class TripRulesPersistenceIT {
     @Autowired DepositHoldRepository holds;
     @Autowired HubRepository hubs;
     @Autowired EntityManager entityManager;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
     @Test void migrationSeedsTheSpecifiedDefaults() {
         var values = rules.current().getValues();
@@ -83,7 +84,8 @@ class TripRulesPersistenceIT {
 
     private Long scooterFor(Long riderId) {
         Long hub = hubs.findAll().getFirst().getId();
-        riders.save(new TripRider(riderId, RiderCategory.VISITOR, true, LocalDate.of(2026, 12, 31)));
+        com.rayvolt.backend.support.TestRiders.save(jdbc, riders,
+                new TripRider(riderId, RiderCategory.VISITOR, true, LocalDate.of(2026, 12, 31)));
         accounts.save(new DepositAccount(riderId, new BigDecimal("50")));
         Long id = scooters.save(new Scooter("Standard", hub)).getId();
         states.save(new ScooterState(new TelemetryReading(id, NOW, 80, true, 0, hub, 40, -8, PositionStatus.AT_HUB, false), NOW));

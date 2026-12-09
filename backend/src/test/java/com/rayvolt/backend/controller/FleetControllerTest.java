@@ -1,5 +1,8 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.ImportApiSecurity;
+import org.springframework.security.test.context.support.WithMockUser;
+
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
@@ -19,11 +22,14 @@ import java.util.Set;
 import java.time.LocalTime;
 import java.math.BigDecimal;
 import com.rayvolt.backend.model.*;
+import static com.rayvolt.backend.support.TestTokens.rider;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(FleetController.class)
+@ImportApiSecurity
+@WithMockUser(roles = "OPERATOR")
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;
@@ -33,6 +39,12 @@ class FleetControllerTest {
     @MockitoBean private FleetService service;
     private final Long id = 1L;
     private final Long hub = 2L;
+
+    /** Riders see the scooters their policy allows: the default 10% minimum and every type. */
+    private void riderWithDefaultPolicy() {
+        when(policies.forRider(1L)).thenReturn(new TripPolicy(RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN,
+                "Europe/Lisbon", 10, 30, BigDecimal.ONE, Set.of("Standard", "Cargo", "Patrol")));
+    }
 
     private String request() {
         return "{\"type\":\"Standard\",\"hubId\":" + hub + "}";
@@ -48,10 +60,11 @@ class FleetControllerTest {
     @Test
     @Tag("PT-14")
     void availableScootersWithoutTypeReturnsServiceResults() throws Exception {
+        riderWithDefaultPolicy();
         when(service.findAvailable(hub, null, 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, 10)));
 
-        mvc.perform(get("/api/scooters/available").param("hubId", hub.toString()))
+        mvc.perform(get("/api/scooters/available").with(rider("1")).param("hubId", hub.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(id.intValue()))
                 .andExpect(jsonPath("$[0].type").value("Standard"))
@@ -61,10 +74,11 @@ class FleetControllerTest {
     @Test
     @Tag("PT-426")
     void availableScootersWithoutHubSearchEveryHub() throws Exception {
+        riderWithDefaultPolicy();
         when(service.findAvailable(null, null, 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, 60)));
 
-        mvc.perform(get("/api/scooters/available"))
+        mvc.perform(get("/api/scooters/available").with(rider("1")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].hubId").value(hub.intValue()));
         verify(service).findAvailable(null, null, 10);
@@ -73,10 +87,11 @@ class FleetControllerTest {
     @Test
     @Tag("PT-14")
     void availableScootersPassOptionalType() throws Exception {
+        riderWithDefaultPolicy();
         when(service.findAvailable(hub, "Patrol", 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Patrol", hub, ScooterStatus.AVAILABLE, 75)));
 
-        mvc.perform(get("/api/scooters/available").param("hubId", hub.toString())
+        mvc.perform(get("/api/scooters/available").with(rider("1")).param("hubId", hub.toString())
                         .param("type", "Patrol"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("Patrol"))
@@ -86,8 +101,9 @@ class FleetControllerTest {
     @Test
     @Tag("PT-14")
     void availableScootersRejectUnknownType() throws Exception {
+        riderWithDefaultPolicy();
         when(service.findAvailable(hub, "Foo", 10)).thenThrow(new BadRequestException("Unsupported scooter type"));
-        mvc.perform(get("/api/scooters/available").param("hubId", hub.toString()).param("type", "Foo"))
+        mvc.perform(get("/api/scooters/available").with(rider("1")).param("hubId", hub.toString()).param("type", "Foo"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
         verify(service).findAvailable(hub, "Foo", 10);
@@ -96,9 +112,10 @@ class FleetControllerTest {
     @Test
     @Tag("PT-14")
     void availableScootersReturnUnknownBatteryWhenTelemetryIsMissing() throws Exception {
+        riderWithDefaultPolicy();
         when(service.findAvailable(hub, null, 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, null)));
-        mvc.perform(get("/api/scooters/available").param("hubId", hub.toString()))
+        mvc.perform(get("/api/scooters/available").with(rider("1")).param("hubId", hub.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].batteryPercent").value(org.hamcrest.Matchers.nullValue()));
     }
@@ -192,7 +209,7 @@ class FleetControllerTest {
         when(service.findAvailable(1L, null, 20)).thenReturn(List.of(
                 new AvailableScooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE, 20),
                 new AvailableScooter(8L, "Patrol", 1L, ScooterStatus.AVAILABLE, 80)));
-        mvc.perform(get("/api/scooters/available").param("hubId", "1").principal(() -> "1"))
+        mvc.perform(get("/api/scooters/available").param("hubId", "1").with(rider("1")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(7));
         verify(service).findAvailable(1L, null, 20);

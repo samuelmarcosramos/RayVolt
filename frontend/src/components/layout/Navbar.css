@@ -109,11 +109,48 @@
   color: var(--primary);
 }
 
-@media (max-width: 640px) {
+.session {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.session + .theme-toggle {
+  margin-left: 0;
+}
+
+.session-user {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.logout {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logout:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.logout:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
   .navbar { flex-wrap: wrap; gap: 1rem; padding: 1rem; }
   .navbar nav { order: 3; flex-basis: 100%; min-width: 0; }
   .nav-links { justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
-  .nav-links a { display: inline-block; min-height: 2.75rem; padding: 0.5rem 0; }
+  .nav-links a { display: inline-block; white-space: nowrap; min-height: 2.75rem; padding: 0.5rem 0; }
   .brand { min-width: 0; max-width: calc(100% - 3.5rem); }
   .brand-text { max-width: calc(100vw - 8rem); }
   .theme-toggle { flex: none; }

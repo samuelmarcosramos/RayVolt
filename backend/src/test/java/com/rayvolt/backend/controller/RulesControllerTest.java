@@ -15,6 +15,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@com.rayvolt.backend.config.ImportApiSecurity
 @WebMvcTest(RulesController.class)
 @Tag("PT-52")
 class RulesControllerTest {
@@ -27,7 +28,7 @@ class RulesControllerTest {
 
     @Test void readsCurrentValues() throws Exception {
         when(rules.current()).thenReturn(RulesFixture.defaults());
-        mvc.perform(get("/api/rules")).andExpect(status().isOk())
+        mvc.perform(manager(get("/api/rules"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.values.minimumBattery").value(10))
                 .andExpect(jsonPath("$.values.graceMinutes").value(5))
                 .andExpect(jsonPath("$.values.overtimeRate").value(0.5))
@@ -51,9 +52,9 @@ class RulesControllerTest {
 
     @Test void requiresAuthenticationAndManagerRoleForWritesAndHistory() throws Exception {
         mvc.perform(put("/api/rules").contentType("application/json").content(VALID)).andExpect(status().isUnauthorized());
-        mvc.perform(put("/api/rules").principal(() -> "rider").contentType("application/json").content(VALID)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/rules").with(com.rayvolt.backend.support.TestTokens.rider("1")).contentType("application/json").content(VALID)).andExpect(status().isForbidden());
         mvc.perform(get("/api/rules/history")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/rules/history").principal(() -> "rider")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/rules/history").with(com.rayvolt.backend.support.TestTokens.rider("1"))).andExpect(status().isForbidden());
         verifyNoInteractions(rules);
     }
 
@@ -72,6 +73,8 @@ class RulesControllerTest {
     }
 
     private MockHttpServletRequestBuilder manager(MockHttpServletRequestBuilder request) {
-        return request.principal(() -> "synthetic-manager").with(value -> { value.addUserRole("CLIENT_MANAGER"); return value; });
+        return request.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(token -> token.subject("synthetic-manager"))
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CLIENT_MANAGER")));
     }
 }

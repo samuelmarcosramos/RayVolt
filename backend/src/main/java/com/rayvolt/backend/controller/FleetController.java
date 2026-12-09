@@ -17,7 +17,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/scooters")
-// TODO: restrict these operations to operators when the Users module provides authorization.
 public class FleetController {
     private final FleetService service;
     private final RiderPolicyService policies;
@@ -44,7 +43,7 @@ public class FleetController {
             @Parameter(description = "Optional scooter type: Standard, Cargo, or Patrol")
             @RequestParam(required = false) String type, Principal principal) {
         if (principal == null) return service.findAvailable(hubId, type, rules.current().getValues().minimumBattery());
-        TripPolicy policy = policies.forRider(RiderIdentity.requireId(principal));
+        TripPolicy policy = policies.forRider(UserIdentity.requireId(principal));
         return service.findAvailable(hubId, type, policy.getMinimumBattery()).stream()
                 .filter(scooter -> policy.allowsType(scooter.type())).toList();
     }
