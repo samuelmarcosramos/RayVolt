@@ -4,7 +4,7 @@
 
 | SLO | k6 threshold |
 |---|---|
-| API latency p95 <= 500 ms | `http_req_duration{slo:api}`: `p(95)<500` |
+| API latency p95 <= 500 ms | `http_req_duration{slo:api}`: `p(95)<=500` |
 | Server errors < 1% | `server_errors` (5xx answers): `rate<0.01` |
 | Telemetry lag p95 <= 5 s | `telemetry_lag_p95_seconds`: `max<=5`, read from `GET /api/metrics/tech` at the end of the run |
 
