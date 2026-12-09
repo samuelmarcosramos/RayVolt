@@ -5,20 +5,27 @@ import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.service.MaintenanceTicketService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/maintenance-tickets")
-// TODO: enforce operator authorization when Users is integrated.
+@SecurityRequirement(name = "bearer")
 public class MaintenanceTicketController {
     private final MaintenanceTicketService service;
 
@@ -34,10 +41,58 @@ public class MaintenanceTicketController {
         return service.create(request.scooterId(), request.type(), request.description(), request.priority());
     }
 
+    @GetMapping("/open")
+    @Operation(summary = "List open maintenance tickets", description = "Returns open tickets ordered by SLA deadline.")
+    public List<MaintenanceTicket> openTickets() {
+        return service.openTickets();
+    }
+
+    @GetMapping("/technicians")
+    @Operation(summary = "List technician accounts", description = "Returns accounts whose role is TECHNICIAN.")
+    public List<MaintenanceTicketService.TechnicianOption> technicians() {
+        return service.technicians();
+    }
+
+    @GetMapping("/assigned")
+    @Operation(summary = "List the authenticated technician's tickets",
+            description = "Returns only this technician's non-closed tickets ordered by SLA deadline.")
+    public List<MaintenanceTicketService.TechnicianTicket> assignedTickets(Principal principal) {
+        return service.assignedTickets(UserIdentity.requireId(principal));
+    }
+
+    @PatchMapping("/{ticketId}/start")
+    @Operation(summary = "Start work on an assigned ticket",
+            description = "Moves this technician's open ticket to IN_PROGRESS.")
+    public MaintenanceTicket startWork(@PathVariable Long ticketId, Principal principal) {
+        return service.startWork(ticketId, UserIdentity.requireId(principal));
+    }
+
+    @PostMapping("/{ticketId}/close")
+    @Operation(summary = "Close an assigned maintenance ticket",
+            description = "Records the close note and time, marks late closures, restores eligible scooters, and "
+                    + "sends CLEAR_FAULT for tickets created while telemetry reported a fault.")
+    public MaintenanceTicket close(@PathVariable Long ticketId, Principal principal,
+            @Valid @RequestBody CloseMaintenanceTicketRequest request) {
+        return service.close(ticketId, UserIdentity.requireId(principal), request.note());
+    }
+
+    @PatchMapping("/{ticketId}/assignee")
+    @Operation(summary = "Assign an open ticket", description = "Assigns or reassigns an open ticket to a technician.")
+    public MaintenanceTicket assign(@PathVariable Long ticketId,
+            @Valid @RequestBody AssignMaintenanceTicketRequest request) {
+        return service.assign(ticketId, request.technicianId());
+    }
+
     public record CreateMaintenanceTicketRequest(
             @NotNull @Positive Long scooterId,
             @NotNull MaintenanceTicketType type,
             @NotBlank String description,
             @NotNull MaintenanceTicketPriority priority) {
+    }
+
+    public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
+    }
+
+    public record CloseMaintenanceTicketRequest(@NotBlank @Size(max = 500) String note) {
     }
 }

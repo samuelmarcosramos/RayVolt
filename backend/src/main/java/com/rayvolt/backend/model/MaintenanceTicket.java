@@ -1,6 +1,7 @@
 package com.rayvolt.backend.model;
 
 import com.rayvolt.backend.errors.BadRequestException;
+import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -41,6 +42,21 @@ public class MaintenanceTicket {
 
     @Column(name = "sla_deadline", nullable = false)
     private Instant slaDeadline;
+
+    @Column(name = "assigned_technician_id")
+    private Long assignedTechnicianId;
+
+    @Column(name = "fault_related", nullable = false)
+    private boolean faultRelated;
+
+    @Column(name = "close_note", length = 500)
+    private String closeNote;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Column(name = "closed_late", nullable = false)
+    private boolean closedLate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -100,5 +116,59 @@ public class MaintenanceTicket {
 
     public MaintenanceTicketStatus getStatus() {
         return status;
+    }
+
+    public Long getAssignedTechnicianId() {
+        return assignedTechnicianId;
+    }
+
+    public boolean isFaultRelated() {
+        return faultRelated;
+    }
+
+    public String getCloseNote() {
+        return closeNote;
+    }
+
+    public Instant getClosedAt() {
+        return closedAt;
+    }
+
+    public boolean isClosedLate() {
+        return closedLate;
+    }
+
+    public void markFaultRelated() {
+        faultRelated = true;
+    }
+
+    public void startWork() {
+        if (status != MaintenanceTicketStatus.OPEN) {
+            throw new ConflictException("Only open tickets can move to in progress");
+        }
+        status = MaintenanceTicketStatus.IN_PROGRESS;
+    }
+
+    public void close(String note, Instant closedAt) {
+        if (status != MaintenanceTicketStatus.IN_PROGRESS) {
+            throw new ConflictException("Only in-progress tickets can be closed");
+        }
+        if (note == null || note.isBlank() || note.strip().length() > 500) {
+            throw new BadRequestException("Close note must contain 1 to 500 characters");
+        }
+        if (closedAt == null) {
+            throw new BadRequestException("Ticket close time is required");
+        }
+        this.closeNote = note.strip();
+        this.closedAt = closedAt;
+        this.closedLate = closedAt.isAfter(slaDeadline);
+        this.status = MaintenanceTicketStatus.CLOSED;
+    }
+
+    public void assignToTechnician(Long technicianId) {
+        if (technicianId == null || technicianId <= 0) {
+            throw new BadRequestException("Technician ID must be a positive number");
+        }
+        this.assignedTechnicianId = technicianId;
     }
 }

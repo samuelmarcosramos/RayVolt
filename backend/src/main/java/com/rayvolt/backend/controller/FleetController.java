@@ -41,7 +41,7 @@ public class FleetController {
             @Parameter(description = "Optional scooter type: Standard, Cargo, or Patrol")
             @RequestParam(required = false) String type, Principal principal) {
         if (principal == null) return service.findAvailable(hubId, type);
-        TripPolicy policy = policies.forRider(RiderIdentity.requireId(principal));
+        TripPolicy policy = policies.forRider(UserIdentity.requireId(principal));
         return service.findAvailable(hubId, type, policy.getMinimumBattery()).stream()
                 .filter(scooter -> policy.allowsType(scooter.type())).toList();
     }
