@@ -40,6 +40,8 @@ public class ManageAccountsSteps {
     public void cleanUsers() {
         jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email LIKE '%@valdren.example')")
                 .update();
+        // Tickets left by other features reference technician accounts.
+        jdbc.sql("DELETE FROM maintenance_tickets").update();
         jdbc.sql("DELETE FROM users WHERE id NOT IN (SELECT id FROM trip_riders)").update();
         tokens.clear();
     }
