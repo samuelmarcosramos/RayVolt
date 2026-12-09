@@ -4,12 +4,15 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.junit.UsePlaywright;
 import com.microsoft.playwright.options.AriaRole;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -104,6 +107,26 @@ class TicketClosingIT {
         Assertions.assertThat(column("closed_at", ticket, Instant.class)).isAfterOrEqualTo(before.minusSeconds(1));
         Assertions.assertThat(jdbc.sql("SELECT status FROM scooters WHERE id = :id")
                 .param("id", scooter).query(String.class).single()).isEqualTo("AVAILABLE");
+    }
+
+    @Test
+    void noteCannotBeEditedWhileTheCloseIsSaving(Page page) {
+        Long ticket = addInProgressTicket("DATEADD('DAY', 3, CURRENT_TIMESTAMP)");
+        List<Route> held = new ArrayList<>();
+        page.route("**/api/maintenance-tickets/" + ticket + "/close", held::add);
+
+        E2eLogin.submit(page, port, TECHNICIAN, E2eLogin.PASSWORD);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Close ticket #" + ticket)).click();
+        Locator dialog = page.getByRole(AriaRole.DIALOG,
+                new Page.GetByRoleOptions().setName("Close ticket #" + ticket + "?"));
+        Locator note = dialog.getByLabel("What did you do?");
+        note.fill("Synthetic tyre swapped");
+        dialog.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Close ticket").setExact(true)).click();
+
+        assertThat(note).isDisabled();
+        held.forEach(Route::resume);
+        assertThat(dialog).not().isVisible();
+        Assertions.assertThat(column("close_note", ticket, String.class)).isEqualTo("Synthetic tyre swapped");
     }
 
     private Long addInProgressTicket(String deadline) {
