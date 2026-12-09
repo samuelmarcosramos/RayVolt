@@ -148,7 +148,7 @@ function TechnicianTicketsPage() {
             )}
             <label>
               What did you do?
-              <textarea data-autofocus required maxLength={500} rows={4} value={closeNote}
+              <textarea data-autofocus required maxLength={500} rows={4} value={closeNote} disabled={closeBusy}
                 onChange={(event) => setCloseNote(event.target.value)} />
               <span className="close-ticket-count">{closeNote.length}/500</span>
             </label>
