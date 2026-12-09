@@ -37,7 +37,7 @@ function span(ms: number): string {
   return `${Math.floor(hours / 24)} days`
 }
 
-const AT_RISK_MINUTES = 60
+const AT_RISK_MS = 60 * 60000
 
 export function isLate(iso: string, now: number): boolean {
   return Date.parse(iso) < now
@@ -45,7 +45,7 @@ export function isLate(iso: string, now: number): boolean {
 
 export function isAtRisk(iso: string, now: number): boolean {
   const left = Date.parse(iso) - now
-  return left >= 0 && roundedMinutes(left) <= AT_RISK_MINUTES
+  return left >= 0 && left < AT_RISK_MS
 }
 
 export function dueText(iso: string, now: number): string {

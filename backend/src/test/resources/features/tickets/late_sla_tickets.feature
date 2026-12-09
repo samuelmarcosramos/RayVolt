@@ -13,7 +13,7 @@ Feature: Operators see tickets that are late on their SLA
     And the ticket for scooter 3 shows "In progress"
     And the ticket for scooter 2 is not marked as late
 
-  Scenario Outline: Tickets with 1 hour or less left are flagged as at risk
+  Scenario Outline: Tickets with less than 1 hour left are flagged as at risk
     Given an open ticket for scooter 1 whose SLA deadline is in <time left>
     When the operator opens the tickets view
     Then the ticket for scooter 1 <flag>
@@ -21,8 +21,7 @@ Feature: Operators see tickets that are late on their SLA
     Examples:
       | time left  | flag                       |
       | 59 minutes | is marked as "At risk"     |
-      | 60 minutes | is marked as "At risk"     |
-      | 61 minutes | is not marked as "At risk" |
+      | 60 minutes | is not marked as "At risk" |
 
   Scenario: Tickets view shows the number of late tickets
     Given an open ticket for scooter 1 whose SLA deadline passed 2 hours ago
