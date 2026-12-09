@@ -1,0 +1,20 @@
+{
+  "com.rayvolt.backend.e2e.RulesPageIT": [
+    "PT-52"
+  ],
+  "com.rayvolt.backend.model.RuleValuesTest": [
+    "PT-52"
+  ],
+  "com.rayvolt.backend.model.TripRulesSnapshotTest": [
+    "PT-52"
+  ],
+  "com.rayvolt.backend.controller.RulesControllerTest": [
+    "PT-52"
+  ],
+  "com.rayvolt.backend.service.TripRulesServiceTest": [
+    "PT-52"
+  ],
+  "com.rayvolt.backend.service.TripRulesPersistenceIT": [
+    "PT-52"
+  ]
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getRules, saveRules } from '../../api/rulesService'
 import type { RuleValues, TripRules } from '../../api/rulesService'
+import { formProblem } from '../../utils/formCheck'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
 import './RulesPage.css'
@@ -38,6 +39,8 @@ export default function RulesPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!rules || pending) return
+    const problem = formProblem(event.currentTarget)
+    if (problem) { setError(problem); setSaved(false); return }
     const values = { ...rules.values }
     for (const { key } of fields) values[key] = Number(draft[key] ?? rules.values[key])
     setPending(true)
@@ -65,13 +68,13 @@ export default function RulesPage() {
     {!rules && !error && <p role="status">Loading rules…</p>}
     {!rules && error && <ActionButton onClick={() => { setError(''); setAttempt(value => value + 1) }}>Try again</ActionButton>}
     {rules && <Card className="rules-card">
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <fieldset disabled={pending}>
           <legend>Trip settings</legend>
           <div className="rules-fields">
             {fields.map(({ key, label, unit, max, step }) => <label key={key}>
               <span>{label} ({unit})</span>
-              <input type="number" min="0" max={max} step={step} required
+              <input name={label} type="number" min="0" max={max} step={step} required
                 value={draft[key] ?? rules.values[key]} onChange={event => {
                   setDraft(value => ({ ...value, [key]: event.target.value }))
                   setSaved(false)

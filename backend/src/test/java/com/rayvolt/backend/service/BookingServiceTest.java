@@ -4,7 +4,6 @@ import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import org.junit.jupiter.api.*;
-import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
@@ -33,8 +32,7 @@ class BookingServiceTest {
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
         when(riders.findByIdForUpdate(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));
         when(policies.findById(RiderCategory.WORKER)).thenReturn(Optional.of(new TripPolicy(
-                RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 10, 30,
-                BigDecimal.ONE, Set.of("Standard"))));
+                RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 30, Set.of("Standard"))));
         when(states.findById(7L)).thenReturn(Optional.of(new ScooterState(new TelemetryReading(7L, now,
                 80, true, 0, 1L, 40, -8, PositionStatus.AT_HUB, false), now)));
         when(bookings.save(any())).thenAnswer(invocation -> invocation.getArgument(0));

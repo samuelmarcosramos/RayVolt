@@ -17,3 +17,7 @@ VALUES (10, 5, 0.50, 5.00, 0.00, 2.00, 20.00, 'system', CURRENT_TIMESTAMP);
 
 -- Legacy trips keep their original category pricing, five-minute grace and five-euro no-hub fee.
 ALTER TABLE trips ADD COLUMN rules_id BIGINT REFERENCES trip_rules(id);
+
+-- Battery and overtime settings now belong only to the global rule revisions.
+ALTER TABLE trip_policies DROP COLUMN minimum_battery;
+ALTER TABLE trip_policies DROP COLUMN overtime_rate;

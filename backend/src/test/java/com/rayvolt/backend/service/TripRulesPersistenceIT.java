@@ -54,6 +54,16 @@ class TripRulesPersistenceIT {
         assertThat(rules.current().getChangedBy()).isEqualTo("system");
     }
 
+    @Test void categoryPoliciesHaveNoGlobalRuleColumns() {
+        var columns = jdbc.sql("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'trip_policies'
+                """).query(String.class).list();
+        assertThat(columns).as("Global settings are stored only in trip_rules")
+                .doesNotContain("minimum_battery", "overtime_rate")
+                .contains("max_minutes", "allowed_from", "allowed_until", "time_zone");
+    }
+
     @Test void newTripsCaptureChangedRulesAndOldTripsRetainTheirPricesAndDepositAfterReload() {
         var original = rules.current();
         Long oldScooter = scooterFor(9101L);

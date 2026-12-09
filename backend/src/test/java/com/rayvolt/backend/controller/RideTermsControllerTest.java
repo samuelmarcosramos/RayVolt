@@ -77,6 +77,6 @@ class RideTermsControllerTest {
 
     private TripPolicy policy(RiderCategory category) {
         return new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
-                10, 45, new BigDecimal("0.75"), Set.of("Standard"));
+                45, Set.of("Standard"));
     }
 }

@@ -14,3 +14,13 @@
 .rules-page [role='alert'] { color: var(--danger); }
 .rules-page [role='status'] { color: var(--primary); }
 @media (max-width: 600px) { .rules-fields { grid-template-columns: 1fr; } }
+
+.rules-page input[type='number'] {
+  appearance: textfield;
+}
+
+.rules-page input[type='number']::-webkit-inner-spin-button,
+.rules-page input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
