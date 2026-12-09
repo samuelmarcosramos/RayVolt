@@ -34,6 +34,7 @@ class AccessRulesTest {
     private static final Set<Role> OPERATORS = EnumSet.of(OPERATOR);
     private static final Set<Role> TECHNICIANS = EnumSet.of(TECHNICIAN);
     private static final Set<Role> ADMINS = EnumSet.of(ADMIN);
+    private static final Set<Role> METRICS_READERS = EnumSet.of(CLIENT_MANAGER, ADMIN);
 
     @Autowired MockMvc mvc;
     @Autowired TokenService tokens;
@@ -81,7 +82,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/assigned", TECHNICIANS),
                 new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/start", TECHNICIANS),
                 new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/close", TECHNICIANS),
-                new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
+                new Endpoint(HttpMethod.GET, "/api/metrics/tech", METRICS_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/state", FLEET_READERS),
