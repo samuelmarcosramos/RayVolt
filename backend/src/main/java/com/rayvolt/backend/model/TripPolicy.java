@@ -45,6 +45,11 @@ public class TripPolicy {
         this.allowedTypes = allowedTypes.stream().map(t -> t.strip().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
     }
 
+    public TripPolicy withRules(RuleValues rules) {
+        return new TripPolicy(category, allowedFrom, allowedUntil, timeZone, rules.minimumBattery(),
+                maxMinutes, rules.overtimeRate(), allowedTypes);
+    }
+
     public void requireAllowed(Instant now, String type, int battery) {
         if (!allowedTypes.contains(type.toLowerCase(Locale.ROOT))) {
             throw new ForbiddenException("This rider category cannot use scooter type " + type);

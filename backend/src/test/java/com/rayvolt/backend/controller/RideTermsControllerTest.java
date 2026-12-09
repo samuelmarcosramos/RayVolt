@@ -2,7 +2,7 @@ package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.TripPolicy;
-import com.rayvolt.backend.service.PaymentGateway;
+import com.rayvolt.backend.service.TripRulesService;
 import com.rayvolt.backend.service.RiderPolicyService;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -26,13 +26,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RideTermsControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean RiderPolicyService policies;
-    @MockitoBean PaymentGateway payments;
+    @MockitoBean TripRulesService rules;
+
+    @org.junit.jupiter.api.BeforeEach void configuredRules() {
+        var defaults = com.rayvolt.backend.RulesFixture.defaults().getValues();
+        when(rules.current()).thenReturn(new com.rayvolt.backend.model.TripRules(
+                new com.rayvolt.backend.model.RuleValues(10, 5, new BigDecimal("0.75"), defaults.noHubFee(),
+                defaults.damageFee(), defaults.speedingFee(), new BigDecimal("25.00")), "manager", java.time.Instant.EPOCH));
+    }
 
     @ParameterizedTest
     @EnumSource(value = RiderCategory.class, names = {"CONTRACTOR", "VISITOR"})
     void returnsTheAuthenticatedRidersDepositAndPolicyTerms(RiderCategory category) throws Exception {
         when(policies.forRider(7L)).thenReturn(policy(category));
-        when(payments.depositAmount()).thenReturn(new BigDecimal("25.00"));
 
         mvc.perform(get("/api/trips/terms").principal(() -> "7"))
                 .andExpect(status().isOk())
@@ -43,7 +49,7 @@ class RideTermsControllerTest {
                 .andExpect(jsonPath("$.overtimeRate").value(0.75))
                 .andExpect(jsonPath("$.noHubFee").value(5.00));
         verify(policies).forRider(7L);
-        verify(payments).depositAmount();
+        verify(rules).current();
     }
 
     @ParameterizedTest
@@ -57,13 +63,13 @@ class RideTermsControllerTest {
                 .andExpect(jsonPath("$.depositAmount").value(0))
                 .andExpect(jsonPath("$.maxMinutes").value(45))
                 .andExpect(jsonPath("$.overtimeRate").value(0.75));
-        verifyNoInteractions(payments);
+        verify(rules).current();
     }
 
     @Test
     void requiresLoginBeforeReadingTerms() throws Exception {
         mvc.perform(get("/api/trips/terms")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(policies, payments);
+        verifyNoInteractions(policies, rules);
     }
 
     private TripPolicy policy(RiderCategory category) {

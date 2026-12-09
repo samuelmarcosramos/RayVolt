@@ -39,3 +39,36 @@ Every member is also a developer.
 | Static analysis dashboard | not available yet |
 | Observability dashboard | not available yet |
 | Deployed application | not available yet |
+
+### Trip rules (PT-52)
+
+The **Rules** page (`/rules`) configures the minimum starting battery, grace period,
+EUR overtime rate per minute, no-hub fee, damage fee, speeding fee and deposit.
+Defaults are 10%, 5 minutes, EUR 0.50/minute, EUR 5, EUR 0, EUR 2 and EUR 20.
+The story does not specify overtime or damage defaults; the existing overtime
+rate is retained and damage starts at zero until configured.
+
+- `GET /api/rules`: current revision (`id`, `values`, `changedBy`, `changedAt`).
+- `PUT /api/rules`: accepts the seven fields in `values` as a flat JSON object.
+  Requires an authenticated servlet principal with role `CLIENT_MANAGER`.
+- `GET /api/rules/history`: every revision, newest first; requires the same role.
+
+Battery accepts integers from 0 to 100 inclusive. Grace accepts non-negative
+integer minutes. Amounts accept EUR cents from 0 to 9,999,999,999.99 inclusive.
+Missing, invalid or negative values return 400; missing authentication returns
+401 and a missing manager role returns 403. The server supplies the audit author
+and timestamp. The Users/authentication module must supply the principal and role;
+there is no client-supplied identity override or development login.
+
+Every new trip references its immutable rule revision. Existing trips retain
+their original pricing and grace period, including trips created before migration
+V11. Category access hours, scooter types and maximum trip duration still apply.
+Deposit eligibility remains category-based; a zero deposit disables the hold.
+Damage and speeding amounts are captured for future penalty processing; this
+story does not introduce detection or charging for those events.
+
+PT-52 checks: `RuleValuesTest`, `RulesControllerTest`, `TripRulesServiceTest`,
+`TripRulesSnapshotTest`, the PT-52 cases in `TripStartTransactionTest` and
+`DepositServiceTest`, PostgreSQL `TripRulesPersistenceIT`, and browser
+`RulesPageIT`. Run `./mvnw verify` for PostgreSQL integration checks, then build
+the frontend and run `./mvnw -Pe2e verify` for browser journeys.

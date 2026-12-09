@@ -22,13 +22,15 @@ class TripStartTransactionTest {
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
     private final PaymentGateway deposits = mock(PaymentGateway.class);
     private final SseService sse = mock(SseService.class);
+    private final TripRulesService rules = mock(TripRulesService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripStartTransaction service = new TripStartTransaction(trips, riders, policies, bookings, scooters,
-            states, lifecycle, deposits, sse, Clock.fixed(now, ZoneOffset.UTC));
+            states, lifecycle, deposits, sse, Clock.fixed(now, ZoneOffset.UTC), rules);
     private Scooter scooter;
 
     @BeforeEach
     void setup() {
+        when(rules.current()).thenReturn(com.rayvolt.backend.RulesFixture.defaults());
         rider(RiderCategory.WORKER);
         scooter = new Scooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE);
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
@@ -59,6 +61,44 @@ class TripStartTransactionTest {
         verifyNoInteractions(deposits);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"29,false", "30,true", "31,true"})
+    @Tag("PT-52")
+    void configuredBatteryThresholdAppliesAtStart(int battery, boolean allowed) {
+        var snapshot = new TripRules(new RuleValues(30, 8, BigDecimal.ONE, BigDecimal.TEN,
+                BigDecimal.ONE, BigDecimal.ONE, new BigDecimal("25.00")), "manager-2", now);
+        when(rules.current()).thenReturn(snapshot);
+        when(states.findById(7L)).thenReturn(Optional.of(new ScooterState(new TelemetryReading(
+                7L, now, battery, true, 0, 1L, 40, -8, PositionStatus.AT_HUB, false), now)));
+        if (allowed) {
+            assertThat(service.prepare(1L, 7L).getRules()).as("Trip retains the exact rule revision used at start").isSameAs(snapshot);
+        } else {
+            assertThatThrownBy(() -> service.prepare(1L, 7L)).isInstanceOf(ConflictException.class).hasMessageContaining("30%");
+            verify(trips, never()).save(any());
+        }
+    }
+
+    @Test @Tag("PT-52")
+    void zeroDepositDoesNotHoldFundsForVisitors() {
+        rider(RiderCategory.VISITOR);
+        var values = com.rayvolt.backend.RulesFixture.defaults().getValues();
+        when(rules.current()).thenReturn(new TripRules(new RuleValues(10, 5, values.overtimeRate(), values.noHubFee(),
+                values.damageFee(), values.speedingFee(), BigDecimal.ZERO), "manager", now));
+        assertThat(service.prepare(1L, 7L).getRules().getValues().depositAmount()).isEqualByComparingTo("0");
+        verifyNoInteractions(deposits);
+    }
+
+    @Test @Tag("PT-52")
+    void configuredDepositIsPassedFromTheSameSnapshot() {
+        rider(RiderCategory.VISITOR);
+        var values = com.rayvolt.backend.RulesFixture.defaults().getValues();
+        when(rules.current()).thenReturn(new TripRules(new RuleValues(10, 5, values.overtimeRate(), values.noHubFee(),
+                values.damageFee(), values.speedingFee(), new BigDecimal("35.00")), "manager", now));
+        service.prepare(1L, 7L);
+        verify(deposits).hold(1L, new BigDecimal("35.00"));
+        verify(rules).current();
+    }
+
     @Test
     void consumesTheRidersUnexpiredReservation() {
         scooter.changeStatus(ScooterStatus.RESERVED);
@@ -79,7 +119,7 @@ class TripStartTransactionTest {
     @Test
     void failedDepositDoesNotSaveTripOrUnlock() {
         rider(RiderCategory.CONTRACTOR);
-        when(deposits.hold(1L)).thenThrow(new ConflictException("Deposit hold failed"));
+        when(deposits.hold(1L, new BigDecimal("20.00"))).thenThrow(new ConflictException("Deposit hold failed"));
         assertThatThrownBy(() -> service.prepare(1L, 7L)).isInstanceOf(ConflictException.class);
         verify(trips, never()).save(any());
         verifyNoInteractions(lifecycle);
@@ -90,7 +130,7 @@ class TripStartTransactionTest {
         rider(RiderCategory.VISITOR);
         service.prepare(1L, 7L);
         var order = inOrder(deposits, trips, lifecycle);
-        order.verify(deposits).hold(1L);
+        order.verify(deposits).hold(1L, new BigDecimal("20.00"));
         order.verify(trips).save(any());
         order.verify(lifecycle).changeStatus(7L, ScooterStatus.IN_USE, StateChangeCause.USER);
     }

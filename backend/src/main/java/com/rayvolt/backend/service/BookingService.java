@@ -21,10 +21,11 @@ public class BookingService {
     private final ScooterLifecycleService lifecycle;
     private final SseService sse;
     private final Clock clock;
+    private final TripRulesService rules;
 
     public BookingService(TripBookingRepository bookings, TripRepository trips, TripRiderRepository riders,
             TripPolicyRepository policies, ScooterRepository scooters, ScooterStateRepository states,
-            ScooterLifecycleService lifecycle, SseService sse, Clock clock) {
+            ScooterLifecycleService lifecycle, SseService sse, Clock clock, TripRulesService rules) {
         this.bookings = bookings;
         this.trips = trips;
         this.riders = riders;
@@ -34,6 +35,7 @@ public class BookingService {
         this.lifecycle = lifecycle;
         this.sse = sse;
         this.clock = clock;
+        this.rules = rules;
     }
 
     @Transactional(readOnly = true)
@@ -47,6 +49,7 @@ public class BookingService {
         TripRider rider = lockRider(riderId);
         TripPolicy policy = policies.findById(rider.getCategory())
                 .orElseThrow(() -> new ForbiddenException("No trip policy configured for this rider category"));
+        policy = policy.withRules(rules.current().getValues());
         Instant now = clock.instant();
         rider.requireActive(now.atZone(policy.zone()).toLocalDate());
         if (trips.existsByRiderIdAndEndedAtIsNull(riderId)

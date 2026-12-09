@@ -20,13 +20,15 @@ class BookingServiceTest {
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
     private final SseService sse = mock(SseService.class);
+    private final TripRulesService rules = mock(TripRulesService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final BookingService service = new BookingService(bookings, trips, riders, policies, scooters,
-            states, lifecycle, sse, Clock.fixed(now, ZoneOffset.UTC));
+            states, lifecycle, sse, Clock.fixed(now, ZoneOffset.UTC), rules);
     private Scooter scooter;
 
     @BeforeEach
     void setup() {
+        when(rules.current()).thenReturn(com.rayvolt.backend.RulesFixture.defaults());
         scooter = new Scooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE);
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
         when(riders.findByIdForUpdate(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));

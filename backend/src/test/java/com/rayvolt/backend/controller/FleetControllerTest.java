@@ -27,6 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;
+    @MockitoBean private com.rayvolt.backend.service.TripRulesService rules;
+    @org.junit.jupiter.api.BeforeEach void configuredRules() { when(rules.current()).thenReturn(com.rayvolt.backend.RulesFixture.defaults()); }
     @MockitoBean private RiderPolicyService policies;
     @MockitoBean private FleetService service;
     private final Long id = 1L;
@@ -46,7 +48,7 @@ class FleetControllerTest {
     @Test
     @Tag("PT-14")
     void availableScootersWithoutTypeReturnsServiceResults() throws Exception {
-        when(service.findAvailable(hub, null))
+        when(service.findAvailable(hub, null, 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, 10)));
 
         mvc.perform(get("/api/scooters/available").param("hubId", hub.toString()))
@@ -59,19 +61,19 @@ class FleetControllerTest {
     @Test
     @Tag("PT-426")
     void availableScootersWithoutHubSearchEveryHub() throws Exception {
-        when(service.findAvailable(null, null))
+        when(service.findAvailable(null, null, 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, 60)));
 
         mvc.perform(get("/api/scooters/available"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].hubId").value(hub.intValue()));
-        verify(service).findAvailable(null, null);
+        verify(service).findAvailable(null, null, 10);
     }
 
     @Test
     @Tag("PT-14")
     void availableScootersPassOptionalType() throws Exception {
-        when(service.findAvailable(hub, "Patrol"))
+        when(service.findAvailable(hub, "Patrol", 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Patrol", hub, ScooterStatus.AVAILABLE, 75)));
 
         mvc.perform(get("/api/scooters/available").param("hubId", hub.toString())
@@ -84,17 +86,17 @@ class FleetControllerTest {
     @Test
     @Tag("PT-14")
     void availableScootersRejectUnknownType() throws Exception {
-        when(service.findAvailable(hub, "Foo")).thenThrow(new BadRequestException("Unsupported scooter type"));
+        when(service.findAvailable(hub, "Foo", 10)).thenThrow(new BadRequestException("Unsupported scooter type"));
         mvc.perform(get("/api/scooters/available").param("hubId", hub.toString()).param("type", "Foo"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
-        verify(service).findAvailable(hub, "Foo");
+        verify(service).findAvailable(hub, "Foo", 10);
     }
 
     @Test
     @Tag("PT-14")
     void availableScootersReturnUnknownBatteryWhenTelemetryIsMissing() throws Exception {
-        when(service.findAvailable(hub, null))
+        when(service.findAvailable(hub, null, 10))
                 .thenReturn(List.of(new AvailableScooter(id, "Standard", hub, ScooterStatus.AVAILABLE, null)));
         mvc.perform(get("/api/scooters/available").param("hubId", hub.toString()))
                 .andExpect(status().isOk())

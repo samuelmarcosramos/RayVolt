@@ -13,11 +13,13 @@ public class RiderPolicyService {
     private final TripRiderRepository riders;
     private final TripPolicyRepository policies;
     private final Clock clock;
+    private final TripRulesService rules;
 
-    public RiderPolicyService(TripRiderRepository riders, TripPolicyRepository policies, Clock clock) {
+    public RiderPolicyService(TripRiderRepository riders, TripPolicyRepository policies, Clock clock, TripRulesService rules) {
         this.riders = riders;
         this.policies = policies;
         this.clock = clock;
+        this.rules = rules;
     }
 
     @Transactional(readOnly = true)
@@ -26,6 +28,6 @@ public class RiderPolicyService {
         TripPolicy policy = policies.findById(rider.getCategory())
                 .orElseThrow(() -> new ForbiddenException("No trip policy configured for this rider category"));
         rider.requireActive(clock.instant().atZone(policy.zone()).toLocalDate());
-        return policy;
+        return policy.withRules(rules.current().getValues());
     }
 }
