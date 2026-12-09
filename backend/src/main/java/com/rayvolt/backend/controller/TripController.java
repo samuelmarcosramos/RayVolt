@@ -28,7 +28,7 @@ public class TripController {
             + "401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
             + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
     public Trip end(@PathVariable Long id, Principal principal, @RequestBody(required = false) EndRequest request) {
-        Long riderId = RiderIdentity.requireId(principal);
+        Long riderId = UserIdentity.requireId(principal);
         if (request == null || !Boolean.TRUE.equals(request.reportDamage())) return service.endForRider(id, riderId);
         return service.endForRider(id, riderId, new DamageReport(request.damageDescription()));
     }
