@@ -1,5 +1,6 @@
 package com.rayvolt.backend.model;
 
+import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import jakarta.persistence.*;
@@ -12,6 +13,8 @@ import java.util.stream.Collectors;
 @Entity
 @Table(name = "trip_policies")
 public class TripPolicy {
+    public static final String MAX_MINUTES_POSITIVE = "Max trip time must be greater than 0 minutes";
+
     @Id @Enumerated(EnumType.STRING) private RiderCategory category;
     private LocalTime allowedFrom;
     private LocalTime allowedUntil;
@@ -48,6 +51,14 @@ public class TripPolicy {
     public TripPolicy withRules(RuleValues rules) {
         return new TripPolicy(category, allowedFrom, allowedUntil, timeZone, rules.minimumBattery(),
                 maxMinutes, rules.overtimeRate(), allowedTypes);
+    }
+
+    /** Trips keep the max time they started with, so a change applies to new trips only. */
+    public void changeMaxMinutes(Integer minutes) {
+        if (minutes == null || minutes <= 0) {
+            throw new BadRequestException(MAX_MINUTES_POSITIVE);
+        }
+        this.maxMinutes = minutes;
     }
 
     public void requireAllowed(Instant now, String type, int battery) {
