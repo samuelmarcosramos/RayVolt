@@ -27,11 +27,15 @@ class CategoryRulesServiceTest {
                 new BigDecimal("0.50"), Set.of("Standard"));
     }
 
+    private static CategoryRules allDay(RiderCategory category, int maxMinutes) {
+        return new CategoryRules(category, maxMinutes, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon");
+    }
+
     @Test
     void listsEveryCategoryInRoleOrder() {
         when(policies.findAll()).thenReturn(List.of(policy(RiderCategory.VISITOR, 20), policy(RiderCategory.WORKER, 30)));
-        assertThat(service.list()).containsExactly(new CategoryRules(RiderCategory.WORKER, 30),
-                new CategoryRules(RiderCategory.VISITOR, 20));
+        assertThat(service.list()).containsExactly(allDay(RiderCategory.WORKER, 30),
+                allDay(RiderCategory.VISITOR, 20));
     }
 
     @Test
@@ -40,7 +44,7 @@ class CategoryRulesServiceTest {
         when(policies.findById(RiderCategory.VISITOR)).thenReturn(Optional.of(visitor));
         when(policies.save(visitor)).thenReturn(visitor);
         assertThat(service.changeMaxMinutes(RiderCategory.VISITOR, 45))
-                .isEqualTo(new CategoryRules(RiderCategory.VISITOR, 45));
+                .isEqualTo(allDay(RiderCategory.VISITOR, 45));
         verify(policies).save(visitor);
     }
 
@@ -57,5 +61,34 @@ class CategoryRulesServiceTest {
         when(policies.findById(RiderCategory.WORKER)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.changeMaxMinutes(RiderCategory.WORKER, 45))
                 .isInstanceOf(NotFoundException.class).hasMessage("No trip policy configured for this rider category");
+    }
+
+    @Tag("PT-50")
+    @Test
+    void changingTheHoursSavesThemForThatCategoryOnly() {
+        TripPolicy worker = policy(RiderCategory.WORKER, 30);
+        when(policies.findById(RiderCategory.WORKER)).thenReturn(Optional.of(worker));
+        when(policies.save(worker)).thenReturn(worker);
+        CategoryRules saved = service.changeHours(RiderCategory.WORKER, LocalTime.of(8, 0), LocalTime.of(18, 0));
+        assertThat(saved).isEqualTo(new CategoryRules(RiderCategory.WORKER, 30, LocalTime.of(8, 0),
+                LocalTime.of(18, 0), "Europe/Lisbon"));
+        verify(policies).save(worker);
+    }
+
+    @Tag("PT-50")
+    @Test
+    void missingHoursAreNotSaved() {
+        when(policies.findById(RiderCategory.WORKER)).thenReturn(Optional.of(policy(RiderCategory.WORKER, 30)));
+        assertThatThrownBy(() -> service.changeHours(RiderCategory.WORKER, LocalTime.of(8, 0), null))
+                .isInstanceOf(BadRequestException.class).hasMessage("Start and end hour are required");
+        verify(policies, never()).save(any());
+    }
+
+    @Tag("PT-50")
+    @Test
+    void hoursOfACategoryWithoutPolicyAreNotFound() {
+        when(policies.findById(RiderCategory.VISITOR)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.changeHours(RiderCategory.VISITOR, LocalTime.of(8, 0), LocalTime.of(18, 0)))
+                .isInstanceOf(NotFoundException.class);
     }
 }

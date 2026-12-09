@@ -1,0 +1,8 @@
+{
+  "com.rayvolt.backend.acceptance.AllowedHoursAcceptanceIT": ["PT-50"],
+  "com.rayvolt.backend.e2e.AllowedHoursPageIT": ["PT-50"],
+  "com.rayvolt.backend.model.TripPolicyHoursTest": ["PT-50"],
+  "com.rayvolt.backend.service.CategoryRulesServiceTest": ["PT-50"],
+  "com.rayvolt.backend.controller.CategoryRulesControllerTest": ["PT-50"],
+  "com.rayvolt.backend.config.AccessRulesTest": ["PT-50"]
+}

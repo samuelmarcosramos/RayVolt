@@ -35,7 +35,9 @@ export async function saveRules(values: RuleValues): Promise<TripRules> {
   }
 }
 
-export type CategoryRules = { category: RiderCategory; maxMinutes: number }
+export type CategoryRules = {
+  category: RiderCategory; maxMinutes: number; allowedFrom: string; allowedUntil: string; timeZone: string
+}
 
 /** Rider roles as the Rules page names them. */
 export const ROLE_NAMES: Record<RiderCategory, string> = {
@@ -50,6 +52,8 @@ function isCategoryRules(value: unknown): value is CategoryRules {
   const rules = value as Partial<CategoryRules>
   return typeof rules.category === 'string' && rules.category in ROLE_NAMES
     && typeof rules.maxMinutes === 'number' && Number.isInteger(rules.maxMinutes)
+    && typeof rules.allowedFrom === 'string' && typeof rules.allowedUntil === 'string'
+    && typeof rules.timeZone === 'string'
 }
 
 function isCategoryRulesList(value: unknown): value is CategoryRules[] {
@@ -63,4 +67,10 @@ export function listCategoryRules(signal?: AbortSignal): Promise<CategoryRules[]
 export function saveMaxMinutes(category: RiderCategory, maxMinutes: number): Promise<CategoryRules> {
   return requestJson(`/api/rules/categories/${category}/max-minutes`, isCategoryRules,
     { method: 'PUT', body: { maxMinutes } })
+}
+
+/** allowedFrom and allowedUntil are times of day (HH:mm); the same time means all day. */
+export function saveHours(category: RiderCategory, allowedFrom: string, allowedUntil: string): Promise<CategoryRules> {
+  return requestJson(`/api/rules/categories/${category}/hours`, isCategoryRules,
+    { method: 'PUT', body: { allowedFrom, allowedUntil } })
 }
