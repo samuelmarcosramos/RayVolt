@@ -34,10 +34,13 @@ public class TripEndService {
 
     public Trip endForRider(Long tripId, Long riderId) {
         Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Trip not found"));
-        if (!trip.getRiderId().equals(riderId)) throw new ForbiddenException("Only the rider can end this trip");
+        if (!riderId.equals(trip.getRiderId())) throw new ForbiddenException("Only the rider can end this trip");
         trip.requireActive();
+        if (!trip.isUnlockConfirmed()) {
+            throw new ConflictException("Wait for the scooter to confirm the unlock before ending the trip");
+        }
         lock(trip.getScooterId());
-        waitUntilStopped(trip.getScooterId());
+        waitUntilLockedAndStopped(trip.getScooterId());
         return tripService.endForRider(tripId, riderId);
     }
 
@@ -51,23 +54,24 @@ public class TripEndService {
         if (reply.rejected()) throw new ConflictException("The scooter refused the lock: " + reply.reason());
     }
 
-    private void waitUntilStopped(Long scooterId) {
+    private void waitUntilLockedAndStopped(Long scooterId) {
         long deadline = System.nanoTime() + stopWait.toNanos();
-        while (isMoving(scooterId)) {
+        while (!isLockedAndStopped(scooterId)) {
             if (System.nanoTime() >= deadline) {
-                throw new ConflictException("Wait for stationary telemetry before ending the trip");
+                throw new ConflictException("Wait for locked, stationary telemetry before ending the trip");
             }
             try {
                 Thread.sleep(POLL);
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
-                throw new ConflictException("Wait for stationary telemetry before ending the trip");
+                throw new ConflictException("Wait for locked, stationary telemetry before ending the trip");
             }
         }
     }
 
-    private boolean isMoving(Long scooterId) {
-        return states.findById(scooterId).map(state -> state.getPositionStatus() == PositionStatus.MOVING)
-                .orElse(false);
+    private boolean isLockedAndStopped(Long scooterId) {
+        return states.findById(scooterId)
+                .map(state -> state.isLocked() && state.getPositionStatus() != PositionStatus.MOVING)
+                .orElse(true);
     }
 }
