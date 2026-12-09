@@ -26,12 +26,17 @@ class TripEndServiceTest {
     @BeforeEach
     void setup() {
         trip = new Trip(1L, 7L, now.minusSeconds(600), 1L, 0, 30, BigDecimal.ONE);
+        trip.confirmUnlock();
         when(trips.findById(3L)).thenReturn(Optional.of(trip));
         when(tripService.endForRider(3L, 1L)).thenReturn(trip);
     }
 
     private ScooterState state(PositionStatus position) {
-        return new ScooterState(new TelemetryReading(7L, now, 80, position != PositionStatus.MOVING,
+        return state(position, position != PositionStatus.MOVING);
+    }
+
+    private ScooterState state(PositionStatus position, boolean locked) {
+        return new ScooterState(new TelemetryReading(7L, now, 80, locked,
                 0, position == PositionStatus.AT_HUB ? 2L : null, 40, -8, position, false), now);
     }
 
@@ -68,8 +73,46 @@ class TripEndServiceTest {
         when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.MOVING)));
 
         assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ConflictException.class)
-                .hasMessage("Wait for stationary telemetry before ending the trip");
+                .hasMessage("Wait for locked, stationary telemetry before ending the trip");
         verify(tripService, never()).endForRider(any(), any());
+    }
+
+    @Test
+    void waitsForLockedTelemetryWhenTheScooterWasAlreadyStopped() {
+        lockReply(CommandReply.Status.COMPLETED, null);
+        when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.OUTSIDE_HUB, false)),
+                Optional.of(state(PositionStatus.OUTSIDE_HUB, true)));
+
+        assertThat(service.endForRider(3L, 1L)).isSameAs(trip);
+        verify(states, times(2)).findById(7L);
+    }
+
+    @Test
+    void stoppedButUnlockedScooterDoesNotEndTheTrip() {
+        lockReply(CommandReply.Status.COMPLETED, null);
+        when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.AT_HUB, false)));
+
+        assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ConflictException.class)
+                .hasMessage("Wait for locked, stationary telemetry before ending the trip");
+        verify(tripService, never()).endForRider(any(), any());
+    }
+
+    @Test
+    void unconfirmedUnlockDoesNotSendALock() {
+        trip = new Trip(1L, 7L, now.minusSeconds(600), 1L, 0, 30, BigDecimal.ONE);
+        when(trips.findById(3L)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ConflictException.class)
+                .hasMessage("Wait for the scooter to confirm the unlock before ending the trip");
+        verifyNoInteractions(commands, tripService);
+    }
+
+    @Test
+    void tripWithoutARiderCannotBeEndedByARider() {
+        when(trips.findById(3L)).thenReturn(Optional.of(new Trip(7L, now.minusSeconds(600), 1L, 0, 30, BigDecimal.ONE)));
+
+        assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(commands, tripService);
     }
 
     @Test
