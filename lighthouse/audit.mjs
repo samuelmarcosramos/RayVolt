@@ -7,6 +7,10 @@ const BASE = process.env.BASE_URL || 'http://localhost:3000';
 const MIN_SCORE = Number(process.env.MIN_SCORE || 90);
 const OUT = process.env.OUT_DIR || 'reports';
 
+if (!Number.isFinite(MIN_SCORE) || MIN_SCORE < 0 || MIN_SCORE > 100) {
+  throw new Error(`MIN_SCORE must be a number from 0 to 100, got ${process.env.MIN_SCORE}`);
+}
+
 const config = {
   ...desktopConfig,
   settings: {
@@ -71,9 +75,19 @@ async function logOut(page) {
   await page.evaluate(() => localStorage.clear());
 }
 
-async function clickButton(page, name) {
+async function clickButton(page, name, ready) {
   await page.locator(`::-p-aria([name="${name}"][role="button"])`).click();
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await page.waitForSelector(ready, { visible: true });
+}
+
+async function checkPage(page, path) {
+  const where = await page.evaluate(() => ({
+    path: location.pathname,
+    denied: document.body.innerText.includes('Your role does not have access to this page.'),
+  }));
+  if (where.path !== path || where.denied) {
+    throw new Error(`expected the page ${path}, got ${where.path}${where.denied ? ' with no access for this role' : ''}`);
+  }
 }
 
 async function audit(browser, name, account, steps) {
@@ -85,8 +99,9 @@ async function audit(browser, name, account, steps) {
   for (const step of steps) {
     if (step.path) {
       await flow.navigate(`${BASE}${step.path}`, { name: step.name });
+      await checkPage(page, step.path);
     } else {
-      await clickButton(page, step.click);
+      await clickButton(page, step.click, step.ready);
       await flow.snapshot({ name: step.name });
     }
   }
@@ -97,7 +112,7 @@ async function audit(browser, name, account, steps) {
   return result.steps.map((step) => ({
     report: name,
     step: step.name,
-    score: Math.round((step.lhr.categories.accessibility.score ?? 0) * 100),
+    score: (step.lhr.categories.accessibility.score ?? 0) * 100,
   }));
 }
 
@@ -108,6 +123,7 @@ if (!admin.email || !admin.password) {
 const { token } = await api('/api/auth/login', admin);
 const rider = await createAccount(token, 'USER', 'WORKER');
 const operator = await createAccount(token, 'OPERATOR', null);
+const technician = await createAccount(token, 'TECHNICIAN', null);
 await seedFleetIfEmpty((await api('/api/auth/login', operator)).token);
 
 await mkdir(OUT, { recursive: true });
@@ -122,9 +138,12 @@ const scores = [
   ]),
   ...await audit(browser, 'operator', operator, [
     { path: '/fleet', name: 'Fleet dashboard' },
-    { click: 'Map', name: 'Fleet map view' },
+    { click: 'Map', ready: '.site-map-leaflet', name: 'Fleet map view' },
     { path: '/hubs', name: 'Hubs' },
-    { click: 'Add hub', name: 'Add hub form' },
+    { click: 'Add hub', ready: '#hub-form-title', name: 'Add hub form' },
+  ]),
+  ...await audit(browser, 'technician', technician, [
+    { path: '/technician/tickets', name: 'Technician tickets' },
   ]),
   ...await audit(browser, 'admin', admin, [
     { path: '/metrics', name: 'Metrics' },
@@ -135,7 +154,7 @@ await browser.close();
 
 const failed = scores.filter((s) => s.score < MIN_SCORE);
 const table = ['| Report | Page or screen | Accessibility |', '|---|---|---|',
-  ...scores.map((s) => `| ${s.report} | ${s.step} | ${s.score}${s.score < MIN_SCORE ? ' (below ' + MIN_SCORE + ')' : ''} |`)].join('\n');
+  ...scores.map((s) => `| ${s.report} | ${s.step} | ${Math.floor(s.score)}${s.score < MIN_SCORE ? ' (below ' + MIN_SCORE + ')' : ''} |`)].join('\n');
 await writeFile(`${OUT}/scores.md`, `${table}\n`);
 console.log(table);
 if (failed.length > 0) {

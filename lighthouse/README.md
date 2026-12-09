@@ -8,12 +8,16 @@ Puppeteer drives Chrome: it logs in through the login form and clicks to the scr
 | `logged-out` | Login |
 | `rider` | Home, Find a scooter |
 | `operator` | Fleet dashboard, Fleet map view (click Map), Hubs, Add hub form (click Add hub) |
+| `technician` | Technician tickets |
 | `admin` | Metrics, Accounts |
 
-Before the audit the script logs in as the admin, creates one USER (WORKER) and one OPERATOR account with an end date of today,
+Before the audit the script logs in as the admin, creates one USER (WORKER), one OPERATOR and one TECHNICIAN account with an end date of today,
 and adds 8 scooters to the seeded hubs when the fleet is empty, so the pages have content.
 
-Any page below `MIN_SCORE` (default 90) makes the script exit with code 1, which fails the job.
+After each page loads the script checks it is on the page it asked for (not sent back to login or shown the no access message),
+and after each click it waits for the new screen (the map, the hub form) before the snapshot.
+Any page below `MIN_SCORE` (default 90, the score is compared before rounding) makes the script exit with code 1, which fails the job.
+A `MIN_SCORE` that is not a number from 0 to 100 stops the script.
 Each report is an HTML Lighthouse flow report in `reports/`, `reports/scores.md` has the score table.
 
 Lighthouse can't check focus order, focus traps or visible focus. Those are checked by hand with the keyboard.
