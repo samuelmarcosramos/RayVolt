@@ -21,6 +21,11 @@ public final class TestTokens {
         return jwt().jwt(token -> token.subject("1")).authorities(new SimpleGrantedAuthority("ROLE_OPERATOR"));
     }
 
+    public static RequestPostProcessor technician(String id) {
+        return jwt().jwt(token -> token.subject(id))
+                .authorities(new SimpleGrantedAuthority("ROLE_TECHNICIAN"));
+    }
+
     /** A real signed token for HTTP calls to a running server ("Authorization: Bearer ..."). */
     public static String bearer(TokenService tokens, Role role) {
         UserAccount user = new UserAccount("Test " + role, role.name().toLowerCase() + "@test.valdren.example",

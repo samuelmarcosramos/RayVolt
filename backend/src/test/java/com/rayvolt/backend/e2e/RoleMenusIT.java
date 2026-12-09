@@ -28,7 +28,7 @@ class RoleMenusIT {
     @CsvSource(delimiter = ';', value = {
             "USER;           Home,Find a scooter;  /fleet",
             "OPERATOR;       Home,Fleet,Hubs;      /availability",
-            "TECHNICIAN;     Home,Fleet;           /hubs",
+            "TECHNICIAN;     Home,Fleet,Technician tickets; /hubs",
             "CLIENT_MANAGER; Home,Fleet;           /metrics",
             "ADMIN;          Home,Metrics,Accounts; /fleet"})
     void eachRoleSeesOnlyItsOwnMenuAndPages(Role role, String menu, String forbiddenPage, Page page) {

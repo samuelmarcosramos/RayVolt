@@ -23,7 +23,8 @@ public class TripController {
             + "The telemetry fault flag temporarily stands in for reported damage and sends the "
             + "scooter to maintenance with TELEMETRY cause. "
             + "Requires the authenticated rider: returns 401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
-            + "a lock the scooter did not confirm or refused, or telemetry still MOVING after the lock. "
+            + "an unlock the scooter has not confirmed yet, a lock the scooter did not confirm or refused, "
+            + "or no locked, stationary telemetry after the lock. "
             + "No trip end or charge is saved in those cases.")
-    public Trip end(@PathVariable Long id, Principal principal) { return service.endForRider(id, RiderIdentity.requireId(principal)); }
+    public Trip end(@PathVariable Long id, Principal principal) { return service.endForRider(id, UserIdentity.requireId(principal)); }
 }

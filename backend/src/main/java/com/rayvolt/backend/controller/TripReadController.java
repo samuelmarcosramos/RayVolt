@@ -17,7 +17,7 @@ public class TripReadController {
     @Operation(summary = "Read the rider's trip outcome", description = "Returns only the authenticated rider's own trip, "
             + "including its saved summary after an uncertain end response. Returns 401, 403 or 404 as appropriate.")
     public Trip get(@PathVariable Long id, Principal principal) {
-        return service.get(id, RiderIdentity.requireId(principal));
+        return service.get(id, UserIdentity.requireId(principal));
     }
 
     @GetMapping("/current")
@@ -25,7 +25,7 @@ public class TripReadController {
             + "A pending unlock can also be confirmed by unlocked telemetry from the current attempt. "
             + "Login through Users/PT-9 must provide the rider's principal ID.")
     public ResponseEntity<Trip> current(Principal principal) {
-        return service.current(RiderIdentity.requireId(principal))
+        return service.current(UserIdentity.requireId(principal))
                 .map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 }
