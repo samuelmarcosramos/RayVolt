@@ -33,6 +33,7 @@ class RulesPageIT {
     }
 
     private void open(Page page) {
+        page.clock().setFixedTime(java.util.Date.from(clock.instant()));
         E2eLogin.serveAppRoutes(page, port);
         String email = E2eLogin.account(users, passwords, "manager@e2e.valdren.example", "synthetic-manager",
                 com.rayvolt.backend.model.Role.CLIENT_MANAGER, null);
@@ -53,7 +54,8 @@ class RulesPageIT {
         page.getByLabel("Deposit (EUR)").fill("25");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Rules saved. New trips will use these values.");
-        assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false))).containsText(users.findByEmail("manager@e2e.valdren.example").orElseThrow().getId().toString());
+        assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false)))
+                .containsText("Last changed by " + users.findByEmail("manager@e2e.valdren.example").orElseThrow().getId());
         page.reload();
         assertThat(page.getByLabel("Minimum battery (%)")).hasValue("30");
         assertThat(page.getByLabel("Grace period (minutes)")).hasValue("8");
