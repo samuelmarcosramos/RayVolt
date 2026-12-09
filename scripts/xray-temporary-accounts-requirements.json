@@ -1,0 +1,6 @@
+{
+  "com.rayvolt.backend.acceptance.TemporaryAccountsAcceptanceIT": ["PT-11"],
+  "com.rayvolt.backend.e2e.TemporaryAccountsPageIT": ["PT-11"],
+  "com.rayvolt.backend.service.UserServiceTest": ["PT-11"],
+  "com.rayvolt.backend.controller.UserControllerTest": ["PT-11"]
+}
