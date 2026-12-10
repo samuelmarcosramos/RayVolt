@@ -25,6 +25,7 @@ function isSettlement(value: unknown): value is DepositSettlement | null {
 }
 function isTrip(value: unknown): value is Trip {
   return record(value) && typeof value.id === 'number' && typeof value.scooterId === 'number'
+    && Number.isInteger(value.overtimeMinutes) && (value.overtimeMinutes as number) >= 0
     && typeof value.riderId === 'number' && typeof value.startedAt === 'string'
     && Number.isFinite(Date.parse(value.startedAt)) && typeof value.unlockConfirmed === 'boolean'
     && typeof value.totalCharge === 'number' && isSettlement(value.depositSettlement)
@@ -52,3 +53,8 @@ export const endTrip = (tripId: number, damageDescription?: string) => requestJs
   damageDescription === undefined ? { method: 'POST' }
     : { method: 'POST', body: { reportDamage: true, damageDescription } })
 export const getTrip = (tripId: number) => requestJson(`/api/trips/${tripId}`, isTrip)
+
+export type TripHistory = { trips: Trip[]; hasNext: boolean }
+export const getTripHistory = (page: number, signal: AbortSignal) => requestJson(
+  `/api/trips?page=${page}`, (v): v is TripHistory => record(v) && Array.isArray(v.trips)
+    && v.trips.every(isTrip) && typeof v.hasNext === 'boolean', { signal })
