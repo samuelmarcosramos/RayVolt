@@ -4,6 +4,7 @@ import { authFetch } from '../../api/http'
 import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates } from '../../api/scooterService'
 import Card from '../reusable/Card'
+import { formProblem } from '../../utils/formCheck'
 import './HubsPage.css'
 
 type ScooterType = 'Standard' | 'Cargo' | 'Patrol'
@@ -69,6 +70,12 @@ export default function HubsPage() {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
+    const problem = formProblem(form)
+    if (problem) {
+      setMessage('')
+      setError(problem)
+      return
+    }
     const data = new FormData(form)
     setSaving(true)
     setError('')
@@ -135,7 +142,7 @@ export default function HubsPage() {
       </li>}
     </ul>
     {formOpen && <Card as="section" className="hub-form-card">
-      <form key={editing?.id ?? 'new'} onSubmit={save} className="hub-form" aria-labelledby="hub-form-title">
+      <form key={editing?.id ?? 'new'} onSubmit={save} noValidate className="hub-form" aria-labelledby="hub-form-title">
         <header className="hub-form-head">
           <div>
             <h2 id="hub-form-title">{editing ? `Edit ${editing.name}` : 'New hub'}</h2>

@@ -67,25 +67,24 @@ class TechnicianQueueIT {
 
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("My maintenance tickets")))
                 .isVisible();
-        Locator rows = page.getByRole(AriaRole.ROW);
-        assertThat(rows).hasCount(3);
-        assertThat(rows.nth(0)).containsText("Scooter");
-        assertThat(rows.nth(0)).containsText("Hub");
-        assertThat(rows.nth(0)).containsText("Type");
-        assertThat(rows.nth(0)).containsText("Priority");
-        assertThat(rows.nth(0)).containsText("SLA deadline");
-        assertThat(rows.nth(1)).containsText("#" + earlierScooter + " · Standard");
-        assertThat(rows.nth(1)).containsText("Main Gate");
-        assertThat(rows.nth(1)).containsText("Synthetic earlier ticket");
-        assertThat(rows.nth(2)).containsText("#" + laterScooter + " · Cargo");
+        Locator cards = page.getByRole(AriaRole.LIST, new Page.GetByRoleOptions().setName("My tickets"))
+                .getByRole(AriaRole.LISTITEM);
+        assertThat(cards).hasCount(2);
+        assertThat(cards.nth(0)).containsText("#" + earlierScooter + " · Standard");
+        assertThat(cards.nth(0)).containsText("Main Gate");
+        assertThat(cards.nth(0)).containsText("Repair");
+        assertThat(cards.nth(0)).containsText("High");
+        assertThat(cards.nth(0)).containsText("Synthetic earlier ticket");
+        assertThat(cards.nth(0)).containsText("SLA deadline");
+        assertThat(cards.nth(1)).containsText("#" + laterScooter + " · Cargo");
         assertThat(page.getByText("Synthetic other technician ticket")).not().isVisible();
 
-        page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Start ticket #" + earlierTicket)).click();
+        Locator start = page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Start work on ticket #" + earlierTicket));
+        start.click();
 
-        assertThat(rows.nth(1)).containsText("IN PROGRESS");
-        assertThat(page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName("Start ticket #" + earlierTicket))).not().isVisible();
+        assertThat(cards.nth(0)).containsText("In progress");
+        assertThat(start).not().isVisible();
         Assertions.assertThat(jdbc.sql("SELECT status FROM maintenance_tickets WHERE id = :id")
                 .param("id", earlierTicket).query(String.class).single()).isEqualTo("IN_PROGRESS");
     }
