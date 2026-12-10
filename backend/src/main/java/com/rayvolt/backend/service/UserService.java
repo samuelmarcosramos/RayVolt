@@ -13,8 +13,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class UserService {
@@ -23,15 +27,19 @@ public class UserService {
     public static final String CATEGORY_REQUIRED = "A USER account needs a rider category";
     public static final String CATEGORY_ONLY_FOR_USER = "Only USER accounts have a rider category";
     public static final String END_DATE_REQUIRED = "Contractor and visitor accounts need an end date";
+    public static final String END_DATE_IN_PAST = "The end date cannot be in the past";
 
     private final UserAccountRepository users;
     private final TripRiderRepository riders;
     private final PasswordEncoder passwords;
+    private final Clock clock;
 
-    public UserService(UserAccountRepository users, TripRiderRepository riders, PasswordEncoder passwords) {
+    public UserService(UserAccountRepository users, TripRiderRepository riders, PasswordEncoder passwords,
+            Clock clock) {
         this.users = users;
         this.riders = riders;
         this.passwords = passwords;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -39,11 +47,26 @@ public class UserService {
         return users.findAllByOrderByNameAscIdAsc();
     }
 
+    /** Rider category of every account that has a rider account, by account id. */
+    @Transactional(readOnly = true)
+    public Map<Long, RiderCategory> riderCategories() {
+        return riders.findAll().stream().collect(Collectors.toMap(TripRider::getId, TripRider::getCategory));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<RiderCategory> riderCategoryOf(Long id) {
+        return riders.findById(id).map(TripRider::getCategory);
+    }
+
     /** A USER is a rider: it gets the trip_riders row with the same id, valid until the account's end date. */
     @Transactional
     public UserAccount create(String name, String email, String password, Role role, LocalDate endDate,
             RiderCategory category) {
         requireRiderDetails(role, endDate, category);
+        // The end date is the last day of use, so today is still accepted.
+        if (endDate != null && endDate.isBefore(LocalDate.now(clock))) {
+            throw new BadRequestException(END_DATE_IN_PAST);
+        }
         if (users.existsByEmail(UserAccount.normalizeEmail(email))) {
             throw new ConflictException(DUPLICATE_EMAIL);
         }

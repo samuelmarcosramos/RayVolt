@@ -1,10 +1,9 @@
-.ride-panel { margin: 0 0 1.2rem; }
-.ride-feedback { min-height: 2rem; color: var(--text-muted); }
+.ride-status { margin: 0 0 1.2rem; }
+.ride-feedback { color: var(--text-muted); }
 .ride-feedback p { margin: 0 0 0.75rem; line-height: 1.5; }
-.ride-refresh { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
 .ride-card { padding: 1.3rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); margin-bottom: 1rem; }
-.ride-card h2, .ride-dialog h2 { margin: 0; font-size: 1.2rem; color: var(--text); }
-.ride-card p, .ride-dialog p { color: var(--text-muted); line-height: 1.55; }
+.ride-card h2 { margin: 0; font-size: 1.2rem; color: var(--text); }
+.ride-card p { color: var(--text-muted); line-height: 1.55; }
 .ride-card-heading { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .ride-card-heading p { margin: 0.4rem 0 0; }
 .ride-clock { text-align: right; display: grid; align-content: start; gap: 0.35rem; }
@@ -13,7 +12,7 @@
 .ride-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .availability-scooter .ride-actions { display: flex; }
 .ride-actions .action-button { flex: 1 1 8rem; }
-.ride-terms { margin-bottom: 1rem; font-size: 0.8rem; line-height: 1.6; color: var(--text-muted); }
+.ride-terms { margin: -0.5rem 0 1rem; font-size: 0.8rem; line-height: 1.6; color: var(--text-muted); }
 .ride-terms p { margin: 0.5rem 0; }
 .ride-summary { margin: 1rem 0 0; }
 .ride-summary > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--border); }
@@ -21,8 +20,10 @@
 .ride-summary dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ride-summary .ride-total { border-bottom: 0; font-weight: 750; }
 .ride-total dt { color: var(--text); }
-.ride-dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); color: var(--text); overflow: auto; }
-.ride-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.ride-damage { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
+.ride-damage-toggle { display: flex; align-items: center; gap: 0.5rem; color: var(--text); }
+.ride-damage textarea { width: 100%; box-sizing: border-box; padding: 0.6rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.ride-damage .ride-damage-hint { margin: 0; font-size: 0.8rem; }
 #trip-summary-title:focus { outline: 2px solid var(--primary); outline-offset: 0.3rem; }
 @media (max-width: 560px) {
   .availability-scooter { flex-wrap: wrap; }
