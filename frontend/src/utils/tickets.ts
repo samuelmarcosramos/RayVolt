@@ -1,4 +1,4 @@
-import type { MaintenanceTicketPriority, MaintenanceTicketType } from '../api/maintenanceTicketService'
+import type { DamageStatus, MaintenanceTicketPriority, MaintenanceTicketType } from '../api/maintenanceTicketService'
 
 export const TYPE_LABELS: Record<MaintenanceTicketType, string> = {
   REPAIR: 'Repair',
@@ -16,6 +16,12 @@ export const STATUS_LABELS = {
   IN_PROGRESS: 'In progress',
   CLOSED: 'Closed',
 } as const
+
+export const DAMAGE_LABELS: Record<DamageStatus, string> = {
+  PENDING: 'Reported by the rider, to check',
+  CONFIRMED: 'Confirmed, rider charged',
+  REJECTED: 'Not confirmed, no charge',
+}
 
 const deadlineFormat = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',

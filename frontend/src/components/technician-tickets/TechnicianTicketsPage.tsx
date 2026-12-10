@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   closeMaintenanceTicket,
+  confirmDamage,
   getAssignedMaintenanceTickets,
+  rejectDamage,
   startMaintenanceTicket,
   type TechnicianTicket,
 } from '../../api/maintenanceTicketService'
@@ -14,6 +16,9 @@ import TicketCard from '../reusable/TicketCard'
 import './TechnicianTicketsPage.css'
 
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const currency = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' })
+
+type DamageDecision = { ticket: TechnicianTicket, confirm: boolean }
 
 function TechnicianTicketsPage() {
   const [tickets, setTickets] = useState<TechnicianTicket[]>([])
@@ -25,7 +30,11 @@ function TechnicianTicketsPage() {
   const [closeNote, setCloseNote] = useState('')
   const [closeBusy, setCloseBusy] = useState(false)
   const [closeError, setCloseError] = useState<string | null>(null)
-  const [closed, setClosed] = useState<string | null>(null)
+  const [deciding, setDeciding] = useState<DamageDecision | null>(null)
+  const [fee, setFee] = useState('')
+  const [decideBusy, setDecideBusy] = useState(false)
+  const [decideError, setDecideError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,7 +55,7 @@ function TechnicianTicketsPage() {
 
   async function startWork(ticketId: number) {
     setError(null)
-    setClosed(null)
+    setSuccess(null)
     setStartingTicketId(ticketId)
     try {
       const updated = await startMaintenanceTicket(ticketId)
@@ -59,7 +68,7 @@ function TechnicianTicketsPage() {
   }
 
   function openClose(ticket: TechnicianTicket) {
-    setClosed(null)
+    setSuccess(null)
     setCloseError(null)
     setCloseNote('')
     setClosing(ticket)
@@ -79,12 +88,45 @@ function TechnicianTicketsPage() {
       const result = await closeMaintenanceTicket(closing.id, closeNote)
       setTickets((current) => current.filter((ticket) => ticket.id !== result.id))
       const when = result.closedAt ? timeFormat.format(new Date(result.closedAt)) : ''
-      setClosed(`Ticket #${result.id} closed ${result.closedLate ? 'late' : 'on time'}${when && ` at ${when}`}.`)
+      setSuccess(`Ticket #${result.id} closed ${result.closedLate ? 'late' : 'on time'}${when && ` at ${when}`}.`)
       setClosing(null)
     } catch (cause: unknown) {
       setCloseError(cause instanceof Error ? cause.message : 'Could not close the ticket.')
     } finally {
       setCloseBusy(false)
+    }
+  }
+
+  function openDecision(ticket: TechnicianTicket, confirm: boolean) {
+    setSuccess(null)
+    setDecideError(null)
+    setFee('')
+    setDeciding({ ticket, confirm })
+  }
+
+  async function saveDecision(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!deciding) return
+    const problem = deciding.confirm ? formProblem(event.currentTarget) : null
+    if (problem) {
+      setDecideError(problem)
+      return
+    }
+    setDecideBusy(true)
+    setDecideError(null)
+    try {
+      const { ticket, confirm } = deciding
+      const result = confirm ? await confirmDamage(ticket.id, Number(fee)) : await rejectDamage(ticket.id)
+      setTickets((current) => current.map((item) => (item.id === result.id
+        ? { ...item, damageStatus: result.damageStatus, maxDamageFee: null } : item)))
+      setSuccess(confirm
+        ? `Damage on ticket #${ticket.id} confirmed. The rider is charged ${currency.format(Number(fee))}.`
+        : `Damage on ticket #${ticket.id} not confirmed. The rider is not charged.`)
+      setDeciding(null)
+    } catch (cause: unknown) {
+      setDecideError(cause instanceof Error ? cause.message : 'Could not save the damage decision.')
+    } finally {
+      setDecideBusy(false)
     }
   }
 
@@ -99,7 +141,7 @@ function TechnicianTicketsPage() {
         <h1 id="technician-tickets-title">My maintenance tickets</h1>
       </div>
 
-      {closed && <p className="success-message" role="status">{closed}</p>}
+      {success && <p className="success-message" role="status">{success}</p>}
       {error && <p className="error-message" role="alert">{error}</p>}
       {loading && <p className="empty" role="status">Loading your tickets…</p>}
 
@@ -124,7 +166,16 @@ function TechnicianTicketsPage() {
                   {startingTicketId === ticket.id ? 'Starting…' : 'Start work'}
                 </ActionButton>
               )}
-              {ticket.status === 'IN_PROGRESS' && (
+              {ticket.damageStatus === 'PENDING' && <>
+                <ActionButton emphasis="primary" aria-label={`Confirm damage on ticket #${ticket.id}`}
+                  onClick={() => openDecision(ticket, true)}>
+                  Confirm damage
+                </ActionButton>
+                <ActionButton aria-label={`Reject damage on ticket #${ticket.id}`} onClick={() => openDecision(ticket, false)}>
+                  Reject damage
+                </ActionButton>
+              </>}
+              {ticket.status === 'IN_PROGRESS' && ticket.damageStatus !== 'PENDING' && (
                 <ActionButton emphasis="primary" aria-label={`Close ticket #${ticket.id}`} onClick={() => openClose(ticket)}>
                   Close ticket
                 </ActionButton>
@@ -159,6 +210,39 @@ function TechnicianTicketsPage() {
               </button>
               <ActionButton type="submit" emphasis="primary" pending={closeBusy}>
                 {closeBusy ? 'Closing…' : 'Close ticket'}
+              </ActionButton>
+            </div>
+          </form>
+        )}
+      </Dialog>
+
+      <Dialog open={deciding !== null} busy={decideBusy} onClose={() => setDeciding(null)}
+        title={deciding ? `${deciding.confirm ? 'Confirm' : 'Reject'} the damage on ticket #${deciding.ticket.id}?` : 'Damage'}>
+        {deciding && (
+          <form className="damage-form" onSubmit={saveDecision} noValidate>
+            <p>Rider's report: {deciding.ticket.description}</p>
+            {deciding.confirm && (deciding.ticket.maxDamageFee ?? 0) > 0 && (
+              <label>
+                Damage fee (EUR)
+                <input data-autofocus type="number" required min="0.01" max={deciding.ticket.maxDamageFee ?? undefined}
+                  step="0.01" inputMode="decimal" value={fee} disabled={decideBusy}
+                  onChange={(event) => setFee(event.target.value)} />
+                <span className="damage-form-hint">At most {currency.format(deciding.ticket.maxDamageFee ?? 0)}, set by the client manager.</span>
+              </label>
+            )}
+            {deciding.confirm && (deciding.ticket.maxDamageFee ?? 0) <= 0 && (
+              <p className="error-message" role="alert">The client manager has not set a damage fee yet, so this damage cannot be charged.</p>
+            )}
+            {!deciding.confirm && <p>The rider will not be charged for this damage.</p>}
+            {decideError && <p className="error-message" role="alert">{decideError}</p>}
+            <div className="dialog-actions">
+              <button className="action-button" type="button" disabled={decideBusy} onClick={() => setDeciding(null)}
+                data-autofocus={deciding.confirm ? undefined : true}>
+                Go back
+              </button>
+              <ActionButton type="submit" emphasis="primary" pending={decideBusy}
+                disabled={deciding.confirm && (deciding.ticket.maxDamageFee ?? 0) <= 0}>
+                {deciding.confirm ? 'Charge the rider' : 'No charge'}
               </ActionButton>
             </div>
           </form>
