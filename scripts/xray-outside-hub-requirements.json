@@ -1,0 +1,8 @@
+{
+  "com.rayvolt.backend.acceptance.OutsideHubAcceptanceIT": [
+    "PT-58"
+  ],
+  "com.rayvolt.backend.e2e.OutsideHubJourneyIT": [
+    "PT-58"
+  ]
+}

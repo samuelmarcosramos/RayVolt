@@ -20,7 +20,7 @@ class TripServiceTest {
     private final SseService sse = mock(SseService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC));
+            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class));
     private Trip trip;
     private Scooter scooter;
 
@@ -47,6 +47,7 @@ class TripServiceTest {
         ScooterState state = telemetry(2L, PositionStatus.AT_HUB, false);
         assertThat(service.end(3L)).isSameAs(trip);
         assertThat(trip.getEndHubId()).isEqualTo(2L);
+        assertThat(trip.getNoHubCharge()).as("Ending inside a hub has no outside-hub charge").isEqualByComparingTo("0.00");
         assertThat(scooter.getHubId()).as("Telemetry owns fleet hub updates").isEqualTo(1L);
         verify(scooters, never()).save(any());
         verify(lifecycle).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);

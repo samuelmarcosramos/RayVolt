@@ -7,6 +7,9 @@ import com.rayvolt.backend.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
+import java.util.List;
+import org.springframework.data.domain.PageRequest;
+import com.rayvolt.backend.errors.BadRequestException;
 
 @Service
 public class TripReadService {
@@ -18,6 +21,16 @@ public class TripReadService {
         this.trips = trips;
         this.riders = riders;
         this.states = states;
+    }
+
+    public record History(List<Trip> trips, boolean hasNext) { }
+
+    @Transactional(readOnly = true)
+    public History history(Long riderId, int page) {
+        if (page < 0) throw new BadRequestException("Page must be zero or greater");
+        var result = trips.findByRiderIdAndEndedAtIsNotNullOrderByStartedAtDescIdDesc(
+                riderId, PageRequest.of(page, 20));
+        return new History(result.getContent(), result.hasNext());
     }
 
     @Transactional(readOnly = true)
