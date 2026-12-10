@@ -10,7 +10,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "trips")
 @Schema(description = "A rider's trip; the end fields stay null while it runs. Charges are in EUR", example = """
-        {"id": 57, "riderId": 4, "scooterId": 12, "startedAt": "2026-12-10T10:00:00Z", "startHubId": 1, "rules": {"id": 3, "values": {"minimumBattery": 20, "graceMinutes": 5, "overtimeRate": 0.25, "noHubFee": 5.00, "damageFee": 50.00, "speedingFee": 10.00, "depositAmount": 20.00}, "changedBy": "7", "changedAt": "2026-12-01T09:00:00Z"}, "endedAt": "2026-12-10T10:41:00Z", "cancelledAt": null, "cancellationReason": null, "unlockConfirmed": true, "endHubId": 2, "endLat": 40.6302, "endLon": -8.6571, "kmRidden": 3.4, "overtimeMinutes": 6, "overtimeCharge": 1.50, "noHubCharge": 0.00}""")
+        {"id": 57, "riderId": 4, "scooterId": 12, "startedAt": "2026-12-10T10:00:00Z", "startHubId": 1, "rules": {"id": 3, "values": {"minimumBattery": 20, "graceMinutes": 5, "overtimeRate": 0.25, "noHubFee": 5.00, "damageFee": 50.00, "speedingFee": 10.00, "depositAmount": 20.00}, "changedBy": "7", "changedAt": "2026-12-01T09:00:00Z"}, "endedAt": "2026-12-10T10:41:00Z", "cancelledAt": null, "cancellationReason": null, "unlockConfirmed": true, "endHubId": 2, "endLat": 40.6302, "endLon": -8.6571, "kmRidden": 3.4, "overtimeMinutes": 6, "overtimeCharge": 1.50, "noHubCharge": 0.00, "depositSettlement": {"heldAmount": 20.00, "capturedAmount": 1.50, "releasedAmount": 18.50}, "totalCharge": 1.50}""")
 public class Trip {
     public static final int GRACE_MINUTES = 5;
     public static final BigDecimal NO_HUB_FEE = new BigDecimal("5.00");
