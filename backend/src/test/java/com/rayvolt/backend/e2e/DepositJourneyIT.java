@@ -83,7 +83,7 @@ class DepositJourneyIT {
         Instant end = NOW.plusSeconds(seconds);
         ((RideJourneyIT.RideClock) clock).now.set(end);
         page.clock().setFixedTime(Date.from(end));
-        states.save(new ScooterState(new TelemetryReading(scooterId, end, 80, false, 0,
+        states.save(new ScooterState(new TelemetryReading(scooterId, end, 80, true, 0,
                 position == PositionStatus.AT_HUB ? hubId : null, 40, -8, position, damage), end));
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("End trip").setExact(true)).click();
         page.getByRole(AriaRole.DIALOG).getByRole(AriaRole.BUTTON,
@@ -123,16 +123,15 @@ class DepositJourneyIT {
         org.assertj.core.api.Assertions.assertThat(accounts.findById(riderId).orElseThrow().getAvailableBalance()).isEqualByComparingTo("19.99");
     }
 
-    @Test void summaryShowsCombinedChargesTakenFromTheHoldAndTheRemainder(Page page) {
+    @Test void summaryShowsOvertimeAndOutsideHubChargesTakenFromTheHoldAndTheRemainder(Page page) {
         open(page, RiderCategory.CONTRACTOR, "40");
         requestStart(page); confirm(page);
         assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Your trip"))).isVisible();
-        finish(page, 2101, PositionStatus.OUTSIDE_HUB, true);
-        assertThat(amount(page, "Damage charge")).containsText("€7.50");
-        assertThat(amount(page, "Total charges")).containsText("€13.00");
-        assertThat(amount(page, "Taken from deposit")).containsText("€13.00");
-        assertThat(amount(page, "Deposit returned")).containsText("€7.00");
-        org.assertj.core.api.Assertions.assertThat(accounts.findById(riderId).orElseThrow().getAvailableBalance()).isEqualByComparingTo("27");
+        finish(page, 2101, PositionStatus.OUTSIDE_HUB, false);
+        assertThat(amount(page, "Total charges")).containsText("€5.50");
+        assertThat(amount(page, "Taken from deposit")).containsText("€5.50");
+        assertThat(amount(page, "Deposit returned")).containsText("€14.50");
+        org.assertj.core.api.Assertions.assertThat(accounts.findById(riderId).orElseThrow().getAvailableBalance()).isEqualByComparingTo("34.50");
     }
 
     @ParameterizedTest @EnumSource(value = RiderCategory.class, names = {"WORKER", "SECURITY_GUARD"})

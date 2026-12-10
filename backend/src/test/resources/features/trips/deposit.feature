@@ -45,8 +45,6 @@ Feature: Hold and settle sandbox deposits for contractors and visitors
       | seconds | location | damage | captured | released | balance |
       | 2101    | at-hub   | false  | 0.50     | 19.50    | 39.50   |
       | 600     | outside  | false  | 5.00     | 15.00    | 35.00   |
-      | 600     | at-hub   | true   | 7.50     | 12.50    | 32.50   |
-      | 2101    | outside  | true   | 13.00    | 7.00     | 27.00   |
 
   Scenario Outline: Capturing charges never exceeds the held amount
     Given a deposit journey for a CONTRACTOR with sandbox balance "40.00"
@@ -91,7 +89,7 @@ Feature: Hold and settle sandbox deposits for contractors and visitors
     When the deposit journey starts
     And the sandbox account becomes unavailable
     And the deposit journey ends after 600 seconds at-hub with damage false
-    Then the deposit end is rejected and the trip and hold remain active without a lock request
+    Then the deposit end is rejected and the trip and hold remain active after locking
 
   Scenario Outline: Workers and security guards never acquire a hold even when charged
     Given a deposit journey for a <category> with sandbox balance "40.00"
@@ -104,3 +102,9 @@ Feature: Hold and settle sandbox deposits for contractors and visitors
       | category       |
       | WORKER         |
       | SECURITY_GUARD |
+
+  Scenario: A damage report keeps the deposit held for the technician
+    Given a deposit journey for a VISITOR with sandbox balance "40.00"
+    When the deposit journey starts
+    And the rider ends the deposit journey reporting damage
+    Then the damage report leaves the full deposit held

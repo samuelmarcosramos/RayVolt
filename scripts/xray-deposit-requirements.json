@@ -1,27 +1,14 @@
 {
-  "com.rayvolt.backend.service.DepositServiceTest": [
-    "PT-55"
-  ],
-  "com.rayvolt.backend.service.TripServiceTest": [
-    "PT-55"
-  ],
-  "com.rayvolt.backend.service.TripStartTransactionTest": [
-    "PT-55"
-  ],
   "com.rayvolt.backend.model.DepositSettlementTest": [
     "PT-55"
   ],
   "com.rayvolt.backend.acceptance.DepositAcceptanceIT": [
     "PT-55"
   ],
-  "PT-55.xml": [
-    "PT-55"
-  ],
   "com.rayvolt.backend.e2e.DepositJourneyIT": [
     "PT-55"
   ],
-  "com.rayvolt.backend.model.TripRulesSnapshotTest": [
-    "PT-52",
+  "com.rayvolt.backend.service.TripDepositSettlementTest": [
     "PT-55"
   ]
 }

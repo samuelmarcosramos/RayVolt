@@ -54,23 +54,3 @@ Every member is also a developer.
 | Static analysis dashboard | not available yet |
 | Observability dashboard | Grafana: <http://deti-tqs-15.ua.pt:3000/grafana/d/rayvolt-slos/rayvolt-slos> (UA network) |
 | Deployed application | not available yet |
-
-### Sandbox deposits (PT-55)
-
-Contractors and visitors see the deposit before starting on Find your ride. The
-sandbox holds EUR 20 by default (configurable in Rules); a failed hold leaves no
-trip, debit or unlock request. Workers and security guards never acquire a hold.
-
-Ending a trip settles the hold in the same database transaction as its end and
-charges. A correct end returns it in full. Overtime, outside-hub and configured
-damage charges are captured up to the held amount, and the remainder is returned.
-Charges above the hold remain recorded on the trip; this sandbox does not debit
-additional funds. As in the trip-end flow, telemetry `fault` temporarily represents
-reported damage; no new damage detection or speeding detection is introduced.
-Repeated or concurrent end requests cannot settle the same trip twice. If
-settlement fails, the trip end rolls back and no physical lock request is sent.
-
-PT-55 is covered by `features/trips/deposit.feature` (`DepositAcceptanceIT`,
-PostgreSQL), `DepositServiceTest`, `TripServiceTest`, `DepositSettlementTest` and
-`DepositJourneyIT` (Playwright with real login). Xray links are defined in
-`scripts/xray-deposit-requirements.json`.

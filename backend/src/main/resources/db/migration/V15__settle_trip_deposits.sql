@@ -1,4 +1,3 @@
-ALTER TABLE trips ADD COLUMN damage_charge NUMERIC(12,2) NOT NULL DEFAULT 0;
 ALTER TABLE trips ADD COLUMN held_amount NUMERIC(12,2);
 ALTER TABLE trips ADD COLUMN captured_amount NUMERIC(12,2);
 ALTER TABLE trips ADD COLUMN released_amount NUMERIC(12,2);

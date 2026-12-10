@@ -15,6 +15,7 @@ All names are fictional.
 | `broker/` | MQTT broker config | Mosquitto |
 | `prometheus/` | Metrics scrape config (backend `/actuator/prometheus`, 15 s, 7 days) | Prometheus |
 | `grafana/` | Data source, SLO dashboard and alert rules, loaded at startup (edit the files, not the UI) | Grafana |
+| `load-test/` | k6 SLO test, runs against staging after every deploy | k6 |
 | `docs/` | Reports (PDF at each tag) | |
 | `.github/` | Workflows, PR template | GitHub Actions |
 | `.agents/skills/` | Agent skills (see section 8) | `SKILL.md` per skill |
@@ -32,6 +33,7 @@ frontend/   npm ci && npm run build
 simulator/  pip install -r requirements-dev.txt && pytest
 root        docker compose up --build   # whole system locally
                                         # Grafana (SLO dashboard): http://localhost:3000/grafana/
+load-test/  see load-test/README.md      # k6 SLO test, CI runs it on staging after each push to dev
 ```
 
 ## 3. Git flow
@@ -72,6 +74,7 @@ Frontend (`frontend/src/`):
 - Do not split a page into many tiny files. A small part used once stays in its feature file.
 - Pure helpers (formatting, sorting, filtering) go in `utils/`.
 - Colours are CSS variables in `index.css`, named by purpose (`--primary`, `--surface`, `--danger`, ...), with a light and a dark theme. `App.css` holds the app shell and styles shared by features.
+- Nothing the user sees may use the browser's default look. Forms use `noValidate` and show a missing or wrong field as a message in the form's existing error area, in the same style as the other errors (e.g. "Fill in the password."). Dropdowns (`<select>`), checkboxes, date and number inputs and dialogs use the site's colours and borders, like the other inputs. Never `alert()`/`confirm()`.
 - Frontend behaviour is tested with Playwright browser tests in the backend (`e2e/`, section 4), not with frontend unit tests.
 
 ## 6. Definition of done

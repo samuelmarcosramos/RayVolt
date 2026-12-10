@@ -6,7 +6,7 @@ export type Trip = {
   id: number; scooterId: number; riderId: number; startedAt: string; endedAt: string | null;
   unlockConfirmed: boolean; cancelledAt: string | null; kmRidden: number | null;
   overtimeMinutes: number; overtimeCharge: number | null; noHubCharge: number | null;
-  damageCharge: number; totalCharge: number; depositSettlement: DepositSettlement | null;
+  totalCharge: number; depositSettlement: DepositSettlement | null;
 }
 export type RideTerms = {
   depositRequired: boolean; depositAmount: number; maxMinutes: number; graceMinutes: number;
@@ -27,7 +27,7 @@ function isTrip(value: unknown): value is Trip {
   return record(value) && typeof value.id === 'number' && typeof value.scooterId === 'number'
     && typeof value.riderId === 'number' && typeof value.startedAt === 'string'
     && Number.isFinite(Date.parse(value.startedAt)) && typeof value.unlockConfirmed === 'boolean'
-    && typeof value.damageCharge === 'number' && typeof value.totalCharge === 'number' && isSettlement(value.depositSettlement)
+    && typeof value.totalCharge === 'number' && isSettlement(value.depositSettlement)
     && (value.endedAt === null || typeof value.endedAt === 'string' && Number.isFinite(Date.parse(value.endedAt))
       && typeof value.kmRidden === 'number' && typeof value.overtimeCharge === 'number' && typeof value.noHubCharge === 'number')
 }
@@ -47,5 +47,8 @@ export const cancelBooking = (scooterId: number) => requestJson(`/api/bookings/$
   (v): v is null => v === null, { method: 'DELETE' })
 export const startTrip = (scooterId: number) => requestJson('/api/trips', isTrip,
   { method: 'POST', body: { scooterId } })
-export const endTrip = (tripId: number) => requestJson(`/api/trips/${tripId}/end`, isTrip, { method: 'POST' })
+export const DAMAGE_DESCRIPTION_MAX = 500
+export const endTrip = (tripId: number, damageDescription?: string) => requestJson(`/api/trips/${tripId}/end`, isTrip,
+  damageDescription === undefined ? { method: 'POST' }
+    : { method: 'POST', body: { reportDamage: true, damageDescription } })
 export const getTrip = (tripId: number) => requestJson(`/api/trips/${tripId}`, isTrip)

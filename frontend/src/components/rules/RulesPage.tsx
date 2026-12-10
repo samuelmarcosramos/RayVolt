@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { getRules, saveRules } from '../../api/rulesService'
-import type { RuleValues, TripRules } from '../../api/rulesService'
+import { getRules, listCategoryRules, ROLE_NAMES, saveHours, saveMaxMinutes, saveRules } from '../../api/rulesService'
+import type { CategoryRules, RuleValues, TripRules } from '../../api/rulesService'
 import { formProblem } from '../../utils/formCheck'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
@@ -16,6 +16,124 @@ const fields: { key: keyof RuleValues; label: string; unit: string; max: number;
   { key: 'speedingFee', label: 'Speeding fee', unit: 'EUR', max: 9999999999.99, step: 0.01 },
   { key: 'depositAmount', label: 'Deposit', unit: 'EUR', max: 9999999999.99, step: 0.01 },
 ]
+
+type RoleField = 'max' | 'from' | 'until'
+
+/** Times come as HH:mm or HH:mm:ss; time inputs use HH:mm. */
+function hhmm(time: string) {
+  return time.slice(0, 5)
+}
+
+function storedValue(role: CategoryRules, field: RoleField) {
+  if (field === 'max') return String(role.maxMinutes)
+  return hhmm(field === 'from' ? role.allowedFrom : role.allowedUntil)
+}
+
+/** The rule broken by a role input, or null when the value can be saved. */
+function roleFieldProblem(input: HTMLInputElement): string | null {
+  const { validity } = input
+  const field = input.name as RoleField
+  if (field === 'from' && !validity.valid) return 'Fill in the start hour.'
+  if (field === 'until' && !validity.valid) return 'Fill in the end hour.'
+  if (validity.valueMissing || validity.badInput) return 'Fill in the max trip time.'
+  if (validity.rangeUnderflow) return 'Max trip time must be at least 1 minute.'
+  if (validity.stepMismatch) return 'Max trip time must be a whole number of minutes.'
+  return null
+}
+
+/** Max trip time and allowed hours of each rider role. Each role is saved on its own. */
+function RoleRules() {
+  const [roles, setRoles] = useState<CategoryRules[] | null>(null)
+  const [draft, setDraft] = useState<Partial<Record<string, string>>>({})
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [pending, setPending] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listCategoryRules(controller.signal).then(setRoles).catch(() => {
+      if (!controller.signal.aborted) setError('Could not load the rules per role. Try again.')
+    })
+    return () => controller.abort()
+  }, [])
+
+  const value = (role: CategoryRules, field: RoleField) => draft[`${role.category}:${field}`] ?? storedValue(role, field)
+  const changed = (role: CategoryRules, ...fields: RoleField[]) =>
+    fields.some(field => value(role, field) !== storedValue(role, field))
+
+  async function save(event: FormEvent<HTMLFormElement>, role: CategoryRules, fields: RoleField[],
+      action: () => Promise<CategoryRules>, done: string) {
+    event.preventDefault()
+    const form = event.currentTarget
+    if (formProblem(form)) {
+      const invalid = fields.map(field => form.elements.namedItem(field) as HTMLInputElement)
+        .find(field => !field.validity.valid)
+      setMessage('')
+      setError((invalid && roleFieldProblem(invalid)) ?? 'Enter a valid value.')
+      return
+    }
+    const key = `${role.category}:${fields.join()}`
+    setPending(key)
+    setError('')
+    setMessage('')
+    try {
+      const saved = await action()
+      setRoles(current => current?.map(item => item.category === saved.category ? saved : item) ?? null)
+      setDraft(current => {
+        const next = { ...current }
+        for (const field of fields) delete next[`${role.category}:${field}`]
+        return next
+      })
+      setMessage(done)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save the rule. Try again.')
+    } finally {
+      setPending('')
+    }
+  }
+
+  function input(role: CategoryRules, field: RoleField, label: string) {
+    return <input name={field} type={field === 'max' ? 'number' : 'time'} min={field === 'max' ? '1' : undefined}
+      step={field === 'max' ? '1' : undefined} required aria-label={label} value={value(role, field)}
+      disabled={pending !== ''}
+      onChange={event => setDraft(current => ({ ...current, [`${role.category}:${field}`]: event.target.value }))} />
+  }
+
+  return <Card className="rules-card">
+    <h2>Rules per role</h2>
+    <p className="rules-hint">Trips longer than the max time plus the grace period are charged overtime.
+      Outside the allowed hours riders cannot book or start a trip; trips already running are not stopped.
+      The same start and end hour means all day. Changes apply to new trips only.</p>
+    {error && <p role="alert">{error}</p>}
+    {!roles && !error && <p role="status">Loading rules per role…</p>}
+    {roles && <ul className="rules-roles" aria-label="Rules per role">{roles.map(role => {
+      const label = ROLE_NAMES[role.category]
+      return <li key={role.category}>
+        <h3>{label}</h3>
+        <form noValidate onSubmit={event => save(event, role, ['max'],
+          () => saveMaxMinutes(role.category, Number(value(role, 'max'))),
+          `Max trip time for ${label} saved. New trips will use it.`)}>
+          <label>
+            <span>Max trip time</span>
+            <span className="rules-unit">{input(role, 'max', `Max trip time for ${label} (minutes)`)} minutes</span>
+          </label>
+          <ActionButton type="submit" pending={pending === `${role.category}:max`} disabled={!changed(role, 'max')}
+            aria-label={`Save max trip time for ${label}`}>Save</ActionButton>
+        </form>
+        <form noValidate onSubmit={event => save(event, role, ['from', 'until'],
+          () => saveHours(role.category, value(role, 'from'), value(role, 'until')),
+          `Allowed hours for ${label} saved.`)}>
+          <label><span>Allowed from</span>{input(role, 'from', `Start hour for ${label}`)}</label>
+          <label><span>Until</span>{input(role, 'until', `End hour for ${label}`)}</label>
+          <ActionButton type="submit" pending={pending === `${role.category}:from,until`}
+            disabled={!changed(role, 'from', 'until')} aria-label={`Save allowed hours for ${label}`}>Save</ActionButton>
+        </form>
+        <p className="rules-zone">Hours in {role.timeZone}.</p>
+      </li>
+    })}</ul>}
+    {message && <p role="status">{message}</p>}
+  </Card>
+}
 
 export default function RulesPage() {
   const [rules, setRules] = useState<TripRules | null>(null)
@@ -92,5 +210,6 @@ export default function RulesPage() {
       {saved && <p role="status">Rules saved. New trips will use these values.</p>}
       <p className="rules-audit">Last changed by {rules.changedBy} at <time dateTime={rules.changedAt}>{new Date(rules.changedAt).toLocaleString('en-GB')}</time>.</p>
     </Card>}
+    <RoleRules />
   </section>
 }

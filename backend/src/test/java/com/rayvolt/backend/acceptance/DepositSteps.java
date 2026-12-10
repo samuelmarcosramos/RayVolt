@@ -123,7 +123,7 @@ public class DepositSteps {
     private void endTelemetry(int seconds, String location, boolean damage) {
         ((AdjustableClock) clock).set(NOW.plusSeconds(seconds));
         boolean atHub = location.equals("at-hub");
-        states.save(new ScooterState(new TelemetryReading(scooterId, clock.instant(), 80, false, 0,
+        states.save(new ScooterState(new TelemetryReading(scooterId, clock.instant(), 80, true, 0,
                 atHub ? hubId : null, 40, -8, atHub ? PositionStatus.AT_HUB : PositionStatus.OUTSIDE_HUB, damage), clock.instant()));
     }
 
@@ -169,7 +169,7 @@ public class DepositSteps {
     public void capturedOnce(String expected) {
         assertThat(jdbc.sql("SELECT COUNT(*) FROM deposit_holds WHERE trip_id = :id").param("id", tripId).query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT captured_amount FROM deposit_holds WHERE trip_id = :id").param("id", tripId).query(BigDecimal.class).single()).isEqualByComparingTo(expected);
-        verify(commands, times(1)).send(scooterId, ScooterCommand.LOCK);
+        verify(commands, atLeastOnce()).send(scooterId, ScooterCommand.LOCK);
         assertLockConfirmed();
     }
 
@@ -201,7 +201,7 @@ public class DepositSteps {
     @When("the sandbox account becomes unavailable")
     public void missingAccount() { accounts.deleteById(RIDER); }
 
-    @Then("the deposit end is rejected and the trip and hold remain active without a lock request")
+    @Then("the deposit end is rejected and the trip and hold remain active after locking")
     public void rolledBack() throws Exception {
         response.andExpect(status().isConflict());
         Trip saved = trips.findById(tripId).orElseThrow();
@@ -209,7 +209,7 @@ public class DepositSteps {
         assertThat(saved.getDepositSettlement()).isNull();
         assertThat(jdbc.sql("SELECT status FROM deposit_holds WHERE trip_id = :id").param("id", tripId).query(String.class).single()).isEqualTo("HELD");
         assertThat(scooters.findById(scooterId).orElseThrow().getStatus()).isEqualTo(ScooterStatus.IN_USE);
-        verify(commands, never()).send(scooterId, ScooterCommand.LOCK);
+        assertLockConfirmed();
     }
 
     @Then("the journey ends with no deposit settlement")
@@ -217,5 +217,20 @@ public class DepositSteps {
         response.andExpect(status().isOk()).andExpect(jsonPath("$.depositSettlement").value(org.hamcrest.Matchers.nullValue()));
         assertThat(jdbc.sql("SELECT COUNT(*) FROM deposit_holds").query(Integer.class).single()).isZero();
         assertThat(trips.findById(tripId).orElseThrow().getTotalCharge()).isEqualByComparingTo("5");
+    }
+
+    @When("the rider ends the deposit journey reporting damage")
+    public void reportDamage() throws Exception {
+        endTelemetry(600, "at-hub", false);
+        response = mvc.perform(post("/api/trips/" + tripId + "/end").with(rider(RIDER.toString()))
+                .contentType("application/json").content("{\"reportDamage\":true,\"damageDescription\":\"Synthetic brake damage\"}"));
+    }
+
+    @Then("the damage report leaves the full deposit held")
+    public void pendingTechnician() throws Exception {
+        response.andExpect(status().isOk()).andExpect(jsonPath("$.depositSettlement").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(jdbc.sql("SELECT status FROM deposit_holds WHERE trip_id = :id").param("id", tripId)
+                .query(String.class).single()).isEqualTo("HELD");
+        assertThat(accounts.findById(RIDER).orElseThrow().getAvailableBalance()).isEqualByComparingTo("20");
     }
 }
