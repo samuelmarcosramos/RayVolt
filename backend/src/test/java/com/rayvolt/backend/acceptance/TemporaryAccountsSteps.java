@@ -13,7 +13,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import java.math.BigDecimal;
 import java.time.*;
 import java.util.Set;
 import static com.rayvolt.backend.acceptance.LifecycleSpringConfiguration.NOW;
@@ -149,7 +148,7 @@ public class TemporaryAccountsSteps {
     public void availableScooter() {
         Long hubId = jdbc.sql("SELECT id FROM hubs WHERE name = 'Main Gate'").query(Long.class).single();
         policies.save(new TripPolicy(RiderCategory.CONTRACTOR, LocalTime.MIN, LocalTime.MIN,
-                "Europe/Lisbon", 10, 30, new BigDecimal("0.50"), Set.of("Standard")));
+                "Europe/Lisbon", 30, Set.of("Standard")));
         scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
         states.save(new ScooterState(new TelemetryReading(scooterId, clock.instant(), 80, true, 0, hubId,
                 40, -8, PositionStatus.AT_HUB, false), clock.instant()));
