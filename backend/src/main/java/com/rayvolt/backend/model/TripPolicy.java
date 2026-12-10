@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 @Table(name = "trip_policies")
 public class TripPolicy {
     public static final String MAX_MINUTES_POSITIVE = "Max trip time must be greater than 0 minutes";
+    public static final String HOURS_REQUIRED = "Start and end hour are required";
 
     @Id @Enumerated(EnumType.STRING) private RiderCategory category;
     private LocalTime allowedFrom;
@@ -51,6 +52,18 @@ public class TripPolicy {
         this.maxMinutes = minutes;
     }
 
+    /**
+     * Bookings and trip starts are refused outside these hours; trips already running are not stopped.
+     * The same start and end hour means all day, and an end before the start crosses midnight.
+     */
+    public void changeHours(LocalTime from, LocalTime until) {
+        if (from == null || until == null) {
+            throw new BadRequestException(HOURS_REQUIRED);
+        }
+        this.allowedFrom = from;
+        this.allowedUntil = until;
+    }
+
     public void requireAllowed(Instant now, String type, int battery, int minimumBattery) {
         if (!allowedTypes.contains(type.toLowerCase(Locale.ROOT))) {
             throw new ForbiddenException("This rider category cannot use scooter type " + type);
@@ -70,6 +83,9 @@ public class TripPolicy {
     }
 
     public ZoneId zone() { return ZoneId.of(timeZone); }
+    public LocalTime getAllowedFrom() { return allowedFrom; }
+    public LocalTime getAllowedUntil() { return allowedUntil; }
+    public String getTimeZone() { return timeZone; }
     public RiderCategory getCategory() { return category; }
     public boolean allowsType(String type) { return allowedTypes.contains(type.toLowerCase(Locale.ROOT)); }
     public int getMaxMinutes() { return maxMinutes; }

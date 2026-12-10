@@ -22,7 +22,8 @@ import static com.rayvolt.backend.support.TestTokens.rider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-public class MaxTripTimeSteps {
+/** Steps for the rules a client manager sets per rider role: max trip time (PT-49) and allowed hours (PT-50). */
+public class RoleRulesSteps {
     private static final String MANAGER = "manager@rules.valdren.example";
     private static final String PASSWORD = "Rules-pass-1";
     private static final List<Long> WORKERS = List.of(8401L, 8402L);
@@ -47,8 +48,8 @@ public class MaxTripTimeSteps {
     private Long hubId;
     private MvcResult result;
 
-    @Before("@PT-49")
-    @After("@PT-49")
+    @Before("@PT-49 or @PT-50")
+    @After("@PT-49 or @PT-50")
     public void clean() {
         ((AdjustableClock) clock).set(NOW);
         RideTestData.clear(jdbc, commands);
@@ -129,15 +130,23 @@ public class MaxTripTimeSteps {
         return "first".equals(which) ? WORKERS.get(0) : WORKERS.get(1);
     }
 
-    @Given("the {word} worker started a trip")
-    @When("the {word} worker starts a trip")
-    public void startTrip(String which) throws Exception {
+    private Long newScooter() {
         Long scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
         scooterIds.add(scooterId);
         states.save(new ScooterState(new TelemetryReading(scooterId, clock.instant(), 80, true, 0, hubId,
                 40, -8, PositionStatus.AT_HUB, false), clock.instant()));
-        MvcResult start = mvc.perform(post("/api/trips").with(rider(worker(which).toString()))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"scooterId\":" + scooterId + "}")).andReturn();
+        return scooterId;
+    }
+
+    private MvcResult asWorker(String which, String path) throws Exception {
+        return mvc.perform(post(path).with(rider(worker(which).toString()))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"scooterId\":" + newScooter() + "}")).andReturn();
+    }
+
+    @Given("the {word} worker started a trip")
+    @When("the {word} worker starts a trip")
+    public void startTrip(String which) throws Exception {
+        MvcResult start = asWorker(which, "/api/trips");
         assertThat(start.getResponse().getStatus()).as("Trip start of the " + which + " worker").isEqualTo(201);
         tripOfWorker.put(worker(which), ((Number) JsonPath.read(start.getResponse().getContentAsString(), "$.id"))
                 .longValue());
@@ -159,6 +168,86 @@ public class MaxTripTimeSteps {
         telemetry.record(new TelemetryReading(trip.getScooterId(), end, 80, false, 0, hubId, 40, -8,
                 PositionStatus.AT_HUB, false));
         tripService.end(trip.getId());
+    }
+
+    @Given("every rider role may use scooters all day")
+    public void allDay() {
+        policies(30, 5);
+    }
+
+    @When("the client manager sets the hours of {word} from {string} until {string}")
+    public void setHours(String category, String from, String until) throws Exception {
+        sendHours(category, "{\"allowedFrom\":\"" + from + "\",\"allowedUntil\":\"" + until + "\"}");
+    }
+
+    @When("the client manager sets the hours of {word} without an end hour")
+    public void setHoursWithoutEnd(String category) throws Exception {
+        sendHours(category, "{\"allowedFrom\":\"08:00\"}");
+    }
+
+    private void sendHours(String category, String body) throws Exception {
+        result = mvc.perform(put("/api/rules/categories/" + category + "/hours")
+                .header("Authorization", "Bearer " + managerToken).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andReturn();
+    }
+
+    @Given("the client manager set the hours of {word} from {string} until {string}")
+    public void hoursWereSet(String category, String from, String until) throws Exception {
+        setHours(category, from, until);
+        maxRequestReturns(200);
+    }
+
+    @Then("the hours request outcome is {}")
+    public void hoursOutcome(String outcome) throws Exception {
+        maxOutcome(outcome);
+    }
+
+    @Then("{word} may use scooters from {string} until {string}")
+    public void storedHours(String category, String from, String until) throws Exception {
+        MvcResult list = mvc.perform(get("/api/rules/categories").header("Authorization", "Bearer " + managerToken))
+                .andReturn();
+        String body = list.getResponse().getContentAsString();
+        String filter = "$[?(@.category == '" + category + "')].";
+        assertThat(JsonPath.<List<String>>read(body, filter + "allowedFrom")).as("Start hour of " + category)
+                .singleElement().asString().startsWith(from);
+        assertThat(JsonPath.<List<String>>read(body, filter + "allowedUntil")).as("End hour of " + category)
+                .singleElement().asString().startsWith(until);
+    }
+
+    @When("the Valdren clock shows {string}")
+    public void clockShows(String instant) {
+        ((AdjustableClock) clock).set(Instant.parse(instant));
+    }
+
+    @When("the first worker tries to {word} a scooter")
+    public void tryUse(String action) throws Exception {
+        result = asWorker("first", "book".equals(action) ? "/api/bookings" : "/api/trips");
+    }
+
+    @Then("the worker request outcome is {}")
+    public void useOutcome(String outcome) throws Exception {
+        if ("allowed".equals(outcome)) {
+            assertThat(result.getResponse().getStatus()).as("Use inside the allowed hours").isEqualTo(201);
+        } else {
+            assertThat(result.getResponse().getStatus()).as("Use outside the allowed hours").isEqualTo(403);
+            assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.detail")).isEqualTo(outcome);
+        }
+    }
+
+    @Then("the first worker's trip is still running")
+    public void stillRunning() {
+        Trip trip = trips.findById(tripOfWorker.get(WORKERS.get(0))).orElseThrow();
+        assertThat(trip.getEndedAt()).as("Trip end").isNull();
+        assertThat(scooters.findById(trip.getScooterId()).orElseThrow().getStatus())
+                .as("Scooter of the running trip").isEqualTo(ScooterStatus.IN_USE);
+    }
+
+    @Then("the first worker can end the trip at a hub")
+    public void endsNow() {
+        Trip trip = trips.findById(tripOfWorker.get(WORKERS.get(0))).orElseThrow();
+        telemetry.record(new TelemetryReading(trip.getScooterId(), clock.instant(), 80, false, 0, hubId, 40, -8,
+                PositionStatus.AT_HUB, false));
+        assertThat(tripService.end(trip.getId()).getEndedAt()).as("Trip ended after the hours").isEqualTo(clock.instant());
     }
 
     @Then("the trip is charged {int} overtime minutes")

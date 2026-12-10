@@ -26,11 +26,15 @@ class CategoryRulesServiceTest {
                 Set.of("Standard"));
     }
 
+    private static CategoryRules allDay(RiderCategory category, int maxMinutes) {
+        return new CategoryRules(category, maxMinutes, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon");
+    }
+
     @Test
     void listsEveryCategoryInRoleOrder() {
         when(policies.findAll()).thenReturn(List.of(policy(RiderCategory.VISITOR, 20), policy(RiderCategory.WORKER, 30)));
-        assertThat(service.list()).containsExactly(new CategoryRules(RiderCategory.WORKER, 30),
-                new CategoryRules(RiderCategory.VISITOR, 20));
+        assertThat(service.list()).containsExactly(allDay(RiderCategory.WORKER, 30),
+                allDay(RiderCategory.VISITOR, 20));
     }
 
     @Test
@@ -39,7 +43,7 @@ class CategoryRulesServiceTest {
         when(policies.findById(RiderCategory.VISITOR)).thenReturn(Optional.of(visitor));
         when(policies.save(visitor)).thenReturn(visitor);
         assertThat(service.changeMaxMinutes(RiderCategory.VISITOR, 45))
-                .isEqualTo(new CategoryRules(RiderCategory.VISITOR, 45));
+                .isEqualTo(allDay(RiderCategory.VISITOR, 45));
         verify(policies).save(visitor);
     }
 

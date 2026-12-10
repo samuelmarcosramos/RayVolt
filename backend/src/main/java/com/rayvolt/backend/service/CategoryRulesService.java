@@ -7,6 +7,7 @@ import com.rayvolt.backend.model.TripPolicy;
 import com.rayvolt.backend.repository.TripPolicyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 
@@ -30,8 +31,19 @@ public class CategoryRulesService {
 
     @Transactional
     public CategoryRules changeMaxMinutes(RiderCategory category, Integer minutes) {
-        TripPolicy policy = policies.findById(category).orElseThrow(() -> new NotFoundException(NO_POLICY));
+        TripPolicy policy = policyOf(category);
         policy.changeMaxMinutes(minutes);
         return CategoryRules.from(policies.save(policy));
+    }
+
+    @Transactional
+    public CategoryRules changeHours(RiderCategory category, LocalTime from, LocalTime until) {
+        TripPolicy policy = policyOf(category);
+        policy.changeHours(from, until);
+        return CategoryRules.from(policies.save(policy));
+    }
+
+    private TripPolicy policyOf(RiderCategory category) {
+        return policies.findById(category).orElseThrow(() -> new NotFoundException(NO_POLICY));
     }
 }
