@@ -4,7 +4,11 @@ import com.rayvolt.backend.model.CategoryRules;
 import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.service.CategoryRulesService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalTime;
 import java.util.List;
@@ -12,19 +16,29 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/rules/categories")
 @SecurityRequirement(name = "bearer")
+@Tag(name = "rules")
+@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "403", description = "Only client managers can read or change the rules.")
 public class CategoryRulesController {
+    private static final String CATEGORY = "Rider category: WORKER, SECURITY_GUARD, CONTRACTOR or VISITOR";
+    private static final String NO_POLICY = "No trip policy configured for this rider category";
     private final CategoryRulesService service;
 
     public CategoryRulesController(CategoryRulesService service) { this.service = service; }
 
+    @Schema(description = "Max trip time in whole minutes, at least 1", example = """
+            {"maxMinutes": 45}""")
     public record MaxMinutesRequest(Integer maxMinutes) { }
 
+    @Schema(description = "Times of day (HH:mm) in the policy time zone; start inclusive, end exclusive", example = """
+            {"allowedFrom": "07:00", "allowedUntil": "20:00"}""")
     public record HoursRequest(LocalTime allowedFrom, LocalTime allowedUntil) { }
 
     @GetMapping
     @Operation(summary = "Read the rules of each rider category", description = "Client managers only. One entry per "
             + "rider category (WORKER, SECURITY_GUARD, CONTRACTOR, VISITOR) with its max trip time in minutes and the "
             + "hours its riders may book or start trips (allowedFrom, allowedUntil, in timeZone).")
+    @ApiResponse(responseCode = "200", description = "The rules of every rider category")
     public List<CategoryRules> list() {
         return service.list();
     }
@@ -34,7 +48,12 @@ public class CategoryRulesController {
             + "is in minutes and must be greater than 0 (400 otherwise). It applies to trips started after the change; "
             + "running trips keep the max time they started with. Trips longer than the max time plus the grace "
             + "period are charged overtime. Returns 404 when the category has no trip policy.")
-    public CategoryRules changeMaxMinutes(@PathVariable RiderCategory category, @RequestBody MaxMinutesRequest request) {
+    @ApiResponse(responseCode = "200", description = "The rules of the category with the new max trip time")
+    @ApiResponse(responseCode = "400", description = "Max trip time must be at least 1 minute.")
+    @ApiResponse(responseCode = "404", description = NO_POLICY)
+    public CategoryRules changeMaxMinutes(
+            @Parameter(description = CATEGORY, example = "WORKER") @PathVariable RiderCategory category,
+            @RequestBody MaxMinutesRequest request) {
         return service.changeMaxMinutes(category, request.maxMinutes());
     }
 
@@ -45,7 +64,12 @@ public class CategoryRulesController {
             + "Outside these hours bookings and trip starts return 403 with the allowed hours; trips already running "
             + "are not stopped. Returns 400 when a time is missing or invalid and 404 when the category has no trip "
             + "policy.")
-    public CategoryRules changeHours(@PathVariable RiderCategory category, @RequestBody HoursRequest request) {
+    @ApiResponse(responseCode = "200", description = "The rules of the category with the new hours")
+    @ApiResponse(responseCode = "400", description = "Allowed hours need a start and an end time.")
+    @ApiResponse(responseCode = "404", description = NO_POLICY)
+    public CategoryRules changeHours(
+            @Parameter(description = CATEGORY, example = "WORKER") @PathVariable RiderCategory category,
+            @RequestBody HoursRequest request) {
         return service.changeHours(category, request.allowedFrom(), request.allowedUntil());
     }
 }

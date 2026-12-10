@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
@@ -201,9 +202,13 @@ public class MaintenanceTicketService {
         });
     }
 
+    @Schema(description = "A technician account to assign tickets to", example = """
+            {"id": 6, "displayName": "Rui Lopes"}""")
     public record TechnicianOption(Long id, String displayName) {
     }
 
+    @Schema(description = "A ticket of the logged-in technician with its scooter and hub", example = """
+            {"id": 31, "scooterId": 12, "scooterType": "Standard", "hubName": "North Gate", "type": "REPAIR", "priority": "HIGH", "slaDeadline": "2026-12-10T13:15:00Z", "status": "OPEN", "description": "Rear brake is loose", "assignedTechnicianId": 6}""")
     public record TechnicianTicket(Long id, Long scooterId, String scooterType, String hubName,
             MaintenanceTicketType type, MaintenanceTicketPriority priority, Instant slaDeadline,
             MaintenanceTicketStatus status, String description, Long assignedTechnicianId) {

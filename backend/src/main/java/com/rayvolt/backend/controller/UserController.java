@@ -5,7 +5,11 @@ import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.UserSummary;
 import com.rayvolt.backend.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -17,11 +21,17 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/users")
 @SecurityRequirement(name = "bearer")
+@Tag(name = "users")
+@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "403", description = "Only admins can manage accounts.")
 public class UserController {
     private final UserService service;
 
     public UserController(UserService service) { this.service = service; }
 
+    @Schema(description = "A new account. riderCategory is required for USER and not allowed for other roles; "
+            + "CONTRACTOR and VISITOR also need an endDate, which cannot be before today", example = """
+            {"name": "Ana Costa", "email": "ana.costa@valdren.example", "password": "temporary-pass-1", "role": "USER", "endDate": "2027-06-30", "riderCategory": "CONTRACTOR"}""")
     public record CreateUserRequest(
             @NotBlank @Size(max = 120) String name,
             @NotBlank @Email @Size(max = 254) String email,
@@ -30,12 +40,15 @@ public class UserController {
             LocalDate endDate,
             RiderCategory riderCategory) { }
 
+    @Schema(description = "The new role of the account", example = """
+            {"role": "OPERATOR"}""")
     public record ChangeRoleRequest(@NotNull Role role) { }
 
     @GetMapping
     @Operation(summary = "List accounts", description = "Admins only: 401 without login, 403 for other roles. "
             + "Each account shows its rider category (null when it has no rider account) and whether it pays a "
             + "deposit (CONTRACTOR and VISITOR).")
+    @ApiResponse(responseCode = "200", description = "Every account")
     public List<UserSummary> list() {
         Map<Long, RiderCategory> categories = service.riderCategories();
         return service.list().stream().map(user -> UserSummary.from(user, categories.get(user.getId()))).toList();
@@ -49,6 +62,9 @@ public class UserController {
             + "CONTRACTOR, VISITOR) and gets the rider account with the same id; CONTRACTOR and VISITOR need an end "
             + "date and are marked as paying a deposit. Returns 400 for a missing or misplaced rider category or an end "
             + "date before today, and 409 when the email already exists, ignoring case.")
+    @ApiResponse(responseCode = "201", description = "Account created")
+    @ApiResponse(responseCode = "400", description = "The end date cannot be in the past.")
+    @ApiResponse(responseCode = "409", description = "An account with this email already exists.")
     public UserSummary create(@Valid @RequestBody CreateUserRequest request) {
         return UserSummary.from(service.create(request.name(), request.email(), request.password(),
                 request.role(), request.endDate(), request.riderCategory()), request.riderCategory());
@@ -58,7 +74,12 @@ public class UserController {
     @Operation(summary = "Change an account's role", description = "Admins only. The new role applies from the "
             + "person's next login; tokens already issued keep the old role until they expire. Returns 404 for an "
             + "unknown account and 409 when it would remove the last admin.")
-    public UserSummary changeRole(@PathVariable Long id, @Valid @RequestBody ChangeRoleRequest request) {
+    @ApiResponse(responseCode = "200", description = "Account with its new role")
+    @ApiResponse(responseCode = "400", description = "The role is missing or unknown.")
+    @ApiResponse(responseCode = "404", description = "Account not found")
+    @ApiResponse(responseCode = "409", description = "The last admin cannot lose the ADMIN role.")
+    public UserSummary changeRole(@Parameter(description = "Id of the account", example = "4") @PathVariable Long id,
+            @Valid @RequestBody ChangeRoleRequest request) {
         return UserSummary.from(service.changeRole(id, request.role()), service.riderCategoryOf(id).orElse(null));
     }
 }

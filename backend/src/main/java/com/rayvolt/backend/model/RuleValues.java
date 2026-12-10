@@ -1,11 +1,14 @@
 package com.rayvolt.backend.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.rayvolt.backend.errors.BadRequestException;
 import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
 import java.util.stream.Stream;
 
 @Embeddable
+@Schema(description = "Global trip rules: minimum battery 0 to 100 %, grace minutes and non-negative EUR amounts with at most two decimals", example = """
+        {"minimumBattery": 20, "graceMinutes": 5, "overtimeRate": 0.25, "noHubFee": 5.00, "damageFee": 50.00, "speedingFee": 10.00, "depositAmount": 20.00}""")
 public record RuleValues(Integer minimumBattery, Integer graceMinutes, BigDecimal overtimeRate,
         BigDecimal noHubFee, BigDecimal damageFee, BigDecimal speedingFee, BigDecimal depositAmount) {
     public RuleValues {
