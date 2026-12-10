@@ -6,6 +6,7 @@ import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
@@ -46,7 +47,6 @@ public class TripReadService {
                 riderId, PageRequest.of(page, 20));
         return new History(result.getContent(), result.hasNext());
     }
-
     @Transactional(readOnly = true)
     public Trip get(Long id, Long riderId) {
         Trip trip = trips.findById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
