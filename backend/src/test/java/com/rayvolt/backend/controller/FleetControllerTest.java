@@ -20,7 +20,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Set;
 import java.time.LocalTime;
-import java.math.BigDecimal;
 import com.rayvolt.backend.model.*;
 import static com.rayvolt.backend.support.TestTokens.rider;
 import static org.mockito.Mockito.*;
@@ -33,6 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("PT-32")
 class FleetControllerTest {
     @Autowired private MockMvc mvc;
+    @MockitoBean private com.rayvolt.backend.service.TripRulesService rules;
+    @org.junit.jupiter.api.BeforeEach void configuredRules() { when(rules.current()).thenReturn(com.rayvolt.backend.RulesFixture.defaults()); }
     @MockitoBean private RiderPolicyService policies;
     @MockitoBean private FleetService service;
     private final Long id = 1L;
@@ -41,7 +42,7 @@ class FleetControllerTest {
     /** Riders see the scooters their policy allows: the default 10% minimum and every type. */
     private void riderWithDefaultPolicy() {
         when(policies.forRider(1L)).thenReturn(new TripPolicy(RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN,
-                "Europe/Lisbon", 10, 30, BigDecimal.ONE, Set.of("Standard", "Cargo", "Patrol")));
+                "Europe/Lisbon", 30, Set.of("Standard", "Cargo", "Patrol")));
     }
 
     private String request() {
@@ -202,8 +203,13 @@ class FleetControllerTest {
     @Test
     void authenticatedDiscoveryUsesTheSameMinimumAndTypesAsTripStart() throws Exception {
         TripPolicy policy = new TripPolicy(RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN,
-                "Europe/Lisbon", 20, 30, BigDecimal.ONE, Set.of("Standard"));
+                "Europe/Lisbon", 30, Set.of("Standard"));
         when(policies.forRider(1L)).thenReturn(policy);
+        var defaults = com.rayvolt.backend.RulesFixture.defaults().getValues();
+        when(rules.current()).thenReturn(new com.rayvolt.backend.model.TripRules(
+                new com.rayvolt.backend.model.RuleValues(20, defaults.graceMinutes(), defaults.overtimeRate(),
+                        defaults.noHubFee(), defaults.damageFee(), defaults.speedingFee(), defaults.depositAmount()),
+                "synthetic-manager", java.time.Instant.parse("2026-12-08T12:00:00Z")));
         when(service.findAvailable(1L, null, 20)).thenReturn(List.of(
                 new AvailableScooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE, 20),
                 new AvailableScooter(8L, "Patrol", 1L, ScooterStatus.AVAILABLE, 80)));

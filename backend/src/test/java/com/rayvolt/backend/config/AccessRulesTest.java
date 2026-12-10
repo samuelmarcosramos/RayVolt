@@ -45,6 +45,7 @@ class AccessRulesTest {
     @MockitoBean SseService sse;
     @MockitoBean RiderPolicyService riderPolicies;
     @MockitoBean PaymentGateway payments;
+    @MockitoBean TripRulesService rules;
     @MockitoBean BookingService bookings;
     @MockitoBean TripStartService tripStarts;
     @MockitoBean TripReadService tripReads;
@@ -81,6 +82,9 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/assigned", TECHNICIANS),
                 new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/start", TECHNICIANS),
                 new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/close", TECHNICIANS),
+                new Endpoint(HttpMethod.GET, "/api/rules", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/history", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),
