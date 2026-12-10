@@ -223,7 +223,7 @@ function TechnicianTicketsPage() {
             <p>Rider's report: {deciding.ticket.description}</p>
             {deciding.confirm && (deciding.ticket.maxDamageFee ?? 0) > 0 && (
               <label>
-                Damage fee (EUR)
+                Fee (€)
                 <input data-autofocus type="number" required min="0.01" max={deciding.ticket.maxDamageFee ?? undefined}
                   step="0.01" inputMode="decimal" value={fee} disabled={decideBusy}
                   onChange={(event) => setFee(event.target.value)} />
