@@ -76,7 +76,8 @@ class RulesPageIT {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("The minimum battery must be between 0 and 100.");
         assertThat(page.getByLabel("Minimum battery (%)")).isFocused();
-        org.assertj.core.api.Assertions.assertThat(page.locator("form").evaluate("form => form.noValidate"))
+        org.assertj.core.api.Assertions.assertThat(page.locator("form").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Trip settings"))
+                        .evaluate("form => form.noValidate"))
                 .as("Rules validation uses the form error area instead of native popups").isEqualTo(true);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Discard changes")).click();
         assertThat(page.getByLabel("Minimum battery (%)")).hasValue("10");

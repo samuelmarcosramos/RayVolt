@@ -1,4 +1,5 @@
 import { ApiError, requestJson } from './http'
+import type { RiderCategory } from './userService'
 
 export type RuleValues = {
   minimumBattery: number
@@ -32,4 +33,34 @@ export async function saveRules(values: RuleValues): Promise<TripRules> {
     }
     throw error
   }
+}
+
+export type CategoryRules = { category: RiderCategory; maxMinutes: number }
+
+/** Rider roles as the Rules page names them. */
+export const ROLE_NAMES: Record<RiderCategory, string> = {
+  WORKER: 'Worker',
+  SECURITY_GUARD: 'Security guard',
+  CONTRACTOR: 'Contractor',
+  VISITOR: 'Visitor',
+}
+
+function isCategoryRules(value: unknown): value is CategoryRules {
+  if (typeof value !== 'object' || value === null) return false
+  const rules = value as Partial<CategoryRules>
+  return typeof rules.category === 'string' && rules.category in ROLE_NAMES
+    && typeof rules.maxMinutes === 'number' && Number.isInteger(rules.maxMinutes)
+}
+
+function isCategoryRulesList(value: unknown): value is CategoryRules[] {
+  return Array.isArray(value) && value.every(isCategoryRules)
+}
+
+export function listCategoryRules(signal?: AbortSignal): Promise<CategoryRules[]> {
+  return requestJson('/api/rules/categories', isCategoryRulesList, { signal })
+}
+
+export function saveMaxMinutes(category: RiderCategory, maxMinutes: number): Promise<CategoryRules> {
+  return requestJson(`/api/rules/categories/${category}/max-minutes`, isCategoryRules,
+    { method: 'PUT', body: { maxMinutes } })
 }

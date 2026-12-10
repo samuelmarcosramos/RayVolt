@@ -14,6 +14,14 @@
 .rules-page [role='alert'] { color: var(--danger); }
 .rules-page [role='status'] { color: var(--primary); }
 @media (max-width: 600px) { .rules-fields { grid-template-columns: 1fr; } }
+.rules-card h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
+.rules-hint { color: var(--text-muted); margin: 0 0 1.5rem; }
+.rules-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.rules-roles form { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; }
+.rules-roles label { display: flex; flex-direction: column; gap: 0.6rem; font-weight: 600; flex: 1 1 14rem; }
+.rules-unit { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; color: var(--text-muted); }
+.rules-roles input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 8rem; }
+.rules-roles input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .rules-page input[type='number'] {
   appearance: textfield;
