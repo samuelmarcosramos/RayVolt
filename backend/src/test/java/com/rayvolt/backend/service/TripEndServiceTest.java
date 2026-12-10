@@ -166,4 +166,28 @@ class TripEndServiceTest {
         assertThatThrownBy(() -> service.endForRider(99L, 1L)).isInstanceOf(NotFoundException.class);
         verifyNoInteractions(commands);
     }
+
+    @Test
+    void damageReportIsPassedOnAfterTheLock() {
+        DamageReport damage = new DamageReport("Front brake does not work");
+        lockReply(CommandReply.Status.COMPLETED, null);
+        when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.AT_HUB)));
+        when(tripService.endForRider(3L, 1L, damage)).thenReturn(trip);
+
+        assertThat(service.endForRider(3L, 1L, damage)).isSameAs(trip);
+
+        InOrder order = inOrder(commands, tripService);
+        order.verify(commands).send(7L, ScooterCommand.LOCK);
+        order.verify(tripService).endForRider(3L, 1L, damage);
+        verify(tripService, never()).endForRider(3L, 1L);
+    }
+
+    @Test
+    void refusedLockDoesNotSaveTheDamageReport() {
+        lockReply(CommandReply.Status.REJECTED, "SCOOTER_FAULT");
+
+        assertThatThrownBy(() -> service.endForRider(3L, 1L, new DamageReport("Flat tyre")))
+                .isInstanceOf(ConflictException.class);
+        verify(tripService, never()).endForRider(any(), any(), any());
+    }
 }

@@ -4,6 +4,7 @@ import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.CommandReply;
+import com.rayvolt.backend.model.DamageReport;
 import com.rayvolt.backend.model.PositionStatus;
 import com.rayvolt.backend.model.ScooterCommand;
 import com.rayvolt.backend.model.Trip;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.concurrent.CompletionException;
+import java.util.function.Supplier;
 
 @Service
 public class TripEndService {
@@ -34,6 +36,14 @@ public class TripEndService {
     }
 
     public Trip endForRider(Long tripId, Long riderId) {
+        return endAfterLock(tripId, riderId, () -> tripService.endForRider(tripId, riderId));
+    }
+
+    public Trip endForRider(Long tripId, Long riderId, DamageReport damage) {
+        return endAfterLock(tripId, riderId, () -> tripService.endForRider(tripId, riderId, damage));
+    }
+
+    private Trip endAfterLock(Long tripId, Long riderId, Supplier<Trip> end) {
         Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Trip not found"));
         if (!riderId.equals(trip.getRiderId())) throw new ForbiddenException("Only the rider can end this trip");
         trip.requireActive();
@@ -43,7 +53,7 @@ public class TripEndService {
         lock(trip.getScooterId());
         try {
             waitUntilLockedAndStopped(trip.getScooterId());
-            return tripService.endForRider(tripId, riderId);
+            return end.get();
         } catch (ConflictException exception) {
             throw new ConflictException(exception.getMessage() + "." + LOCKED_RETRY, exception);
         }
