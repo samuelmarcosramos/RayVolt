@@ -4,7 +4,6 @@ import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import org.junit.jupiter.api.*;
-import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
@@ -20,19 +19,20 @@ class BookingServiceTest {
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
     private final SseService sse = mock(SseService.class);
+    private final TripRulesService rules = mock(TripRulesService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final BookingService service = new BookingService(bookings, trips, riders, policies, scooters,
-            states, lifecycle, sse, Clock.fixed(now, ZoneOffset.UTC));
+            states, lifecycle, sse, Clock.fixed(now, ZoneOffset.UTC), rules);
     private Scooter scooter;
 
     @BeforeEach
     void setup() {
+        when(rules.current()).thenReturn(com.rayvolt.backend.RulesFixture.defaults());
         scooter = new Scooter(7L, "Standard", 1L, ScooterStatus.AVAILABLE);
         when(scooters.findByIdForUpdate(7L)).thenReturn(Optional.of(scooter));
         when(riders.findByIdForUpdate(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));
         when(policies.findById(RiderCategory.WORKER)).thenReturn(Optional.of(new TripPolicy(
-                RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 10, 30,
-                BigDecimal.ONE, Set.of("Standard"))));
+                RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 30, Set.of("Standard"))));
         when(states.findById(7L)).thenReturn(Optional.of(new ScooterState(new TelemetryReading(7L, now,
                 80, true, 0, 1L, 40, -8, PositionStatus.AT_HUB, false), now)));
         when(bookings.save(any())).thenAnswer(invocation -> invocation.getArgument(0));

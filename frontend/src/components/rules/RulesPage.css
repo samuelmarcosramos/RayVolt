@@ -1,0 +1,26 @@
+.rules-page { max-width: 62rem; margin: 0 auto; }
+.rules-page h1 { margin: 0.3rem 0 0.8rem; font-size: clamp(2rem, 4vw, 3rem); }
+.rules-page header > p { color: var(--text-muted); }
+.rules-page .rules-eyebrow { color: var(--primary); font-weight: 700; }
+.rules-card { margin-top: 2rem; padding: clamp(1rem, 3vw, 2rem); }
+.rules-card fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.rules-card legend { font-weight: 700; margin-bottom: 1.5rem; font-size: 1.2rem; }
+.rules-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.rules-fields label { display: flex; flex-direction: column; gap: 0.6rem; font-weight: 600; }
+.rules-fields input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 100%; }
+.rules-fields input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rules-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 2rem; }
+.rules-audit { color: var(--text-muted); font-size: 0.85rem; margin: 1.5rem 0 0; overflow-wrap: anywhere; }
+.rules-page [role='alert'] { color: var(--danger); }
+.rules-page [role='status'] { color: var(--primary); }
+@media (max-width: 600px) { .rules-fields { grid-template-columns: 1fr; } }
+
+.rules-page input[type='number'] {
+  appearance: textfield;
+}
+
+.rules-page input[type='number']::-webkit-inner-spin-button,
+.rules-page input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

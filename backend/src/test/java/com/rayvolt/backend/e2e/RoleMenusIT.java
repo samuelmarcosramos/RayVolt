@@ -29,7 +29,7 @@ class RoleMenusIT {
             "USER;           Home,Find a scooter;  /fleet",
             "OPERATOR;       Home,Fleet,Hubs;      /availability",
             "TECHNICIAN;     Home,Fleet,Technician tickets; /hubs",
-            "CLIENT_MANAGER; Home,Fleet;           /metrics",
+            "CLIENT_MANAGER; Home,Fleet,Rules;           /metrics",
             "ADMIN;          Home,Metrics,Accounts; /fleet"})
     void eachRoleSeesOnlyItsOwnMenuAndPages(Role role, String menu, String forbiddenPage, Page page) {
         E2eLogin.as(page, port, role, users, passwords);
