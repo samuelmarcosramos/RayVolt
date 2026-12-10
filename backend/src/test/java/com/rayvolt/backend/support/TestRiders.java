@@ -25,8 +25,8 @@ public final class TestRiders {
     public static void ensureDefaultWorkerPolicy(JdbcClient jdbc) {
         jdbc.sql("""
                 INSERT INTO trip_policies (category, allowed_from, allowed_until, time_zone,
-                                           minimum_battery, max_minutes, overtime_rate)
-                SELECT 'WORKER', TIME '00:00:00', TIME '00:00:00', 'Europe/Lisbon', 10, 30, 0.50
+                                           max_minutes)
+                SELECT 'WORKER', TIME '00:00:00', TIME '00:00:00', 'Europe/Lisbon', 30
                 WHERE NOT EXISTS (SELECT 1 FROM trip_policies WHERE category = 'WORKER')""").update();
         jdbc.sql("""
                 INSERT INTO trip_policy_types (category, scooter_type)

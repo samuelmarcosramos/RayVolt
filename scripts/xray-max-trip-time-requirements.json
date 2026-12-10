@@ -1,0 +1,7 @@
+{
+  "com.rayvolt.backend.acceptance.MaxTripTimeAcceptanceIT": ["PT-49"],
+  "com.rayvolt.backend.e2e.MaxTripTimePageIT": ["PT-49"],
+  "com.rayvolt.backend.model.TripPolicyMaxMinutesTest": ["PT-49"],
+  "com.rayvolt.backend.service.CategoryRulesServiceTest": ["PT-49"],
+  "com.rayvolt.backend.controller.CategoryRulesControllerTest": ["PT-49"]
+}

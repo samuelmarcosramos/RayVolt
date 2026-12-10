@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ActionButton from '../reusable/ActionButton'
 import Dialog from '../reusable/Dialog'
+import { DAMAGE_DESCRIPTION_MAX } from '../../api/rideService'
 import type { RideState } from './useRide'
 import './RidePanel.css'
 
@@ -19,6 +20,14 @@ export default function RidePanel({ ride }: { ride: RideState }) {
   const tripHeading = useRef<HTMLHeadingElement>(null)
   const bookingHeading = useRef<HTMLHeadingElement>(null)
   const feedback = useRef<HTMLDivElement>(null)
+  const [reportDamage, setReportDamage] = useState(false)
+  const [damage, setDamage] = useState('')
+  const [damageTripId, setDamageTripId] = useState(ride.trip?.id)
+  if (ride.trip?.id !== damageTripId) {
+    setDamageTripId(ride.trip?.id); setReportDamage(false); setDamage('')
+  }
+  const closeDialog = () => { setReportDamage(false); setDamage(''); ride.closeConfirmation() }
+  const damageMissing = reportDamage && damage.trim() === ''
   const remaining = ride.booking ? Math.max(0, Math.ceil((Date.parse(ride.booking.expiresAt) - now) / 1000)) : 0
 
   useEffect(() => {
@@ -86,14 +95,27 @@ export default function RidePanel({ ride }: { ride: RideState }) {
         <div className="ride-total"><dt>Total charges</dt><dd>{money((ride.summary.overtimeCharge ?? 0) + (ride.summary.noHubCharge ?? 0))}</dd></div>
       </dl>
     </section>}
-    <Dialog open={!!ride.confirmation} busy={!!ride.busy} onClose={ride.closeConfirmation}
+    <Dialog open={!!ride.confirmation} busy={!!ride.busy} onClose={closeDialog}
       title={ride.confirmation?.kind === 'start' ? 'Start this trip?' : 'End this trip?'}>
       <p>{ride.confirmation?.kind === 'start'
         ? `A ${money(ride.terms?.depositAmount)} deposit will be held. Any applicable overtime or outside-hub charges will be recorded at the end.`
         : 'The trip time, distance and any applicable overtime or outside-hub charges will be saved.'}</p>
+      {ride.confirmation?.kind === 'end' && <div className="ride-damage">
+        <label className="ride-damage-toggle">
+          <input type="checkbox" checked={reportDamage} disabled={!!ride.busy} onChange={event => setReportDamage(event.target.checked)} />
+          Report damage
+        </label>
+        {reportDamage && <>
+          <label htmlFor="ride-damage-description">What happened?</label>
+          <textarea id="ride-damage-description" required maxLength={DAMAGE_DESCRIPTION_MAX} rows={4} value={damage}
+            disabled={!!ride.busy} onChange={event => setDamage(event.target.value)} />
+          <p className="ride-damage-hint">{damage.length}/{DAMAGE_DESCRIPTION_MAX} characters. A technician checks the scooter before any damage charge.</p>
+        </>}
+      </div>}
       <div className="dialog-actions">
-        <button data-autofocus className="action-button" type="button" disabled={!!ride.busy} onClick={ride.closeConfirmation}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
-        <ActionButton emphasis="primary" pending={!!ride.busy} onClick={ride.confirm}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
+        <button data-autofocus className="action-button" type="button" disabled={!!ride.busy} onClick={closeDialog}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
+        <ActionButton emphasis="primary" pending={!!ride.busy} disabled={damageMissing}
+          onClick={() => ride.confirm(reportDamage ? damage : undefined)}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
       </div>
     </Dialog>
   </div>

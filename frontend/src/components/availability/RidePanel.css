@@ -20,6 +20,10 @@
 .ride-summary dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ride-summary .ride-total { border-bottom: 0; font-weight: 750; }
 .ride-total dt { color: var(--text); }
+.ride-damage { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
+.ride-damage-toggle { display: flex; align-items: center; gap: 0.5rem; color: var(--text); }
+.ride-damage textarea { width: 100%; box-sizing: border-box; padding: 0.6rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.ride-damage .ride-damage-hint { margin: 0; font-size: 0.8rem; }
 #trip-summary-title:focus { outline: 2px solid var(--primary); outline-offset: 0.3rem; }
 @media (max-width: 560px) {
   .availability-scooter { flex-wrap: wrap; }

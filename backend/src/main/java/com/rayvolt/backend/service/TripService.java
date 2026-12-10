@@ -16,28 +16,40 @@ public class TripService {
     private final ScooterStateRepository states;
     private final HubRepository hubs;
     private final ScooterLifecycleService lifecycle;
-    private final CommandService commands;
     private final SseService sse;
+    private final MaintenanceTicketService tickets;
     private final Clock clock;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
-            HubRepository hubs, ScooterLifecycleService lifecycle, CommandService commands,
-            SseService sse, Clock clock) {
+            HubRepository hubs, ScooterLifecycleService lifecycle,
+            SseService sse, MaintenanceTicketService tickets, Clock clock) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
         this.hubs = hubs;
         this.lifecycle = lifecycle;
-        this.commands = commands;
         this.sse = sse;
+        this.tickets = tickets;
         this.clock = clock;
     }
 
     @Transactional
     public Trip endForRider(Long id, Long riderId) {
+        requireRider(id, riderId);
+        return end(id);
+    }
+
+    @Transactional
+    public Trip endForRider(Long id, Long riderId, DamageReport damage) {
+        requireRider(id, riderId);
+        Long scooterId = trips.findScooterIdById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
+        tickets.create(scooterId, MaintenanceTicketType.REPAIR, damage.description(), MaintenanceTicketPriority.MEDIUM);
+        return end(id);
+    }
+
+    private void requireRider(Long id, Long riderId) {
         Long owner = trips.findRiderIdById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
         if (!owner.equals(riderId)) throw new ForbiddenException("Only the rider can end this trip");
-        return end(id);
     }
 
     @Transactional
@@ -70,7 +82,6 @@ public class TripService {
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);
-        commands.send(scooter.getId(), ScooterCommand.LOCK);
         AfterCommit.run(() -> sse.publish(scooter, state));
         return saved;
     }

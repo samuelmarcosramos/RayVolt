@@ -69,7 +69,7 @@ class ScooterAvailabilityIT {
         Long belowThreshold = addScooter("Standard", 1, "AVAILABLE", 9);
         Long inUse = addScooter("Patrol", 1, "IN_USE", 90);
         Long otherHub = addScooter("Standard", 2, "AVAILABLE", 90);
-        Long unknown = addScooter("Cargo", 1, "AVAILABLE", null);
+        Long withoutTelemetry = addScooter("Cargo", 1, "AVAILABLE", null);
 
         logInAsRider(page);
         findAvailabilityPage(page);
@@ -81,8 +81,7 @@ class ScooterAvailabilityIT {
         assertThat(scooters).containsText("Standard");
         assertThat(scooters).containsText("#" + patrol);
         assertThat(scooters).containsText("Patrol");
-        assertThat(scooters).containsText("#" + unknown);
-        assertThat(scooters).containsText("Unknown");
+        assertThat(scooters).not().containsText("#" + withoutTelemetry);
         assertThat(scooters).not().containsText("#" + belowThreshold);
         assertThat(scooters).not().containsText("#" + inUse);
         assertThat(scooters).not().containsText("#" + otherHub);
@@ -191,7 +190,7 @@ class ScooterAvailabilityIT {
                     INSERT INTO scooter_state
                         (scooter_id, reading_at, received_at, battery, locked, speed_kmh, hub_id, lat, lon,
                          position_status, fault, odometer_km)
-                    VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, :battery, false, 0, :hub, 0, 0,
+                    VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, :battery, true, 0, :hub, 0, 0,
                             'AT_HUB', false, 0)
                     """).param("id", id).param("battery", batteryPercent).param("hub", hubId).update();
         }

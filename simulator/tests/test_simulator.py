@@ -265,7 +265,7 @@ def test_unlock_and_lock_are_completed():
     assert send(fleet, "UNLOCK") == [reply("UNLOCK")]
     assert fleet.scooters()[0].status == "MOVING"
 
-    assert send(fleet, "LOCK") == [reply("LOCK")]
+    assert send(fleet, "LOCK")[-1] == reply("LOCK")
     assert fleet.scooters()[0].status == "AT_HUB"
 
 
@@ -281,8 +281,22 @@ def test_unlock_twice_is_completed_and_changes_nothing():
 def test_lock_twice_is_completed():
     fleet = fleet_with_scooter()
 
-    assert send(fleet, "LOCK") == [reply("LOCK")]
+    assert send(fleet, "LOCK")[-1] == reply("LOCK")
     assert fleet.scooters()[0].locked
+
+
+def test_lock_sends_the_stopped_position_before_the_reply():
+    fleet = fleet_with_scooter()
+    send(fleet, "UNLOCK")
+    fleet.tick(30, NOW)
+
+    telemetry, response = send(fleet, "LOCK")
+
+    assert telemetry[0] == "rayvolt/scooters/7/telemetry"
+    assert telemetry[1]["status"] == "OUTSIDE_HUB"
+    assert telemetry[1]["speedKmh"] == 0
+    assert telemetry[1]["locked"] is True
+    assert response == reply("LOCK")
 
 
 def test_command_without_command_id_gets_no_reply():
