@@ -288,7 +288,7 @@ def test_lock_twice_is_completed():
 def test_lock_sends_the_stopped_position_before_the_reply():
     fleet = fleet_with_scooter()
     send(fleet, "UNLOCK")
-    fleet.tick(30, NOW)
+    fleet.tick(60, NOW)
 
     telemetry, response = send(fleet, "LOCK")
 
