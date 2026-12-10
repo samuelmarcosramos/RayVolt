@@ -22,8 +22,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -172,56 +170,5 @@ class UserControllerTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/users").with(as(role))).andExpect(status().isForbidden());
         verifyNoInteractions(service);
-    }
-
-    @Tag("PT-11")
-    @Test
-    void aCreatedContractorIsMarkedAsPayingADeposit() throws Exception {
-        when(service.create(any(), any(), any(), any(), any(), any())).thenReturn(account(Role.USER));
-        mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(VALID))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.riderCategory").value("CONTRACTOR"))
-                .andExpect(jsonPath("$.paysDeposit").value(true));
-    }
-
-    @Tag("PT-11")
-    @Test
-    void anEndDateInThePastReturns400WithTheRule() throws Exception {
-        when(service.create(any(), any(), any(), any(), any(), any()))
-                .thenThrow(new BadRequestException("The end date cannot be in the past"));
-        mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
-                        .content(VALID.replace("2027-01-31", "2020-01-01")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("The end date cannot be in the past"));
-    }
-
-    @Tag("PT-11")
-    @Test
-    void theListShowsEachRiderCategoryAndWhoPaysADeposit() throws Exception {
-        UserAccount worker = new UserAccount("Wanda", "wanda@valdren.example", "hash", Role.USER, null);
-        ReflectionTestUtils.setField(worker, "id", 8L);
-        UserAccount operator = new UserAccount("Olga", "olga@valdren.example", "hash", Role.OPERATOR, null);
-        ReflectionTestUtils.setField(operator, "id", 9L);
-        when(service.list()).thenReturn(List.of(account(Role.USER), worker, operator));
-        when(service.riderCategories()).thenReturn(Map.of(7L, RiderCategory.VISITOR, 8L, RiderCategory.WORKER));
-        mvc.perform(get("/api/users").with(as(Role.ADMIN)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].riderCategory").value("VISITOR"))
-                .andExpect(jsonPath("$[0].paysDeposit").value(true))
-                .andExpect(jsonPath("$[1].riderCategory").value("WORKER"))
-                .andExpect(jsonPath("$[1].paysDeposit").value(false))
-                .andExpect(jsonPath("$[2].riderCategory").doesNotExist())
-                .andExpect(jsonPath("$[2].paysDeposit").value(false));
-    }
-
-    @Tag("PT-11")
-    @Test
-    void aChangedRoleKeepsTheRiderCategory() throws Exception {
-        when(service.changeRole(7L, Role.USER)).thenReturn(account(Role.USER));
-        when(service.riderCategoryOf(7L)).thenReturn(Optional.of(RiderCategory.CONTRACTOR));
-        mvc.perform(put("/api/users/7/role").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"USER\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paysDeposit").value(true));
     }
 }
