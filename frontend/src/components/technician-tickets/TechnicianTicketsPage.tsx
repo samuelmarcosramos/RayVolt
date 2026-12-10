@@ -166,7 +166,7 @@ function TechnicianTicketsPage() {
                   {startingTicketId === ticket.id ? 'Starting…' : 'Start work'}
                 </ActionButton>
               )}
-              {ticket.damageStatus === 'PENDING' && <>
+              {ticket.damageStatus === 'PENDING' && <div className="ticket-damage-actions">
                 <ActionButton emphasis="primary" aria-label={`Confirm damage on ticket #${ticket.id}`}
                   onClick={() => openDecision(ticket, true)}>
                   Confirm damage
@@ -174,7 +174,7 @@ function TechnicianTicketsPage() {
                 <ActionButton aria-label={`Reject damage on ticket #${ticket.id}`} onClick={() => openDecision(ticket, false)}>
                   Reject damage
                 </ActionButton>
-              </>}
+              </div>}
               {ticket.status === 'IN_PROGRESS' && ticket.damageStatus !== 'PENDING' && (
                 <ActionButton emphasis="primary" aria-label={`Close ticket #${ticket.id}`} onClick={() => openClose(ticket)}>
                   Close ticket

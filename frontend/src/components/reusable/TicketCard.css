@@ -25,3 +25,5 @@
 .ticket-damage--pending { color: var(--orange); }
 .ticket-damage--confirmed { color: var(--danger); }
 .ticket-damage--rejected { color: var(--text-muted); }
+.ticket-damage-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; flex: 1 1 100%; }
+.ticket-damage-actions .action-button { white-space: nowrap; }
