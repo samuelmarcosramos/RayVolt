@@ -21,10 +21,11 @@ public class BookingService {
     private final ScooterLifecycleService lifecycle;
     private final SseService sse;
     private final Clock clock;
+    private final TripRulesService rules;
 
     public BookingService(TripBookingRepository bookings, TripRepository trips, TripRiderRepository riders,
             TripPolicyRepository policies, ScooterRepository scooters, ScooterStateRepository states,
-            ScooterLifecycleService lifecycle, SseService sse, Clock clock) {
+            ScooterLifecycleService lifecycle, SseService sse, Clock clock, TripRulesService rules) {
         this.bookings = bookings;
         this.trips = trips;
         this.riders = riders;
@@ -34,6 +35,7 @@ public class BookingService {
         this.lifecycle = lifecycle;
         this.sse = sse;
         this.clock = clock;
+        this.rules = rules;
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +64,7 @@ public class BookingService {
         ScooterState state = states.findById(scooterId)
                 .orElseThrow(() -> new ConflictException("Scooter telemetry is required to book"));
         state.requireReadyAtHub(scooter.getHubId());
-        policy.requireAllowed(now, scooter.getType(), state.getBattery());
+        policy.requireAllowed(now, scooter.getType(), state.getBattery(), rules.current().getValues().minimumBattery());
         TripBooking booking = bookings.save(TripBooking.reserve(scooterId, riderId, now));
         lifecycle.changeStatus(scooterId, ScooterStatus.RESERVED, StateChangeCause.USER);
         AfterCommit.run(() -> sse.publish(scooter, state));

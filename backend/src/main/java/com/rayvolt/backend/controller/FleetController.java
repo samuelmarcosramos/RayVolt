@@ -5,6 +5,7 @@ import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.AvailableScooter;
 import com.rayvolt.backend.service.FleetService;
 import com.rayvolt.backend.service.RiderPolicyService;
+import com.rayvolt.backend.service.TripRulesService;
 import com.rayvolt.backend.model.TripPolicy;
 import java.security.Principal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,14 +17,15 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/scooters")
-// TODO: restrict these operations to operators when the Users module provides authorization.
 public class FleetController {
     private final FleetService service;
     private final RiderPolicyService policies;
+    private final TripRulesService rules;
 
-    public FleetController(FleetService service, RiderPolicyService policies) {
+    public FleetController(FleetService service, RiderPolicyService policies, TripRulesService rules) {
         this.service = service;
         this.policies = policies;
+        this.rules = rules;
     }
 
     @GetMapping
@@ -33,16 +35,16 @@ public class FleetController {
 
     @GetMapping("/available")
     @Operation(summary = "Find available scooters",
-            description = "Returns AVAILABLE scooters under the authenticated rider policy, or the default 10 percent minimum for anonymous discovery, "
+            description = "Returns AVAILABLE scooters under the authenticated rider policy, or the configured minimum for anonymous discovery, "
                     + "at every hub or only at the selected hub. The inclusive threshold is a server-side business rule; hub and type are optional.")
     public List<AvailableScooter> findAvailable(
             @Parameter(description = "Optional positive ID of the selected hub, all hubs when left out")
             @RequestParam(required = false) Long hubId,
             @Parameter(description = "Optional scooter type: Standard, Cargo, or Patrol")
             @RequestParam(required = false) String type, Principal principal) {
-        if (principal == null) return service.findAvailable(hubId, type);
+        if (principal == null) return service.findAvailable(hubId, type, rules.current().getValues().minimumBattery());
         TripPolicy policy = policies.forRider(UserIdentity.requireId(principal));
-        return service.findAvailable(hubId, type, policy.getMinimumBattery()).stream()
+        return service.findAvailable(hubId, type, rules.current().getValues().minimumBattery()).stream()
                 .filter(scooter -> policy.allowsType(scooter.type())).toList();
     }
 

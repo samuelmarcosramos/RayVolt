@@ -72,7 +72,7 @@ class RideJourneyIT {
         }
         TestRiders.deleteAccounts(jdbc);
         policies.save(new TripPolicy(RiderCategory.CONTRACTOR, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
-                10, 30, new java.math.BigDecimal("0.50"), Set.of("Standard", "Cargo", "Patrol")));
+                30, Set.of("Standard", "Cargo", "Patrol")));
         TestRiders.save(jdbc, riders, new TripRider(8103L, RiderCategory.CONTRACTOR, true, LocalDate.of(2026, 12, 25)));
         // The rider logs in through the real login page: their account id is the rider id.
         jdbc.sql("UPDATE users SET email = :email, password_hash = :hash WHERE id = 8103")
