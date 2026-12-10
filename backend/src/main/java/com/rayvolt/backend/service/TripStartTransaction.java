@@ -47,7 +47,6 @@ public class TripStartTransaction {
         TripPolicy policy = policies.findById(rider.getCategory())
                 .orElseThrow(() -> new ForbiddenException("No trip policy configured for this rider category"));
         TripRules snapshot = rules.current();
-        policy = policy.withRules(snapshot.getValues());
         Instant now = clock.instant();
         rider.requireActive(now.atZone(policy.zone()).toLocalDate());
         if (trips.existsByRiderIdAndEndedAtIsNull(riderId)) {
@@ -59,7 +58,7 @@ public class TripStartTransaction {
         ScooterState state = states.findById(scooterId)
                 .orElseThrow(() -> new ConflictException("Current scooter telemetry is required"));
         state.requireReadyAtHub(scooter.getHubId());
-        policy.requireAllowed(now, scooter.getType(), state.getBattery());
+        policy.requireAllowed(now, scooter.getType(), state.getBattery(), snapshot.getValues().minimumBattery());
         if (trips.existsByScooterIdAndEndedAtIsNull(scooterId)) {
             throw new ConflictException("Scooter already has an active trip");
         }

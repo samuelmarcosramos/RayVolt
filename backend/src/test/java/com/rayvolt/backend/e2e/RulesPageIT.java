@@ -74,11 +74,29 @@ class RulesPageIT {
         open(page);
         page.getByLabel("Minimum battery (%)").fill("101");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
-        org.assertj.core.api.Assertions.assertThat(page.getByLabel("Minimum battery (%)").evaluate("input => input.validity.rangeOverflow"))
-                .as("Browser prevents saving a battery threshold above 100%").isEqualTo(true);
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("The minimum battery must be between 0 and 100.");
+        assertThat(page.getByLabel("Minimum battery (%)")).isFocused();
+        org.assertj.core.api.Assertions.assertThat(page.locator("form").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Trip settings"))
+                        .evaluate("form => form.noValidate"))
+                .as("Rules validation uses the form error area instead of native popups").isEqualTo(true);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Discard changes")).click();
         assertThat(page.getByLabel("Minimum battery (%)")).hasValue("10");
         org.assertj.core.api.Assertions.assertThat(rules.count()).isEqualTo(1);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "Grace period (minutes),1.5,The grace period must be a whole number.",
+            "No-hub fee (EUR),-0.01,The no-hub fee must be between 0 and 9999999999.99.",
+            "Deposit (EUR),'',Fill in the deposit."
+    })
+    void invalidFieldsShowOneMessageWithoutSaving(String label, String value, String message, Page page) {
+        open(page);
+        page.getByLabel(label).fill(value);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText(message);
+        assertThat(page.getByLabel(label)).isFocused();
+        org.assertj.core.api.Assertions.assertThat(rules.count()).as("Invalid rules do not create a revision").isEqualTo(1);
     }
 
     @Test void failedSavePreservesDraftAndAllowsRetry(Page page) {

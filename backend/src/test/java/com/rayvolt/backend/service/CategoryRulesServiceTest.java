@@ -8,7 +8,6 @@ import com.rayvolt.backend.model.TripPolicy;
 import com.rayvolt.backend.repository.TripPolicyRepository;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
@@ -23,8 +22,8 @@ class CategoryRulesServiceTest {
     private final CategoryRulesService service = new CategoryRulesService(policies);
 
     private static TripPolicy policy(RiderCategory category, int maxMinutes) {
-        return new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 10, maxMinutes,
-                new BigDecimal("0.50"), Set.of("Standard"));
+        return new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", maxMinutes,
+                Set.of("Standard"));
     }
 
     @Test

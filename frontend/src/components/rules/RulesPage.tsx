@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getRules, listCategoryRules, ROLE_NAMES, saveMaxMinutes, saveRules } from '../../api/rulesService'
 import type { CategoryRules, RuleValues, TripRules } from '../../api/rulesService'
+import { formProblem } from '../../utils/formCheck'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
 import './RulesPage.css'
@@ -15,6 +16,15 @@ const fields: { key: keyof RuleValues; label: string; unit: string; max: number;
   { key: 'speedingFee', label: 'Speeding fee', unit: 'EUR', max: 9999999999.99, step: 0.01 },
   { key: 'depositAmount', label: 'Deposit', unit: 'EUR', max: 9999999999.99, step: 0.01 },
 ]
+
+/** The rule broken by a max trip time input, or null when the value can be saved. */
+function maxTimeProblem(input: HTMLInputElement): string | null {
+  const { validity } = input
+  if (validity.valueMissing || validity.badInput) return 'Fill in the max trip time.'
+  if (validity.rangeUnderflow) return 'Max trip time must be at least 1 minute.'
+  if (validity.stepMismatch) return 'Max trip time must be a whole number of minutes.'
+  return null
+}
 
 /** Max trip time of each rider role. Each role is saved on its own, for trips started after the change. */
 function RoleRules() {
@@ -35,6 +45,12 @@ function RoleRules() {
   async function save(event: FormEvent<HTMLFormElement>, role: CategoryRules) {
     event.preventDefault()
     const label = ROLE_NAMES[role.category]
+    if (formProblem(event.currentTarget)) {
+      setMessage('')
+      setError(maxTimeProblem(event.currentTarget.elements.namedItem('maxMinutes') as HTMLInputElement)
+        ?? 'Enter a valid max trip time.')
+      return
+    }
     setPending(role.category)
     setError('')
     setMessage('')
@@ -64,11 +80,12 @@ function RoleRules() {
       const label = ROLE_NAMES[role.category]
       const value = draft[role.category] ?? String(role.maxMinutes)
       return <li key={role.category}>
-        <form onSubmit={event => save(event, role)}>
+        <form noValidate onSubmit={event => save(event, role)}>
           <label>
             <span>{label}</span>
             <span className="rules-unit">
-              <input type="number" min="1" step="1" required aria-label={`Max trip time for ${label} (minutes)`}
+              <input name="maxMinutes" type="number" min="1" step="1" required
+                aria-label={`Max trip time for ${label} (minutes)`}
                 value={value} disabled={pending !== ''}
                 onChange={event => setDraft(current => ({ ...current, [role.category]: event.target.value }))} />
               minutes
@@ -107,6 +124,8 @@ export default function RulesPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!rules || pending) return
+    const problem = formProblem(event.currentTarget)
+    if (problem) { setError(problem); setSaved(false); return }
     const values = { ...rules.values }
     for (const { key } of fields) values[key] = Number(draft[key] ?? rules.values[key])
     setPending(true)
@@ -134,13 +153,13 @@ export default function RulesPage() {
     {!rules && !error && <p role="status">Loading rules…</p>}
     {!rules && error && <ActionButton onClick={() => { setError(''); setAttempt(value => value + 1) }}>Try again</ActionButton>}
     {rules && <Card className="rules-card">
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <fieldset disabled={pending}>
           <legend>Trip settings</legend>
           <div className="rules-fields">
             {fields.map(({ key, label, unit, max, step }) => <label key={key}>
               <span>{label} ({unit})</span>
-              <input type="number" min="0" max={max} step={step} required
+              <input name={label} type="number" min="0" max={max} step={step} required
                 value={draft[key] ?? rules.values[key]} onChange={event => {
                   setDraft(value => ({ ...value, [key]: event.target.value }))
                   setSaved(false)

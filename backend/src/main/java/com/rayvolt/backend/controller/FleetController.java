@@ -44,7 +44,7 @@ public class FleetController {
             @RequestParam(required = false) String type, Principal principal) {
         if (principal == null) return service.findAvailable(hubId, type, rules.current().getValues().minimumBattery());
         TripPolicy policy = policies.forRider(UserIdentity.requireId(principal));
-        return service.findAvailable(hubId, type, policy.getMinimumBattery()).stream()
+        return service.findAvailable(hubId, type, rules.current().getValues().minimumBattery()).stream()
                 .filter(scooter -> policy.allowsType(scooter.type())).toList();
     }
 

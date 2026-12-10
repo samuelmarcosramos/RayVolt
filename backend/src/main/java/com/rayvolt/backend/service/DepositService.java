@@ -32,7 +32,7 @@ public class DepositService implements PaymentGateway {
     @Override
     @Transactional
     public DepositHold hold(Long riderId, BigDecimal amount) {
-        if (amount != null && amount.signum() == 0) return null;
+        if (amount == null || amount.signum() == 0) return null;
         DepositAccount account = accounts.findByRiderIdForUpdate(riderId)
                 .orElseThrow(() -> new ConflictException("Deposit hold failed: sandbox account not found"));
         account.hold(amount);

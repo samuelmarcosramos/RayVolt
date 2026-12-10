@@ -49,7 +49,6 @@ public class BookingService {
         TripRider rider = lockRider(riderId);
         TripPolicy policy = policies.findById(rider.getCategory())
                 .orElseThrow(() -> new ForbiddenException("No trip policy configured for this rider category"));
-        policy = policy.withRules(rules.current().getValues());
         Instant now = clock.instant();
         rider.requireActive(now.atZone(policy.zone()).toLocalDate());
         if (trips.existsByRiderIdAndEndedAtIsNull(riderId)
@@ -65,7 +64,7 @@ public class BookingService {
         ScooterState state = states.findById(scooterId)
                 .orElseThrow(() -> new ConflictException("Scooter telemetry is required to book"));
         state.requireReadyAtHub(scooter.getHubId());
-        policy.requireAllowed(now, scooter.getType(), state.getBattery());
+        policy.requireAllowed(now, scooter.getType(), state.getBattery(), rules.current().getValues().minimumBattery());
         TripBooking booking = bookings.save(TripBooking.reserve(scooterId, riderId, now));
         lifecycle.changeStatus(scooterId, ScooterStatus.RESERVED, StateChangeCause.USER);
         AfterCommit.run(() -> sse.publish(scooter, state));
