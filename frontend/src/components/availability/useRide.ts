@@ -18,6 +18,7 @@ export function useRide() {
   const request = useRef<AbortController | null>(null)
   const generation = useRef(0)
   const busyRef = useRef(false)
+  const loadFailed = useRef(false)
 
   const refresh = useCallback(() => {
     if (busyRef.current) return Promise.resolve()
@@ -30,13 +31,14 @@ export function useRide() {
     ]).then(([currentBooking, currentTrip, currentTerms]) => {
       if (controller.signal.aborted || version !== generation.current) return
       setBooking(currentBooking); setTrip(currentTrip); setTerms(currentTerms); setSession('ready')
+      if (loadFailed.current) { loadFailed.current = false; setError(''); setRevision(v => v + 1) }
     }).catch((failure: unknown) => {
       if (controller.signal.aborted || version !== generation.current) return
       setConfirmation(null)
       if (failure instanceof ApiError && failure.status === 401) {
         setSession('signed-out'); setTrip(null); setBooking(null); setSummary(null)
       } else {
-        setSession('unavailable'); setError(failure instanceof Error ? failure.message : 'Could not load your ride.')
+        loadFailed.current = true; setSession('unavailable'); setError(failure instanceof Error ? failure.message : 'Could not load your ride.')
       }
     })
   }, [])
@@ -111,10 +113,6 @@ export function useRide() {
 
   return { booking, trip, summary, terms, session, busy, error, message, revision, confirmation,
     book, cancel, requestStart, confirm, bookingExpired,
-    refresh: (clearError = false) => {
-      if (clearError) { setError(''); setRevision(v => v + 1) }
-      return refresh()
-    },
     requestEnd: () => setConfirmation({ kind: 'end' }),
     closeConfirmation: () => { if (!busyRef.current) setConfirmation(null) },
   }

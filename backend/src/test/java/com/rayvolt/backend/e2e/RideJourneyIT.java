@@ -237,8 +237,8 @@ class RideJourneyIT {
         assertThat(page.getByRole(AriaRole.DIALOG)).not().isVisible();
         assertThat(page.getByRole(AriaRole.ALERT)).isVisible();
         page.context().setOffline(false);
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Refresh ride")).click();
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start booked scooter"))).isEnabled();
+        assertThat(page.getByRole(AriaRole.ALERT)).not().isVisible();
         org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT COUNT(*) FROM trips").query(Integer.class).single()).isZero();
     }
 

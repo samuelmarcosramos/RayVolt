@@ -41,8 +41,8 @@ class TemporaryAccountsPageIT {
         page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill("Vera Visitor");
         page.getByLabel("Email", new Page.GetByLabelOptions().setExact(true)).fill(EMAIL);
         page.getByLabel("Initial password").fill(E2eLogin.PASSWORD);
-        page.getByLabel("Role", new Page.GetByLabelOptions().setExact(true)).selectOption("USER");
-        page.getByLabel("Rider category").selectOption("VISITOR");
+        E2eSelect.choose(page, "Role", "User");
+        E2eSelect.choose(page, "Rider category", "Visitor");
     }
 
     @Test
@@ -54,8 +54,7 @@ class TemporaryAccountsPageIT {
         Locator create = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create account"));
 
         create.click();
-        assertThat((Boolean) endDate.evaluate("input => input.validity.valueMissing"))
-                .as("A visitor needs an end date").isTrue();
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Fill in the end date.");
         assertThat(users.findByEmail(EMAIL)).as("Nothing is sent without an end date").isEmpty();
 
         String end = LocalDate.now().plusDays(30).toString();
@@ -72,7 +71,7 @@ class TemporaryAccountsPageIT {
     void aWorkerNeedsNoEndDateAndPaysNoDeposit(Page page) {
         E2eLogin.as(page, port, Role.ADMIN, users, passwords);
         fillVisitor(page);
-        page.getByLabel("Rider category").selectOption("WORKER");
+        E2eSelect.choose(page, "Rider category", "Worker");
         assertThat(page.getByText("End date (optional)")).isVisible();
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create account")).click();
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Account created.");

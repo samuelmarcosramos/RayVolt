@@ -1,0 +1,6 @@
+.dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); color: var(--text); overflow: auto; }
+.dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.dialog h2 { margin: 0; font-size: 1.2rem; color: var(--text); }
+.dialog p { color: var(--text-muted); line-height: 1.55; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+.dialog-actions .action-button { flex: 1 1 8rem; }
