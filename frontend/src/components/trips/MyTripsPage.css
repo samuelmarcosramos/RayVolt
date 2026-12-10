@@ -1,0 +1,136 @@
+.trips-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.trips-header h1 {
+  margin: 0 0 0.35rem;
+}
+
+.trips-subtitle {
+  margin: 0 0 1.5rem;
+  opacity: 0.8;
+}
+
+.trips-state,
+.trips-empty {
+  padding: 2rem;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.trips-error {
+  padding: 1rem;
+  border-radius: 10px;
+  border: 1px solid #ef4444;
+  color: #fca5a5;
+}
+
+.trips-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.trip-card {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 1.15rem 1.25rem;
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.trip-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.trip-date {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.trip-route {
+  margin: 0.2rem 0 0;
+  font-size: 1.1rem;
+}
+
+.trip-total {
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  white-space: nowrap;
+}
+
+.trip-total.has-charge {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+.trip-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.trip-metrics dt {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.trip-metrics dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+.trip-charges h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
+.no-charges {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+.charges-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.charge-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.charge-reason {
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.charge-detail {
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+
+.charge-amount {
+  margin-left: auto;
+  font-weight: 600;
+}
