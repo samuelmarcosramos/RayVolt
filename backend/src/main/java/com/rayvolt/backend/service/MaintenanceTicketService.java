@@ -3,6 +3,7 @@ package com.rayvolt.backend.service;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.DamageStatus;
 import com.rayvolt.backend.model.Hub;
 import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
@@ -15,11 +16,14 @@ import com.rayvolt.backend.model.ScooterStatus;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.UserAccount;
 import com.rayvolt.backend.model.StateChangeCause;
+import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
+import com.rayvolt.backend.repository.TripRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -40,12 +44,13 @@ public class MaintenanceTicketService {
     private final FleetService fleet;
     private final SseService sse;
     private final CommandService commands;
+    private final TripRepository trips;
     private final Clock clock;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
             ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
-            CommandService commands, Clock clock) {
+            CommandService commands, TripRepository trips, Clock clock) {
         this.tickets = tickets;
         this.users = users;
         this.scooters = scooters;
@@ -55,12 +60,23 @@ public class MaintenanceTicketService {
         this.fleet = fleet;
         this.sse = sse;
         this.commands = commands;
+        this.trips = trips;
         this.clock = clock;
     }
 
     @Transactional
     public MaintenanceTicket create(Long scooterId, MaintenanceTicketType type, String description,
             MaintenanceTicketPriority priority) {
+        return create(scooterId, type, description, priority, null);
+    }
+
+    @Transactional
+    public MaintenanceTicket createFromDamageReport(Long tripId, Long scooterId, String description) {
+        return create(scooterId, MaintenanceTicketType.REPAIR, description, MaintenanceTicketPriority.MEDIUM, tripId);
+    }
+
+    private MaintenanceTicket create(Long scooterId, MaintenanceTicketType type, String description,
+            MaintenanceTicketPriority priority, Long tripId) {
         Scooter scooter = scooters.findByIdForUpdate(scooterId)
                 .orElseThrow(() -> new NotFoundException("Scooter not found"));
         if (scooter.getStatus() == ScooterStatus.RETIRED) {
@@ -72,6 +88,9 @@ public class MaintenanceTicketService {
                 clock.instant());
         if (state != null && state.isFault()) {
             newTicket.markFaultRelated();
+        }
+        if (tripId != null) {
+            newTicket.reportedFromTrip(tripId);
         }
         MaintenanceTicket ticket = tickets.save(newTicket);
         boolean bookingCancelled = false;
@@ -114,9 +133,13 @@ public class MaintenanceTicketService {
                             .orElseThrow(() -> new NotFoundException("Scooter not found"));
                     Hub hub = hubs.findById(scooter.getHubId())
                             .orElseThrow(() -> new NotFoundException("Hub not found"));
+                    BigDecimal maxDamageFee = ticket.getDamageStatus() == DamageStatus.PENDING
+                            ? trips.findById(ticket.getTripId()).map(Trip::maxDamageFee).orElse(null)
+                            : null;
                     return new TechnicianTicket(ticket.getId(), scooter.getId(), scooter.getType(), hub.getName(),
                             ticket.getType(), ticket.getPriority(), ticket.getSlaDeadline(), ticket.getStatus(),
-                            ticket.getDescription(), ticket.getAssignedTechnicianId());
+                            ticket.getDescription(), ticket.getAssignedTechnicianId(), ticket.getDamageStatus(),
+                            maxDamageFee);
                 })
                 .toList();
     }
@@ -159,6 +182,32 @@ public class MaintenanceTicketService {
             AfterCommit.run(() -> clearFault(scooterId));
         }
         return closed;
+    }
+
+    @Transactional
+    public MaintenanceTicket confirmDamage(Long ticketId, Long technicianId, BigDecimal fee) {
+        MaintenanceTicket ticket = decideDamage(ticketId, technicianId, true);
+        Trip trip = trips.findByIdForUpdate(ticket.getTripId())
+                .orElseThrow(() -> new NotFoundException("Trip not found"));
+        trip.chargeDamage(fee);
+        trips.save(trip);
+        return tickets.save(ticket);
+    }
+
+    @Transactional
+    public MaintenanceTicket rejectDamage(Long ticketId, Long technicianId) {
+        return tickets.save(decideDamage(ticketId, technicianId, false));
+    }
+
+    private MaintenanceTicket decideDamage(Long ticketId, Long technicianId, boolean confirmed) {
+        requireTechnician(technicianId);
+        MaintenanceTicket ticket = tickets.findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new NotFoundException("Maintenance ticket not found"));
+        if (!technicianId.equals(ticket.getAssignedTechnicianId())) {
+            throw new ForbiddenException("Ticket is not assigned to this technician");
+        }
+        ticket.decideDamage(confirmed);
+        return ticket;
     }
 
     @Transactional
@@ -206,6 +255,7 @@ public class MaintenanceTicketService {
 
     public record TechnicianTicket(Long id, Long scooterId, String scooterType, String hubName,
             MaintenanceTicketType type, MaintenanceTicketPriority priority, Instant slaDeadline,
-            MaintenanceTicketStatus status, String description, Long assignedTechnicianId) {
+            MaintenanceTicketStatus status, String description, Long assignedTechnicianId, DamageStatus damageStatus,
+            BigDecimal maxDamageFee) {
     }
 }

@@ -20,6 +20,7 @@ import com.rayvolt.backend.model.StateChangeCause;
 import com.rayvolt.backend.model.TelemetryReading;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.HubRepository;
+import com.rayvolt.backend.repository.TripRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
@@ -50,8 +51,9 @@ class MaintenanceTicketServiceTest {
     private final FleetService fleet = mock(FleetService.class);
     private final SseService sse = mock(SseService.class);
     private final CommandService commands = mock(CommandService.class);
+    private final TripRepository trips = mock(TripRepository.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(
-            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, Clock.fixed(NOW, ZoneOffset.UTC));
+            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void createsOpenTicketAndMovesAvailableScooterToMaintenance() {
@@ -209,7 +211,7 @@ class MaintenanceTicketServiceTest {
         assertThat(service.assignedTickets(31L))
                 .containsExactly(new MaintenanceTicketService.TechnicianTicket(7L, 7L, "Standard", "Main Gate",
                         MaintenanceTicketType.REPAIR, MaintenanceTicketPriority.HIGH,
-                        ticket.getSlaDeadline(), MaintenanceTicketStatus.OPEN, "Brake fault", 31L));
+                        ticket.getSlaDeadline(), MaintenanceTicketStatus.OPEN, "Brake fault", 31L, null, null));
         verify(tickets).findByAssignedTechnicianIdAndStatusNotOrderBySlaDeadlineAsc(
                 31L, MaintenanceTicketStatus.CLOSED);
     }
@@ -315,7 +317,7 @@ class MaintenanceTicketServiceTest {
                 .thenReturn(CompletableFuture.completedFuture(new CommandReply(7L, NOW, "id",
                         ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)));
         MaintenanceTicketService lateService = new MaintenanceTicketService(
-                tickets, users, scooters, hubs, states, bookings, fleet, sse, commands,
+                tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips,
                 Clock.fixed(NOW.plusSeconds(5 * 60 * 60), ZoneOffset.UTC));
         TransactionSynchronizationManager.initSynchronization();
 

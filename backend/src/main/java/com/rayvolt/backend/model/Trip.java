@@ -1,8 +1,10 @@
 package com.rayvolt.backend.model;
 
+import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -34,6 +36,7 @@ public class Trip {
     private long overtimeMinutes;
     private BigDecimal overtimeCharge;
     private BigDecimal noHubCharge;
+    private BigDecimal damageCharge;
 
     protected Trip() { }
 
@@ -94,6 +97,27 @@ public class Trip {
         kmRidden = state.getOdometerKm() - startOdometerKm;
     }
 
+    public BigDecimal maxDamageFee() {
+        return rules == null ? BigDecimal.ZERO : rules.getValues().damageFee();
+    }
+
+    public void chargeDamage(BigDecimal fee) {
+        if (endedAt == null) {
+            throw new ConflictException("Damage can only be charged on an ended trip");
+        }
+        if (damageCharge != null) {
+            throw new ConflictException("Damage has already been charged on this trip");
+        }
+        if (fee == null || fee.signum() <= 0) {
+            throw new BadRequestException("Damage fee must be more than 0");
+        }
+        BigDecimal max = maxDamageFee();
+        if (fee.compareTo(max) > 0) {
+            throw new BadRequestException("Damage fee must be at most " + max.setScale(2) + " EUR");
+        }
+        damageCharge = fee.setScale(2, RoundingMode.HALF_UP);
+    }
+
     public void confirmUnlock() {
         requireActive();
         unlockConfirmed = true;
@@ -120,4 +144,5 @@ public class Trip {
     public long getOvertimeMinutes() { return overtimeMinutes; }
     public BigDecimal getOvertimeCharge() { return overtimeCharge; }
     public BigDecimal getNoHubCharge() { return noHubCharge; }
+    public BigDecimal getDamageCharge() { return damageCharge; }
 }
