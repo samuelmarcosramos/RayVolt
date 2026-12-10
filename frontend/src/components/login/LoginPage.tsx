@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { roleHome } from '../../auth/access'
 import { useAuth } from '../../auth/useAuth'
+import { formProblem } from '../../utils/formCheck'
 import './LoginPage.css'
 
 export default function LoginPage() {
@@ -15,6 +16,11 @@ export default function LoginPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const problem = formProblem(event.currentTarget)
+    if (problem) {
+      setError(problem)
+      return
+    }
     const data = new FormData(event.currentTarget)
     setSubmitting(true)
     setError('')
@@ -30,7 +36,7 @@ export default function LoginPage() {
   return <section className="login" aria-labelledby="login-title">
     <h1 id="login-title">Log in</h1>
     <p className="login-intro">Use the email and password your Valdren Works admin gave you.</p>
-    <form className="login-form" onSubmit={submit}>
+    <form className="login-form" onSubmit={submit} noValidate>
       <label>Email<input name="email" type="email" autoComplete="username" required /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
       {error && <p role="alert" className="login-error">{error}</p>}

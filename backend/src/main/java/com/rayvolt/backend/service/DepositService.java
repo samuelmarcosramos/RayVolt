@@ -10,28 +10,34 @@ import java.time.Clock;
 
 @Service
 public class DepositService implements PaymentGateway {
-    private static final BigDecimal DEPOSIT = new BigDecimal("20.00");
+    private final TripRulesService rules;
     private final DepositAccountRepository accounts;
     private final DepositHoldRepository holds;
     private final Clock clock;
 
-    public DepositService(DepositAccountRepository accounts, DepositHoldRepository holds, Clock clock) {
+    public DepositService(DepositAccountRepository accounts, DepositHoldRepository holds, Clock clock, TripRulesService rules) {
         this.accounts = accounts;
         this.holds = holds;
         this.clock = clock;
+        this.rules = rules;
     }
 
     @Override
-    public BigDecimal depositAmount() { return DEPOSIT; }
+    public BigDecimal depositAmount() { return rules.current().getValues().depositAmount(); }
 
     @Override
     @Transactional
-    public DepositHold hold(Long riderId) {
+    public DepositHold hold(Long riderId) { return hold(riderId, depositAmount()); }
+
+    @Override
+    @Transactional
+    public DepositHold hold(Long riderId, BigDecimal amount) {
+        if (amount == null || amount.signum() == 0) return null;
         DepositAccount account = accounts.findByRiderIdForUpdate(riderId)
                 .orElseThrow(() -> new ConflictException("Deposit hold failed: sandbox account not found"));
-        account.hold(DEPOSIT);
+        account.hold(amount);
         accounts.save(account);
-        return holds.save(new DepositHold(riderId, DEPOSIT, clock.instant()));
+        return holds.save(new DepositHold(riderId, amount, clock.instant()));
     }
 
     @Override

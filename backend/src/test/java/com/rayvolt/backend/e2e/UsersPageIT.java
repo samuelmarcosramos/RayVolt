@@ -27,7 +27,7 @@ class UsersPageIT {
         page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill(name);
         page.getByLabel("Email", new Page.GetByLabelOptions().setExact(true)).fill(email);
         page.getByLabel("Initial password").fill(E2eLogin.PASSWORD);
-        page.getByLabel("Role", new Page.GetByLabelOptions().setExact(true)).selectOption(role);
+        E2eSelect.choose(page, "Role", role);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create account")).click();
     }
 
@@ -41,13 +41,13 @@ class UsersPageIT {
         assertThat(page).hasURL("http://localhost:" + port + "/users");
         users.findByEmail("new.tech@e2e.valdren.example").ifPresent(users::delete);
 
-        fillAccount(page, "New Technician", "new.tech@e2e.valdren.example", "TECHNICIAN");
+        fillAccount(page, "New Technician", "new.tech@e2e.valdren.example", "Technician");
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Account created.");
         Locator list = page.getByRole(AriaRole.LIST, new Page.GetByRoleOptions().setName("Accounts"));
         assertThat(list).containsText("new.tech@e2e.valdren.example");
-        assertThat(page.getByLabel("Role for new.tech@e2e.valdren.example")).hasValue("TECHNICIAN");
+        assertThat(E2eSelect.dropdown(page, "Role for new.tech@e2e.valdren.example")).hasText("Technician");
 
-        fillAccount(page, "Someone Else", "NEW.TECH@e2e.valdren.example", "USER");
+        fillAccount(page, "Someone Else", "NEW.TECH@e2e.valdren.example", "User");
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("An account with this email already exists");
 
         logOut(page);
@@ -59,7 +59,7 @@ class UsersPageIT {
     void roleChangedByTheAdminAppliesAtTheNextLogin(Page page) {
         String email = E2eLogin.account(users, passwords, "promoted@e2e.valdren.example", Role.USER, null);
         E2eLogin.as(page, port, Role.ADMIN, users, passwords);
-        page.getByLabel("Role for " + email).selectOption("OPERATOR");
+        E2eSelect.choose(page, "Role for " + email, "Operator");
         assertThat(page.getByRole(AriaRole.STATUS)).containsText("applies at their next login");
 
         logOut(page);

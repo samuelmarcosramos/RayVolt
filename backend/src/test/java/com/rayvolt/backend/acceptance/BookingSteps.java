@@ -58,7 +58,7 @@ public class BookingSteps {
             accounts.save(new DepositAccount(id, new BigDecimal("40.00")));
         }
         policies.save(new TripPolicy(RiderCategory.CONTRACTOR, LocalTime.MIN, LocalTime.MIN,
-                "Europe/Lisbon", 10, 30, new BigDecimal("0.50"), Set.of("Standard")));
+                "Europe/Lisbon", 30, Set.of("Standard")));
         firstScooter = addScooter(hubId);
         secondScooter = addScooter(hubId);
     }

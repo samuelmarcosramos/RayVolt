@@ -41,7 +41,10 @@ export const cancelBooking = (scooterId: number) => requestJson(`/api/bookings/$
   (v): v is null => v === null, { method: 'DELETE' })
 export const startTrip = (scooterId: number) => requestJson('/api/trips', isTrip,
   { method: 'POST', body: { scooterId } })
-export const endTrip = (tripId: number) => requestJson(`/api/trips/${tripId}/end`, isTrip, { method: 'POST' })
+export const DAMAGE_DESCRIPTION_MAX = 500
+export const endTrip = (tripId: number, damageDescription?: string) => requestJson(`/api/trips/${tripId}/end`, isTrip,
+  damageDescription === undefined ? { method: 'POST' }
+    : { method: 'POST', body: { reportDamage: true, damageDescription } })
 export const getTrip = (tripId: number) => requestJson(`/api/trips/${tripId}`, isTrip)
 
 export type TripHistory = { trips: Trip[]; hasNext: boolean }
