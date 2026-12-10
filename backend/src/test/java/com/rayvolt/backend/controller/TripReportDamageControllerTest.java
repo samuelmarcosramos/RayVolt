@@ -3,7 +3,7 @@ package com.rayvolt.backend.controller;
 import com.rayvolt.backend.config.ImportApiSecurity;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.model.*;
-import com.rayvolt.backend.service.TripService;
+import com.rayvolt.backend.service.TripEndService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TripReportDamageControllerTest {
     private static final Instant NOW = Instant.parse("2026-11-25T10:00:00Z");
     @Autowired MockMvc mvc;
-    @MockitoBean TripService service;
+    @MockitoBean TripEndService service;
 
     private Trip endedTrip() {
         Trip trip = new Trip(7L, NOW.minusSeconds(60), 1L, 0, 30, BigDecimal.ONE);

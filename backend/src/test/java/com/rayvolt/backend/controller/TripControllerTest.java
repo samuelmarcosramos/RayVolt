@@ -5,7 +5,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
-import com.rayvolt.backend.service.TripService;
+import com.rayvolt.backend.service.TripEndService;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("PT-17")
 class TripControllerTest {
     @Autowired MockMvc mvc;
-    @MockitoBean TripService service;
+    @MockitoBean TripEndService service;
 
     @Test
     void endReturnsSavedTelemetryAndCharges() throws Exception {

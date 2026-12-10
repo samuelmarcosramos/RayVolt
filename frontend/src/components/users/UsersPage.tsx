@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Role } from '../../api/authService'
-import { changeRole, createAccount, listAccounts, RIDER_CATEGORY_LABELS, ROLE_LABELS } from '../../api/userService'
+import {
+  changeRole, createAccount, listAccounts, needsEndDate, RIDER_CATEGORY_LABELS, ROLE_LABELS,
+} from '../../api/userService'
 import type { Account, RiderCategory } from '../../api/userService'
+import { todayIso } from '../../utils/dates'
 import './UsersPage.css'
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
@@ -19,6 +22,8 @@ export default function UsersPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [newRole, setNewRole] = useState<Role>('USER')
+  const [newCategory, setNewCategory] = useState<RiderCategory>('WORKER')
+  const endDateRequired = newRole === 'USER' && needsEndDate(newCategory)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,11 +62,12 @@ export default function UsersPage() {
       password: String(data.get('password')),
       role: newRole,
       endDate: endDate || null,
-      riderCategory: newRole === 'USER' ? data.get('riderCategory') as RiderCategory : null,
+      riderCategory: newRole === 'USER' ? newCategory : null,
     }), 'Account created.')
     if (created) {
       form.reset()
       setNewRole('USER')
+      setNewCategory('WORKER')
     }
   }
 
@@ -82,10 +88,15 @@ export default function UsersPage() {
         {ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
       </select></label>
       {newRole === 'USER' && <label>Rider category<select name="riderCategory" aria-label="Rider category" required
-        defaultValue="WORKER">
-        {RIDER_CATEGORIES.map(category => <option key={category} value={category}>{RIDER_CATEGORY_LABELS[category]}</option>)}
+        value={newCategory} onChange={event => setNewCategory(event.target.value as RiderCategory)}>
+        {RIDER_CATEGORIES.map(category => <option key={category} value={category}>
+          {RIDER_CATEGORY_LABELS[category]}{needsEndDate(category) ? ' (needs an end date)' : ''}</option>)}
       </select></label>}
-      <label>End date (optional)<input name="endDate" type="date" /></label>
+      <label>{endDateRequired ? 'End date' : 'End date (optional)'}
+        <input name="endDate" type="date" aria-label="End date" required={endDateRequired} min={todayIso()} />
+      </label>
+      {endDateRequired && <p className="users-note">Contractors and visitors pay a deposit. Their access stops
+        after the end date.</p>}
       <div><button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Create account'}</button></div>
     </form>
 
@@ -95,7 +106,9 @@ export default function UsersPage() {
       <div>
         <strong>{account.name}</strong>
         <p>{account.email}</p>
+        {account.riderCategory && <small>{RIDER_CATEGORY_LABELS[account.riderCategory]}</small>}
         {account.endDate && <small>Ends {account.endDate}</small>}
+        {account.paysDeposit && <small className="users-deposit">Pays deposit</small>}
       </div>
       <label>Role
         <select aria-label={`Role for ${account.email}`} value={account.role} disabled={saving}
