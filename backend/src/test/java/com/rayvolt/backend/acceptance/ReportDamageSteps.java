@@ -73,9 +73,11 @@ public class ReportDamageSteps {
         Scooter scooter = scooters.save(new Scooter("Standard", startHub));
         scooter.changeStatus(ScooterStatus.IN_USE);
         scooterId = scooters.save(scooter).getId();
-        tripId = trips.save(new Trip(RIDER_ID, scooterId, NOW.minusSeconds(600), startHub, 0,
-                30, new BigDecimal("0.50"))).getId();
-        states.save(new ScooterState(new TelemetryReading(scooterId, NOW, 80, false, 0, endHub,
+        Trip trip = new Trip(RIDER_ID, scooterId, NOW.minusSeconds(600), startHub, 0,
+                30, new BigDecimal("0.50"));
+        trip.confirmUnlock();
+        tripId = trips.save(trip).getId();
+        states.save(new ScooterState(new TelemetryReading(scooterId, NOW, 80, true, 0, endHub,
                 40.6060, -8.7185, PositionStatus.AT_HUB, false), NOW));
     }
 

@@ -77,7 +77,9 @@ class ConfirmDamageIT {
             scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
         }
         jdbc.sql("UPDATE scooters SET status = 'IN_USE' WHERE id = :id").param("id", scooterId).update();
-        Long id = trips.save(new Trip(riderId, scooterId, now.minusSeconds(600), hubId, 0, 30, rules.current())).getId();
+        Trip trip = new Trip(riderId, scooterId, now.minusSeconds(600), hubId, 0, 30, rules.current());
+        trip.confirmUnlock();
+        Long id = trips.save(trip).getId();
         states.save(new ScooterState(new TelemetryReading(scooterId, now, 80, true, 0, hubId,
                 40.6108, -8.7175, PositionStatus.AT_HUB, false), now));
         mvc.perform(post("/api/trips/" + id + "/end").with(rider(String.valueOf(riderId)))

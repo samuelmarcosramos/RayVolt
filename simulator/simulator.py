@@ -170,6 +170,7 @@ class Fleet:
                 reason = scooter.unlock(self.hubs.values(), self.rng)
             elif command == "LOCK":
                 scooter.lock(self.hubs.values())
+                messages.append((scooter.telemetry_topic(), scooter.telemetry(now)))
                 reason = None
             elif command == "FAULT":
                 if not scooter.fault:

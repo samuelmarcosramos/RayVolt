@@ -16,23 +16,23 @@ public class TripService {
     private final ScooterStateRepository states;
     private final HubRepository hubs;
     private final ScooterLifecycleService lifecycle;
-    private final CommandService commands;
     private final SseService sse;
     private final MaintenanceTicketService tickets;
     private final Clock clock;
+    private final PaymentGateway deposits;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
-            HubRepository hubs, ScooterLifecycleService lifecycle, CommandService commands,
-            SseService sse, MaintenanceTicketService tickets, Clock clock) {
+            HubRepository hubs, ScooterLifecycleService lifecycle,
+            SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
         this.hubs = hubs;
         this.lifecycle = lifecycle;
-        this.commands = commands;
         this.sse = sse;
         this.tickets = tickets;
         this.clock = clock;
+        this.deposits = deposits;
     }
 
     @Transactional
@@ -46,7 +46,7 @@ public class TripService {
         requireRider(id, riderId);
         Long scooterId = trips.findScooterIdById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
         tickets.createFromDamageReport(id, scooterId, damage.description());
-        return end(id);
+        return end(id, false);
     }
 
     private void requireRider(Long id, Long riderId) {
@@ -55,7 +55,9 @@ public class TripService {
     }
 
     @Transactional
-    public Trip end(Long id) {
+    public Trip end(Long id) { return end(id, true); }
+
+    private Trip end(Long id, boolean settleDeposit) {
         Long scooterId = trips.findScooterIdById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
         Scooter scooter = scooters.findByIdForUpdate(scooterId)
                 .orElseThrow(() -> new NotFoundException("Scooter not found"));
@@ -81,10 +83,10 @@ public class TripService {
             throw new ConflictException("Telemetry hub is missing");
         }
         trip.end(clock.instant(), state, hubId);
+        if (settleDeposit) trip.settleDeposit(deposits.settle(id, trip.getTotalCharge()));
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);
-        commands.send(scooter.getId(), ScooterCommand.LOCK);
         AfterCommit.run(() -> sse.publish(scooter, state));
         return saved;
     }

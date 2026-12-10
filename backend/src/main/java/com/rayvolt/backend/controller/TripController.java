@@ -2,7 +2,7 @@ package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.model.DamageReport;
 import com.rayvolt.backend.model.Trip;
-import com.rayvolt.backend.service.TripService;
+import com.rayvolt.backend.service.TripEndService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
@@ -10,23 +10,29 @@ import java.security.Principal;
 @RestController
 @RequestMapping("/api/trips")
 public class TripController {
-    private final TripService service;
+    private final TripEndService service;
 
-    public TripController(TripService service) { this.service = service; }
+    public TripController(TripEndService service) { this.service = service; }
 
     @PostMapping("/{id}/end")
     @Operation(summary = "End a trip", description = "Saves end time, telemetry position and distance, "
-            + "and applicable charges. Requests a scooter lock after commit. "
+            + "and applicable charges. Locks the scooter first and waits for its stationary telemetry, "
+            + "so the trip ends where the scooter stopped. "
             + "The response includes endedAt, endHubId, endLat, endLon, kmRidden, overtimeMinutes, "
-            + "overtimeCharge and noHubCharge in EUR. Overtime is charged per started minute after "
+            + "overtimeCharge, noHubCharge, totalCharge and depositSettlement in EUR. Overtime is charged per started minute after "
             + "the stored maximum duration plus five minutes; ending outside a hub adds EUR 5.00. "
+            + "A correct end releases the full sandbox hold. Overtime and no-hub charges are captured up to the held amount, "
+            + "and the remainder is released atomically with the trip end. depositSettlement is null if no hold was made "
+            + "or a damage report is awaiting a technician; otherwise it contains heldAmount, capturedAmount and releasedAmount. "
             + "A telemetry fault sends the scooter to maintenance with TELEMETRY cause. "
             + "The optional body {\"reportDamage\": true, \"damageDescription\": \"...\"} reports damage: "
             + "it opens a MEDIUM priority REPAIR ticket for the scooter, which then goes to maintenance. "
-            + "No damage charge is taken and a held deposit stays on hold. Physical lock confirmation is asynchronous. "
+            + "No damage charge is taken and a held deposit stays on hold. "
             + "Requires the authenticated rider: returns 400 for a damage report without a description or with more than 500 characters, "
             + "401 without login, 403 for another rider, 404 for an unknown trip or 409 for an ended trip, missing ride telemetry, "
-            + "or MOVING telemetry. Retry with stationary telemetry before any trip end or charge is saved.")
+            + "an unlock the scooter has not confirmed yet, a lock the scooter did not confirm or refused, "
+            + "or no locked, stationary telemetry after the lock. "
+            + "No trip end, charge or ticket is saved in those cases.")
     public Trip end(@PathVariable Long id, Principal principal, @RequestBody(required = false) EndRequest request) {
         Long riderId = UserIdentity.requireId(principal);
         if (request == null || !Boolean.TRUE.equals(request.reportDamage())) return service.endForRider(id, riderId);

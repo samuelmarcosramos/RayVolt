@@ -50,12 +50,14 @@ class ReportDamageRollbackIT {
         Scooter scooter = scooters.save(new Scooter("Standard", hubId));
         scooter.changeStatus(ScooterStatus.IN_USE);
         scooterId = scooters.save(scooter).getId();
-        tripId = trips.save(new Trip(RIDER_ID, scooterId, now.minusSeconds(600), hubId, 0,
-                30, new BigDecimal("0.50"))).getId();
+        Trip trip = new Trip(RIDER_ID, scooterId, now.minusSeconds(600), hubId, 0,
+                30, new BigDecimal("0.50"));
+        trip.confirmUnlock();
+        tripId = trips.save(trip).getId();
     }
 
     private void telemetry(PositionStatus position, Long hub) {
-        states.save(new ScooterState(new TelemetryReading(scooterId, now, 80, false, 0, hub,
+        states.save(new ScooterState(new TelemetryReading(scooterId, now, 80, position != PositionStatus.MOVING, 0, hub,
                 40.6108, -8.7175, position, false), now));
     }
 

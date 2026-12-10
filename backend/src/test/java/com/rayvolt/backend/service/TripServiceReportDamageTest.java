@@ -18,12 +18,11 @@ class TripServiceReportDamageTest {
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final HubRepository hubs = mock(HubRepository.class);
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
-    private final CommandService commands = mock(CommandService.class);
     private final SseService sse = mock(SseService.class);
     private final MaintenanceTicketService tickets = mock(MaintenanceTicketService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            commands, sse, tickets, Clock.fixed(now, ZoneOffset.UTC));
+            sse, tickets, Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class));
     private final DamageReport damage = new DamageReport("Front brake does not work");
     private Trip trip;
 
@@ -79,7 +78,7 @@ class TripServiceReportDamageTest {
     void anotherRiderCannotReportDamageOnTheTrip() {
         when(trips.findRiderIdById(3L)).thenReturn(Optional.of(2L));
         assertThatThrownBy(() -> service.endForRider(3L, 1L, damage)).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(tickets, lifecycle, commands);
+        verifyNoInteractions(tickets, lifecycle);
         assertThat(trip.getEndedAt()).isNull();
     }
 
@@ -96,6 +95,5 @@ class TripServiceReportDamageTest {
         assertThatThrownBy(() -> service.endForRider(3L, 1L, damage)).isInstanceOf(ConflictException.class);
         assertThat(trip.getEndedAt()).isNull();
         verify(trips, never()).save(any());
-        verifyNoInteractions(commands);
     }
 }
