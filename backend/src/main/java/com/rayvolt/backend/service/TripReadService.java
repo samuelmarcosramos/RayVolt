@@ -4,6 +4,7 @@ import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
@@ -23,6 +24,9 @@ public class TripReadService {
         this.states = states;
     }
 
+    @Schema(description = "One page of the rider's ended trips, newest first; hasNext tells if an older page exists",
+            example = """
+            {"trips": [{"id": 57, "riderId": 4, "scooterId": 12, "startedAt": "2026-12-10T10:00:00Z", "startHubId": 1, "endedAt": "2026-12-10T10:41:00Z", "unlockConfirmed": true, "endHubId": 2, "endLat": 40.6302, "endLon": -8.6571, "kmRidden": 3.4, "overtimeMinutes": 6, "overtimeCharge": 1.50, "noHubCharge": 0.00, "totalCharge": 1.50}], "hasNext": false}""")
     public record History(List<Trip> trips, boolean hasNext) { }
 
     @Transactional(readOnly = true)
