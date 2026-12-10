@@ -43,7 +43,7 @@ class TripStartTransactionTest {
         when(riders.findByIdForUpdate(1L)).thenReturn(Optional.of(new TripRider(1L, category, true,
                 category.requiresDeposit() ? LocalDate.of(2026, 12, 1) : null)));
         when(policies.findById(category)).thenReturn(Optional.of(new TripPolicy(category, LocalTime.MIN,
-                LocalTime.MIN, "Europe/Lisbon", 10, 30, new BigDecimal("0.50"), Set.of("Standard"))));
+                LocalTime.MIN, "Europe/Lisbon", 30, Set.of("Standard"))));
     }
 
     private void telemetry(PositionStatus position, boolean locked, boolean fault) {

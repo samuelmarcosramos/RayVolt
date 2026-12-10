@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getRules, listCategoryRules, ROLE_NAMES, saveHours, saveMaxMinutes, saveRules } from '../../api/rulesService'
 import type { CategoryRules, RuleValues, TripRules } from '../../api/rulesService'
+import { formProblem } from '../../utils/formCheck'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
 import './RulesPage.css'
@@ -28,6 +29,18 @@ function storedValue(role: CategoryRules, field: RoleField) {
   return hhmm(field === 'from' ? role.allowedFrom : role.allowedUntil)
 }
 
+/** The rule broken by a role input, or null when the value can be saved. */
+function roleFieldProblem(input: HTMLInputElement): string | null {
+  const { validity } = input
+  const field = input.name as RoleField
+  if (field === 'from' && !validity.valid) return 'Fill in the start hour.'
+  if (field === 'until' && !validity.valid) return 'Fill in the end hour.'
+  if (validity.valueMissing || validity.badInput) return 'Fill in the max trip time.'
+  if (validity.rangeUnderflow) return 'Max trip time must be at least 1 minute.'
+  if (validity.stepMismatch) return 'Max trip time must be a whole number of minutes.'
+  return null
+}
+
 /** Max trip time and allowed hours of each rider role. Each role is saved on its own. */
 function RoleRules() {
   const [roles, setRoles] = useState<CategoryRules[] | null>(null)
@@ -51,6 +64,14 @@ function RoleRules() {
   async function save(event: FormEvent<HTMLFormElement>, role: CategoryRules, fields: RoleField[],
       action: () => Promise<CategoryRules>, done: string) {
     event.preventDefault()
+    const form = event.currentTarget
+    if (formProblem(form)) {
+      const invalid = fields.map(field => form.elements.namedItem(field) as HTMLInputElement)
+        .find(field => !field.validity.valid)
+      setMessage('')
+      setError((invalid && roleFieldProblem(invalid)) ?? 'Enter a valid value.')
+      return
+    }
     const key = `${role.category}:${fields.join()}`
     setPending(key)
     setError('')
@@ -72,7 +93,7 @@ function RoleRules() {
   }
 
   function input(role: CategoryRules, field: RoleField, label: string) {
-    return <input type={field === 'max' ? 'number' : 'time'} min={field === 'max' ? '1' : undefined}
+    return <input name={field} type={field === 'max' ? 'number' : 'time'} min={field === 'max' ? '1' : undefined}
       step={field === 'max' ? '1' : undefined} required aria-label={label} value={value(role, field)}
       disabled={pending !== ''}
       onChange={event => setDraft(current => ({ ...current, [`${role.category}:${field}`]: event.target.value }))} />
@@ -89,7 +110,7 @@ function RoleRules() {
       const label = ROLE_NAMES[role.category]
       return <li key={role.category}>
         <h3>{label}</h3>
-        <form onSubmit={event => save(event, role, ['max'],
+        <form noValidate onSubmit={event => save(event, role, ['max'],
           () => saveMaxMinutes(role.category, Number(value(role, 'max'))),
           `Max trip time for ${label} saved. New trips will use it.`)}>
           <label>
@@ -99,7 +120,7 @@ function RoleRules() {
           <ActionButton type="submit" pending={pending === `${role.category}:max`} disabled={!changed(role, 'max')}
             aria-label={`Save max trip time for ${label}`}>Save</ActionButton>
         </form>
-        <form onSubmit={event => save(event, role, ['from', 'until'],
+        <form noValidate onSubmit={event => save(event, role, ['from', 'until'],
           () => saveHours(role.category, value(role, 'from'), value(role, 'until')),
           `Allowed hours for ${label} saved.`)}>
           <label><span>Allowed from</span>{input(role, 'from', `Start hour for ${label}`)}</label>
@@ -136,6 +157,8 @@ export default function RulesPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!rules || pending) return
+    const problem = formProblem(event.currentTarget)
+    if (problem) { setError(problem); setSaved(false); return }
     const values = { ...rules.values }
     for (const { key } of fields) values[key] = Number(draft[key] ?? rules.values[key])
     setPending(true)
@@ -163,13 +186,13 @@ export default function RulesPage() {
     {!rules && !error && <p role="status">Loading rules…</p>}
     {!rules && error && <ActionButton onClick={() => { setError(''); setAttempt(value => value + 1) }}>Try again</ActionButton>}
     {rules && <Card className="rules-card">
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <fieldset disabled={pending}>
           <legend>Trip settings</legend>
           <div className="rules-fields">
             {fields.map(({ key, label, unit, max, step }) => <label key={key}>
               <span>{label} ({unit})</span>
-              <input type="number" min="0" max={max} step={step} required
+              <input name={label} type="number" min="0" max={max} step={step} required
                 value={draft[key] ?? rules.values[key]} onChange={event => {
                   setDraft(value => ({ ...value, [key]: event.target.value }))
                   setSaved(false)

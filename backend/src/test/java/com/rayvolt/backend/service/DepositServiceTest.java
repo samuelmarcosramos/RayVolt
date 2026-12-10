@@ -62,6 +62,12 @@ class DepositServiceTest {
         verifyNoInteractions(accounts, holds);
     }
 
+    @Test @Tag("PT-52")
+    void nullDepositDoesNotRequireAnAccount() {
+        assertThat(service.hold(1L, null)).as("A null deposit disables the hold").isNull();
+        verifyNoInteractions(accounts, holds);
+    }
+
     @Test
     void missingSandboxAccountRejectsTheHold() {
         assertThatThrownBy(() -> service.hold(1L)).isInstanceOf(ConflictException.class);

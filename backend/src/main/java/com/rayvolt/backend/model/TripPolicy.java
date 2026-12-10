@@ -4,7 +4,6 @@ import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import jakarta.persistence.*;
-import java.math.BigDecimal;
 import java.time.*;
 import java.util.Locale;
 import java.util.Set;
@@ -20,9 +19,7 @@ public class TripPolicy {
     private LocalTime allowedFrom;
     private LocalTime allowedUntil;
     private String timeZone;
-    private int minimumBattery;
     private int maxMinutes;
-    private BigDecimal overtimeRate;
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "trip_policy_types", joinColumns = @JoinColumn(name = "category"))
     @Column(name = "scooter_type")
@@ -31,10 +28,10 @@ public class TripPolicy {
     protected TripPolicy() { }
 
     public TripPolicy(RiderCategory category, LocalTime allowedFrom, LocalTime allowedUntil,
-            String timeZone, int minimumBattery, int maxMinutes, BigDecimal overtimeRate, Set<String> allowedTypes) {
+            String timeZone, int maxMinutes, Set<String> allowedTypes) {
         if (category == null || allowedFrom == null || allowedUntil == null || timeZone == null
-                || minimumBattery < 0 || minimumBattery > 100 || maxMinutes <= 0
-                || overtimeRate == null || overtimeRate.signum() < 0 || allowedTypes == null
+                || maxMinutes <= 0
+                || allowedTypes == null
                 || allowedTypes.isEmpty() || allowedTypes.stream().anyMatch(t -> t == null || t.isBlank())) {
             throw new IllegalArgumentException("Valid trip policy values are required");
         }
@@ -43,15 +40,8 @@ public class TripPolicy {
         this.allowedFrom = allowedFrom;
         this.allowedUntil = allowedUntil;
         this.timeZone = timeZone;
-        this.minimumBattery = minimumBattery;
         this.maxMinutes = maxMinutes;
-        this.overtimeRate = overtimeRate;
         this.allowedTypes = allowedTypes.stream().map(t -> t.strip().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
-    }
-
-    public TripPolicy withRules(RuleValues rules) {
-        return new TripPolicy(category, allowedFrom, allowedUntil, timeZone, rules.minimumBattery(),
-                maxMinutes, rules.overtimeRate(), allowedTypes);
     }
 
     /** Trips keep the max time they started with, so a change applies to new trips only. */
@@ -74,7 +64,7 @@ public class TripPolicy {
         this.allowedUntil = until;
     }
 
-    public void requireAllowed(Instant now, String type, int battery) {
+    public void requireAllowed(Instant now, String type, int battery, int minimumBattery) {
         if (!allowedTypes.contains(type.toLowerCase(Locale.ROOT))) {
             throw new ForbiddenException("This rider category cannot use scooter type " + type);
         }
@@ -97,8 +87,6 @@ public class TripPolicy {
     public LocalTime getAllowedUntil() { return allowedUntil; }
     public String getTimeZone() { return timeZone; }
     public RiderCategory getCategory() { return category; }
-    public int getMinimumBattery() { return minimumBattery; }
     public boolean allowsType(String type) { return allowedTypes.contains(type.toLowerCase(Locale.ROOT)); }
     public int getMaxMinutes() { return maxMinutes; }
-    public BigDecimal getOvertimeRate() { return overtimeRate; }
 }

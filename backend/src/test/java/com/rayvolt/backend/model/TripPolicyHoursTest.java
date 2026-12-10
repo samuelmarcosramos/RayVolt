@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.Set;
@@ -15,7 +14,7 @@ import static org.assertj.core.api.Assertions.*;
 @Tag("PT-50")
 class TripPolicyHoursTest {
     private final TripPolicy policy = new TripPolicy(RiderCategory.WORKER, LocalTime.MIN, LocalTime.MIN,
-            "Europe/Lisbon", 10, 30, new BigDecimal("0.50"), Set.of("Standard"));
+            "Europe/Lisbon", 30, Set.of("Standard"));
 
     /** Europe/Lisbon is UTC in November. */
     private static Instant at(String time) {
@@ -36,9 +35,9 @@ class TripPolicyHoursTest {
     void newHoursDecideWhenUseIsAllowed(String time, boolean allowed) {
         policy.changeHours(LocalTime.of(8, 0), LocalTime.of(18, 0));
         if (allowed) {
-            assertThatCode(() -> policy.requireAllowed(at(time), "Standard", 80)).doesNotThrowAnyException();
+            assertThatCode(() -> policy.requireAllowed(at(time), "Standard", 80, 10)).doesNotThrowAnyException();
         } else {
-            assertThatThrownBy(() -> policy.requireAllowed(at(time), "Standard", 80))
+            assertThatThrownBy(() -> policy.requireAllowed(at(time), "Standard", 80, 10))
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessage("Scooter use is allowed from 08:00 until 18:00 (Europe/Lisbon)");
         }
@@ -49,9 +48,9 @@ class TripPolicyHoursTest {
     void anEndBeforeTheStartCrossesMidnight(String time, boolean allowed) {
         policy.changeHours(LocalTime.of(22, 0), LocalTime.of(6, 0));
         if (allowed) {
-            assertThatCode(() -> policy.requireAllowed(at(time), "Standard", 80)).doesNotThrowAnyException();
+            assertThatCode(() -> policy.requireAllowed(at(time), "Standard", 80, 10)).doesNotThrowAnyException();
         } else {
-            assertThatThrownBy(() -> policy.requireAllowed(at(time), "Standard", 80))
+            assertThatThrownBy(() -> policy.requireAllowed(at(time), "Standard", 80, 10))
                     .isInstanceOf(ForbiddenException.class).hasMessageContaining("from 22:00 until 06:00");
         }
     }

@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.Set;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
@@ -35,8 +34,8 @@ class MaxTripTimePageIT {
     @BeforeEach
     void everyRoleHasThirtyMinutes() {
         for (RiderCategory category : RiderCategory.values()) {
-            policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 10, 30,
-                    new BigDecimal("0.50"), Set.of("Standard")));
+            policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 30,
+                    Set.of("Standard")));
         }
     }
 
@@ -70,8 +69,8 @@ class MaxTripTimePageIT {
         Locator visitor = page.getByLabel("Max trip time for Visitor (minutes)");
         visitor.fill("0");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save max trip time for Visitor")).click();
-        assertThat((Boolean) visitor.evaluate("input => input.validity.rangeUnderflow"))
-                .as("The browser blocks a max time below 1 minute").isTrue();
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Max trip time must be at least 1 minute.");
+        assertThat(visitor).isFocused();
         assertThat(storedMax(RiderCategory.VISITOR)).as("Max time unchanged").isEqualTo(30);
     }
 }

@@ -26,3 +26,13 @@
 .rules-unit { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; color: var(--text-muted); }
 .rules-roles input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 8rem; }
 .rules-roles input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.rules-page input[type='number'] {
+  appearance: textfield;
+}
+
+.rules-page input[type='number']::-webkit-inner-spin-button,
+.rules-page input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

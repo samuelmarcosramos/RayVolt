@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.Set;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
@@ -35,8 +34,8 @@ class AllowedHoursPageIT {
     @BeforeEach
     void everyRoleHasThirtyMinutes() {
         for (RiderCategory category : RiderCategory.values()) {
-            policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 10, 30,
-                    new BigDecimal("0.50"), Set.of("Standard")));
+            policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 30,
+                    Set.of("Standard")));
         }
     }
 
@@ -75,8 +74,8 @@ class AllowedHoursPageIT {
         page.getByLabel("Start hour for Worker").fill("08:00");
         end.fill("");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save allowed hours for Worker")).click();
-        assertThat((Boolean) end.evaluate("input => input.validity.valueMissing"))
-                .as("The browser asks for the end hour").isTrue();
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Fill in the end hour.");
+        assertThat(end).isFocused();
         assertThat(stored(RiderCategory.WORKER).getAllowedFrom()).as("Hours unchanged").isEqualTo(LocalTime.MIN);
     }
 }

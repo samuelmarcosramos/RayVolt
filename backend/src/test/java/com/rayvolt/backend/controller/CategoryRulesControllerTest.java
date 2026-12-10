@@ -107,46 +107,4 @@ class CategoryRulesControllerTest {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }
-
-    @Tag("PT-50")
-    @Test
-    void clientManagerSetsTheStartAndEndHourOfARole() throws Exception {
-        when(service.changeHours(RiderCategory.WORKER, LocalTime.of(8, 0), LocalTime.of(18, 0)))
-                .thenReturn(new CategoryRules(RiderCategory.WORKER, 30, LocalTime.of(8, 0), LocalTime.of(18, 0),
-                        "Europe/Lisbon"));
-        setHours("WORKER", "{\"allowedFrom\":\"08:00\",\"allowedUntil\":\"18:00\"}", Role.CLIENT_MANAGER)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.category").value("WORKER"))
-                .andExpect(jsonPath("$.allowedFrom").value(org.hamcrest.Matchers.startsWith("08:00")))
-                .andExpect(jsonPath("$.allowedUntil").value(org.hamcrest.Matchers.startsWith("18:00")))
-                .andExpect(jsonPath("$.timeZone").value("Europe/Lisbon"));
-    }
-
-    @Tag("PT-50")
-    @Test
-    void theListShowsTheHoursOfEachRole() throws Exception {
-        when(service.list()).thenReturn(List.of(new CategoryRules(RiderCategory.WORKER, 30, LocalTime.of(8, 0),
-                LocalTime.of(18, 0), "Europe/Lisbon")));
-        mvc.perform(get("/api/rules/categories").with(as(Role.CLIENT_MANAGER)))
-                .andExpect(jsonPath("$[0].allowedFrom").value(org.hamcrest.Matchers.startsWith("08:00")))
-                .andExpect(jsonPath("$[0].allowedUntil").value(org.hamcrest.Matchers.startsWith("18:00")));
-    }
-
-    @Tag("PT-50")
-    @Test
-    void missingHoursReturn400WithTheRule() throws Exception {
-        when(service.changeHours(RiderCategory.WORKER, LocalTime.of(8, 0), null))
-                .thenThrow(new BadRequestException("Start and end hour are required"));
-        setHours("WORKER", "{\"allowedFrom\":\"08:00\"}", Role.CLIENT_MANAGER)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Start and end hour are required"));
-    }
-
-    @Tag("PT-50")
-    @Test
-    void anInvalidTimeReturns400WithoutCallingTheService() throws Exception {
-        setHours("WORKER", "{\"allowedFrom\":\"25:00\",\"allowedUntil\":\"18:00\"}", Role.CLIENT_MANAGER)
-                .andExpect(status().isBadRequest());
-        verify(service, never()).changeHours(any(), any(), any());
-    }
 }

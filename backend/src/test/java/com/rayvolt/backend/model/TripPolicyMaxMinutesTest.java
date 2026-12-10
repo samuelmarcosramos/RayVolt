@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.Set;
 import static org.assertj.core.api.Assertions.*;
@@ -13,7 +12,7 @@ import static org.assertj.core.api.Assertions.*;
 @Tag("PT-49")
 class TripPolicyMaxMinutesTest {
     private final TripPolicy policy = new TripPolicy(RiderCategory.VISITOR, LocalTime.MIN, LocalTime.MIN,
-            "Europe/Lisbon", 10, 30, new BigDecimal("0.50"), Set.of("Standard"));
+            "Europe/Lisbon", 30, Set.of("Standard"));
 
     @ParameterizedTest(name = "{0} minutes is rejected")
     @ValueSource(ints = {-1, 0})

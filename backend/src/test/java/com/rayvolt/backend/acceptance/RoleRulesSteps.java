@@ -70,8 +70,8 @@ public class RoleRulesSteps {
     @Given("every rider role has a max trip time of {int} minutes and the grace period is {int} minutes")
     public void policies(int maxMinutes, int graceMinutes) {
         for (RiderCategory category : RiderCategory.values()) {
-            policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", 10, maxMinutes,
-                    new BigDecimal("0.50"), Set.of("Standard")));
+            policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon", maxMinutes,
+                    Set.of("Standard")));
         }
         rules.update(new RuleValues(10, graceMinutes, new BigDecimal("0.50"), new BigDecimal("5.00"),
                 BigDecimal.ZERO, new BigDecimal("2.00"), new BigDecimal("20.00")), "synthetic-manager");
