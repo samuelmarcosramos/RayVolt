@@ -50,3 +50,6 @@
 .users-list small { color: var(--text-muted); }
 .users-list label { min-width: 12rem; }
 .users-error { color: var(--danger); font-weight: 600; }
+.users-list small + small::before { content: " · "; }
+.users-list .users-deposit { color: var(--orange); font-weight: 600; }
+.users-note { grid-column: 1 / -1; margin: 0; color: var(--text-muted); }
