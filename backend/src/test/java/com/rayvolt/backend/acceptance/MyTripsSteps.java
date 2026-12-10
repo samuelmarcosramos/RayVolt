@@ -18,12 +18,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class MyTripsSteps {
-    private static final long RIDER_A_ID = 101L;
-    private static final long RIDER_B_ID = 202L;
+    private static final String RIDER_A_EMAIL = "pt19.rider.a@acceptance.valdren.example";
+    private static final String RIDER_B_EMAIL = "pt19.rider.b@acceptance.valdren.example";
 
     @Autowired private TripReadService service;
     @Autowired private JdbcClient jdbc;
 
+    private Long riderAId;
+    private Long riderBId;
     private List<TripHistoryResponse> riderAHistory;
     private List<TripHistoryResponse> riderBHistory;
     private Long mainGateHubId;
@@ -39,10 +41,31 @@ public class MyTripsSteps {
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM scooter_state").update();
         jdbc.sql("DELETE FROM scooters").update();
-        jdbc.sql("DELETE FROM trip_riders WHERE id IN (:a, :b)")
-                .param("a", RIDER_A_ID)
-                .param("b", RIDER_B_ID)
+        jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email IN (:a, :b))")
+                .param("a", RIDER_A_EMAIL)
+                .param("b", RIDER_B_EMAIL)
                 .update();
+        jdbc.sql("DELETE FROM users WHERE email IN (:a, :b)")
+                .param("a", RIDER_A_EMAIL)
+                .param("b", RIDER_B_EMAIL)
+                .update();
+    }
+
+    private Long createRider(String email, String name) {
+        Long userId = jdbc.sql("""
+                INSERT INTO users (name, email, password_hash, role, enabled)
+                VALUES (:name, :email, '$2a$10$dummyhashforacceptance000000000000000000000000000000', 'USER', true)
+                RETURNING id
+                """)
+                .param("name", name)
+                .param("email", email)
+                .query(Long.class)
+                .single();
+
+        jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', true)")
+                .param("id", userId)
+                .update();
+        return userId;
     }
 
     @Given("a rider has completed trips with overtime and outside hub charges")
@@ -53,19 +76,18 @@ public class MyTripsSteps {
         mainGateHubId = hubIds.get(0);
         secondHubId = hubIds.size() > 1 ? hubIds.get(1) : mainGateHubId;
 
-        jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', true)")
-                .param("id", RIDER_A_ID).update();
-        jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', true)")
-                .param("id", RIDER_B_ID).update();
+        riderAId = createRider(RIDER_A_EMAIL, "PT19 Rider A");
+        riderBId = createRider(RIDER_B_EMAIL, "PT19 Rider B");
 
         Long scooterId = jdbc.sql(
                 "INSERT INTO scooters (code, type, status, hub_id) VALUES ('PT19-SC1', 'Standard', 'AVAILABLE', :hub) RETURNING id")
                 .param("hub", mainGateHubId)
                 .query(Long.class)
                 .single();
-
+        
         Instant t1Start = Instant.parse("2026-12-10T08:00:00Z");
         Instant t1End = Instant.parse("2026-12-10T08:15:00Z");
+
         jdbc.sql("""
                 INSERT INTO trips (rider_id, scooter_id, started_at, start_hub_id, start_odometer_km,
                                    max_minutes, overtime_rate, ended_at, end_hub_id, km_ridden,
@@ -74,7 +96,7 @@ public class MyTripsSteps {
                         30, 0.50, :ended, :endHub, 2.5,
                         0, 0.00, 0.00, true)
                 """)
-                .param("rider", RIDER_A_ID)
+                .param("rider", riderAId)
                 .param("scooter", scooterId)
                 .param("started", Timestamp.from(t1Start))
                 .param("startHub", mainGateHubId)
@@ -92,7 +114,7 @@ public class MyTripsSteps {
                         15, 0.50, :ended, NULL, 3.8,
                         2, 1.00, 5.00, true)
                 """)
-                .param("rider", RIDER_A_ID)
+                .param("rider", riderAId)
                 .param("scooter", scooterId)
                 .param("started", Timestamp.from(t2Start))
                 .param("startHub", secondHubId)
@@ -102,14 +124,14 @@ public class MyTripsSteps {
 
     @Given("a rider has no completed trips")
     public void seedRiderWithoutTrips() {
-        jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', true)")
-                .param("id", RIDER_A_ID).update();
+        riderAId = createRider(RIDER_A_EMAIL, "PT19 Rider A");
+        riderBId = createRider(RIDER_B_EMAIL, "PT19 Rider B");
     }
 
     @When("the rider lists their trip history")
     public void listTripHistory() {
-        riderAHistory = service.history(RIDER_A_ID);
-        riderBHistory = service.history(RIDER_B_ID);
+        riderAHistory = service.history(riderAId);
+        riderBHistory = service.history(riderBId);
     }
 
     @Then("the trips are returned newest first with start and end hubs, duration, distance and charges")
