@@ -53,7 +53,7 @@ class MaintenanceTicketServiceTest {
     private final CommandService commands = mock(CommandService.class);
     private final TripRepository trips = mock(TripRepository.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(
-            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, Clock.fixed(NOW, ZoneOffset.UTC));
+            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, mock(PaymentGateway.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void createsOpenTicketAndMovesAvailableScooterToMaintenance() {
@@ -318,7 +318,7 @@ class MaintenanceTicketServiceTest {
                         ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)));
         MaintenanceTicketService lateService = new MaintenanceTicketService(
                 tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips,
-                Clock.fixed(NOW.plusSeconds(5 * 60 * 60), ZoneOffset.UTC));
+                mock(PaymentGateway.class), Clock.fixed(NOW.plusSeconds(5 * 60 * 60), ZoneOffset.UTC));
         TransactionSynchronizationManager.initSynchronization();
 
         try {

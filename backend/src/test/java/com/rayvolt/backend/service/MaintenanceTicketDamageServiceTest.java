@@ -17,6 +17,7 @@ import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
+import com.rayvolt.backend.model.DepositSettlement;
 import com.rayvolt.backend.repository.TripRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import java.math.BigDecimal;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,9 +46,10 @@ class MaintenanceTicketDamageServiceTest {
     private final HubRepository hubs = mock(HubRepository.class);
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final TripRepository trips = mock(TripRepository.class);
+    private final PaymentGateway payments = mock(PaymentGateway.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(tickets, users, scooters, hubs,
             states, mock(BookingService.class), mock(FleetService.class), mock(SseService.class),
-            mock(CommandService.class), trips, Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(CommandService.class), trips, payments, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void technicianAccount() {
@@ -85,12 +88,19 @@ class MaintenanceTicketDamageServiceTest {
     void confirmingChargesTheFeeToTheTripTheTicketWasOpenedFrom() {
         MaintenanceTicket ticket = damageTicket(21L);
         Trip trip = mock(Trip.class);
+        when(trip.getId()).thenReturn(21L);
+        when(trip.getTotalCharge()).thenReturn(new BigDecimal("30.00"));
         when(trips.findByIdForUpdate(21L)).thenReturn(Optional.of(trip));
+        DepositSettlement settlement = new DepositSettlement(new BigDecimal("20.00"), new BigDecimal("20.00"), BigDecimal.ZERO);
+        when(payments.settle(21L, new BigDecimal("30.00"))).thenReturn(settlement);
 
         MaintenanceTicket result = service.confirmDamage(11L, TECHNICIAN, new BigDecimal("25.00"));
 
         assertThat(result.getDamageStatus()).isEqualTo(DamageStatus.CONFIRMED);
-        verify(trip).chargeDamage(new BigDecimal("25.00"));
+        InOrder order = inOrder(trip, payments);
+        order.verify(trip).chargeDamage(new BigDecimal("25.00"));
+        order.verify(payments).settle(21L, new BigDecimal("30.00"));
+        order.verify(trip).settleDeposit(settlement);
         verify(trips).save(trip);
         verify(trips).findByIdForUpdate(21L);
         verifyNoMoreInteractions(trips);
@@ -98,13 +108,21 @@ class MaintenanceTicketDamageServiceTest {
     }
 
     @Test
-    void rejectingChargesNothing() {
+    void rejectingSettlesTheDepositWithoutADamageFee() {
         damageTicket(21L);
+        Trip trip = mock(Trip.class);
+        when(trip.getId()).thenReturn(21L);
+        when(trip.getTotalCharge()).thenReturn(new BigDecimal("5.00"));
+        when(trips.findByIdForUpdate(21L)).thenReturn(Optional.of(trip));
+        DepositSettlement settlement = new DepositSettlement(new BigDecimal("20.00"), new BigDecimal("5.00"), new BigDecimal("15.00"));
+        when(payments.settle(21L, new BigDecimal("5.00"))).thenReturn(settlement);
 
         MaintenanceTicket result = service.rejectDamage(11L, TECHNICIAN);
 
         assertThat(result.getDamageStatus()).isEqualTo(DamageStatus.REJECTED);
-        verifyNoInteractions(trips);
+        verify(trip, never()).chargeDamage(any());
+        verify(trip).settleDeposit(settlement);
+        verify(trips).save(trip);
     }
 
     @Test
@@ -113,7 +131,7 @@ class MaintenanceTicketDamageServiceTest {
 
         assertThatThrownBy(() -> service.confirmDamage(11L, TECHNICIAN, new BigDecimal("25.00")))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(trips);
+        verifyNoInteractions(trips, payments);
     }
 
     @Test
@@ -126,6 +144,7 @@ class MaintenanceTicketDamageServiceTest {
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.rejectDamage(11L, TECHNICIAN)).isInstanceOf(ConflictException.class);
         verify(trips, times(1)).save(any());
+        verify(payments, times(1)).settle(any(), any());
     }
 
     @Test

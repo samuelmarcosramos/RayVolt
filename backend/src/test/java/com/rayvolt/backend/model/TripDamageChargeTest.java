@@ -57,6 +57,14 @@ class TripDamageChargeTest {
     }
 
     @Test
+    void confirmedDamageIsAddedToTheTotalCharge() {
+        Trip trip = endedTrip("40.00");
+        BigDecimal before = trip.getTotalCharge();
+        trip.chargeDamage(new BigDecimal("25.00"));
+        assertThat(trip.getTotalCharge()).isEqualByComparingTo(before.add(new BigDecimal("25.00")));
+    }
+
+    @Test
     void noFeeCanBeChargedWhileTheClientManagerDamageFeeIsZero() {
         Trip trip = endedTrip("0.00");
         assertThatThrownBy(() -> trip.chargeDamage(new BigDecimal("0.01"))).isInstanceOf(BadRequestException.class);

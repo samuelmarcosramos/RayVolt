@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ConfirmDamageIT {
     private static final long RIDER_ID = 8591L;
     private static final long LATER_RIDER_ID = 8592L;
+    private static final long CONTRACTOR_ID = 8593L;
     private static final String TECHNICIAN_EMAIL = "pt59-technician@it.valdren.example";
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
@@ -39,6 +40,9 @@ class ConfirmDamageIT {
     @Autowired MaintenanceTicketRepository tickets;
     @Autowired UserAccountRepository users;
     @Autowired TripRulesService rules;
+    @Autowired PaymentGateway payments;
+    @Autowired DepositAccountRepository accounts;
+    @Autowired DepositHoldRepository holds;
     private final Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     private Long hubId;
     private Long scooterId;
@@ -73,6 +77,10 @@ class ConfirmDamageIT {
     }
 
     private Long rideAndEnd(long riderId, String body) throws Exception {
+        return rideAndEnd(riderId, body, null);
+    }
+
+    private Long rideAndEnd(long riderId, String body, DepositHold hold) throws Exception {
         if (scooterId == null) {
             scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
         }
@@ -80,6 +88,9 @@ class ConfirmDamageIT {
         Trip trip = new Trip(riderId, scooterId, now.minusSeconds(600), hubId, 0, 30, rules.current());
         trip.confirmUnlock();
         Long id = trips.save(trip).getId();
+        if (hold != null) {
+            payments.attach(hold, id);
+        }
         states.save(new ScooterState(new TelemetryReading(scooterId, now, 80, true, 0, hubId,
                 40.6108, -8.7175, PositionStatus.AT_HUB, false), now));
         mvc.perform(post("/api/trips/" + id + "/end").with(rider(String.valueOf(riderId)))
@@ -96,6 +107,26 @@ class ConfirmDamageIT {
     private ResultActions reject() throws Exception {
         return mvc.perform(post("/api/maintenance-tickets/" + ticketId + "/damage/reject")
                 .with(technician(String.valueOf(technicianId))));
+    }
+
+    private Long contractorReportedDamage() throws Exception {
+        TestRiders.save(jdbc, riders, new TripRider(CONTRACTOR_ID, RiderCategory.CONTRACTOR, true, LocalDate.of(2099, 12, 31)));
+        accounts.save(new DepositAccount(CONTRACTOR_ID, new BigDecimal("40.00")));
+        Long contractorTrip = rideAndEnd(CONTRACTOR_ID,
+                "{\"reportDamage\": true, \"damageDescription\": \"Cracked deck\"}", payments.hold(CONTRACTOR_ID));
+        MaintenanceTicket ticket = tickets.findAll().stream()
+                .filter(saved -> contractorTrip.equals(saved.getTripId())).findFirst().orElseThrow();
+        ticket.assignToTechnician(technicianId);
+        ticketId = tickets.save(ticket).getId();
+        return contractorTrip;
+    }
+
+    private DepositSettlement settlement(Long trip) {
+        return trips.findById(trip).orElseThrow().getDepositSettlement();
+    }
+
+    private String holdStatus(Long trip) {
+        return holds.findAll().stream().filter(hold -> trip.equals(hold.getTripId())).findFirst().orElseThrow().getStatus();
     }
 
     private BigDecimal damageCharge(Long trip) {
@@ -157,5 +188,38 @@ class ConfirmDamageIT {
 
         confirm("10.00").andExpect(status().isConflict());
         assertThat(damageCharge(tripId)).isNull();
+    }
+
+    @Test
+    void depositStaysOnHoldUntilTheTechnicianDecides() throws Exception {
+        Long contractorTrip = contractorReportedDamage();
+
+        assertThat(holdStatus(contractorTrip)).isEqualTo("HELD");
+        assertThat(settlement(contractorTrip)).isNull();
+    }
+
+    @Test
+    void confirmedDamageIsTakenFromTheDeposit() throws Exception {
+        Long contractorTrip = contractorReportedDamage();
+
+        confirm("15.00").andExpect(status().isOk());
+
+        DepositSettlement settled = settlement(contractorTrip);
+        assertThat(settled.heldAmount()).isEqualByComparingTo("20.00");
+        assertThat(settled.capturedAmount()).isEqualByComparingTo("15.00");
+        assertThat(settled.releasedAmount()).isEqualByComparingTo("5.00");
+        assertThat(holdStatus(contractorTrip)).isEqualTo("CAPTURED");
+    }
+
+    @Test
+    void rejectedDamageReturnsTheDeposit() throws Exception {
+        Long contractorTrip = contractorReportedDamage();
+
+        reject().andExpect(status().isOk());
+
+        DepositSettlement settled = settlement(contractorTrip);
+        assertThat(settled.capturedAmount()).isEqualByComparingTo("0.00");
+        assertThat(settled.releasedAmount()).isEqualByComparingTo("20.00");
+        assertThat(holdStatus(contractorTrip)).isEqualTo("RELEASED");
     }
 }
