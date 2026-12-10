@@ -47,6 +47,7 @@ class TripServiceTest {
         ScooterState state = telemetry(2L, PositionStatus.AT_HUB, false);
         assertThat(service.end(3L)).isSameAs(trip);
         assertThat(trip.getEndHubId()).isEqualTo(2L);
+        assertThat(trip.getNoHubCharge()).as("Ending inside a hub has no outside-hub charge").isEqualByComparingTo("0.00");
         assertThat(scooter.getHubId()).as("Telemetry owns fleet hub updates").isEqualTo(1L);
         verify(scooters, never()).save(any());
         verify(lifecycle).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);

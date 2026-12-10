@@ -21,18 +21,18 @@ export default function TripsPage() {
   function load(next: number) { setHistory(null); setError(''); setPage(next); setAttempt(value => value + 1) }
   return <section className="trips-page" aria-labelledby="trips-title">
     <h1 id="trips-title">Your trips</h1>
-    <p>Completed trips and their saved overtime charges. Each started minute after the grace period is charged.</p>
+    <p>Completed trips and their saved charges. Each started minute after the grace period is charged.</p>
     {error ? <div role="alert">{error} <ActionButton onClick={() => load(page)}>Try again</ActionButton></div>
       : !history ? <p role="status">Loading trips…</p>
       : <>
         {history.trips.length === 0 ? <p>No completed trips.</p> : <div className="trips-table">
           <table><caption>Completed trips</caption><thead><tr>
             <th scope="col">Trip</th><th scope="col">Started</th><th scope="col">Ended</th>
-            <th scope="col">Extra minutes</th><th scope="col">Overtime charge</th>
+            <th scope="col">Extra minutes</th><th scope="col">Overtime charge</th><th scope="col">Outside-hub charge</th>
           </tr></thead><tbody>{history.trips.map(trip => <tr key={trip.id}>
             <th scope="row">#{trip.id}</th><td>{new Date(trip.startedAt).toLocaleString('en-GB')}</td>
             <td>{trip.endedAt && new Date(trip.endedAt).toLocaleString('en-GB')}</td>
-            <td>{trip.overtimeMinutes} min</td><td>{money.format(trip.overtimeCharge ?? 0)}</td>
+            <td>{trip.overtimeMinutes} min</td><td>{money.format(trip.overtimeCharge ?? 0)}</td><td>{money.format(trip.noHubCharge ?? 0)}</td>
           </tr>)}</tbody></table>
         </div>}
         <nav aria-label="Trip history pages">
