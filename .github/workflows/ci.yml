@@ -194,7 +194,7 @@ jobs:
         run: |
           mkdir -p k6-report
           docker run --rm --network host --user "$(id -u):$(id -g)" \
-            --env-file "$HOME/rayvolt/staging/.env" \
+            --env-file <(grep -E '^RAYVOLT_ADMIN_(EMAIL|PASSWORD)=' "$HOME/rayvolt/staging/.env") \
             -e BASE_URL=http://localhost:3001 \
             -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 -e K6_WEB_DASHBOARD_EXPORT=/out/k6-report.html \
             -v "$PWD/load-test:/scripts:ro" -v "$PWD/k6-report:/out" \

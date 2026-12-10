@@ -13,15 +13,15 @@ Workload: 10 requests/s for 5 minutes (`constant-arrival-rate`), spread over the
 Telemetry comes from the simulator that runs next to the app during the test.
 `checks{slo:api}` must stay above 99% so a script that only gets 401/403 also fails.
 
-`setup()` logs in as the admin and creates one OPERATOR and one USER (WORKER) account for the run.
-Both get an end date of today, so they stop working after the day of the run.
+`setup()` logs in as the admin and then as two fixed accounts, `k6-operator@rayvolt.test` (OPERATOR) and `k6-user@rayvolt.test` (USER, WORKER).
+They use the admin password and have no end date. The first run on a database creates them, later runs reuse them.
 
 A broken threshold makes k6 exit with code 99, which fails the job.
 
 ## CI
 
 Job `load-test-staging` in `.github/workflows/ci.yml`: on every push to `dev`, after `deploy-staging`, on the VM runner.
-It reads the admin login from `~/rayvolt/staging/.env` and targets `http://localhost:3001`.
+It passes only `RAYVOLT_ADMIN_EMAIL` and `RAYVOLT_ADMIN_PASSWORD` from `~/rayvolt/staging/.env` to k6 and targets `http://localhost:3001`.
 The HTML report and the summary are in the run's artifact `k6-staging-report`.
 
 ## Run locally (from the repository root)

@@ -33,25 +33,31 @@ export const options = {
 const OPERATOR_REQUESTS = ['/api/scooters', '/api/scooters/state', '/api/hubs'];
 const RIDER_REQUESTS = ['/api/scooters/available'];
 
-function login(email, password) {
+function tryLogin(email, password) {
   const res = http.post(`${BASE}/api/auth/login`, JSON.stringify({ email, password }),
     { headers: { 'Content-Type': 'application/json' }, tags: { slo: 'setup' } });
-  if (res.status !== 200) {
-    fail(`login as ${email} failed with ${res.status}`);
+  return res.status === 200 ? res.json('token') : null;
+}
+
+function login(email, password) {
+  const token = tryLogin(email, password);
+  if (token == null) {
+    fail(`login as ${email} failed`);
   }
-  return res.json('token');
+  return token;
 }
 
 function bearer(token, tags) {
   return { headers: { Authorization: `Bearer ${token}` }, tags };
 }
 
-function createAccount(adminToken, role, riderCategory) {
-  const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const email = `k6-${role.toLowerCase()}-${run}@rayvolt.test`;
-  const password = `k6-${run}`;
-  const today = new Date().toISOString().slice(0, 10);
-  const body = JSON.stringify({ name: `k6 ${role.toLowerCase()}`, email, password, role, endDate: today, riderCategory });
+function fixedAccount(adminToken, password, role, riderCategory) {
+  const email = `k6-${role.toLowerCase()}@rayvolt.test`;
+  const token = tryLogin(email, password);
+  if (token != null) {
+    return token;
+  }
+  const body = JSON.stringify({ name: `k6 ${role.toLowerCase()}`, email, password, role, riderCategory });
   const res = http.post(`${BASE}/api/users`, body, {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
     tags: { slo: 'setup' },
@@ -71,8 +77,8 @@ export function setup() {
   const admin = login(email, password);
   return {
     admin,
-    operator: createAccount(admin, 'OPERATOR', null),
-    rider: createAccount(admin, 'USER', 'WORKER'),
+    operator: fixedAccount(admin, password, 'OPERATOR', null),
+    rider: fixedAccount(admin, password, 'USER', 'WORKER'),
   };
 }
 
