@@ -51,7 +51,7 @@ class OutsideHubJourneyIT extends RideJourneySupport {
             advance(page, 600);
             operator.clock().setFixedTime(Date.from(NOW.plusSeconds(600)));
             // Outside telemetry can still carry the previous hub id; its position status is authoritative.
-            telemetry.record(new TelemetryReading(scooterId, NOW.plusSeconds(600), 80, false, 0,
+            telemetry.record(new TelemetryReading(scooterId, NOW.plusSeconds(600), 80, true, 0,
                     hubId, 40, -8, position, false));
             assertThat(fleetRow).containsText(location);
             finish(page);
