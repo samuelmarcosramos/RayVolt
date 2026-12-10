@@ -1,0 +1,20 @@
+{
+  "com.rayvolt.backend.model.TripTest": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.controller.TripReadControllerTest": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.service.TripReadServiceTest": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.e2e.RideJourneyIT": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.repository.TripHistoryIT": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.acceptance.OvertimeAcceptanceIT": [
+    "PT-57"
+  ]
+}

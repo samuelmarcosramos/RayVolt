@@ -19,6 +19,7 @@ function isBooking(value: unknown): value is Booking {
 }
 function isTrip(value: unknown): value is Trip {
   return record(value) && typeof value.id === 'number' && typeof value.scooterId === 'number'
+    && Number.isInteger(value.overtimeMinutes) && (value.overtimeMinutes as number) >= 0
     && typeof value.riderId === 'number' && typeof value.startedAt === 'string'
     && Number.isFinite(Date.parse(value.startedAt)) && typeof value.unlockConfirmed === 'boolean'
     && (value.endedAt === null || typeof value.endedAt === 'string' && Number.isFinite(Date.parse(value.endedAt))
@@ -42,3 +43,8 @@ export const startTrip = (scooterId: number) => requestJson('/api/trips', isTrip
   { method: 'POST', body: { scooterId } })
 export const endTrip = (tripId: number) => requestJson(`/api/trips/${tripId}/end`, isTrip, { method: 'POST' })
 export const getTrip = (tripId: number) => requestJson(`/api/trips/${tripId}`, isTrip)
+
+export type TripHistory = { trips: Trip[]; hasNext: boolean }
+export const getTripHistory = (page: number, signal: AbortSignal) => requestJson(
+  `/api/trips?page=${page}`, (v): v is TripHistory => record(v) && Array.isArray(v.trips)
+    && v.trips.every(isTrip) && typeof v.hasNext === 'boolean', { signal })

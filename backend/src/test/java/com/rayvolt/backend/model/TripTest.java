@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import static org.assertj.core.api.Assertions.*;
 
-@Tag("PT-17")
+@Tag("PT-17") @Tag("PT-57")
 class TripTest {
     private static final Instant START = Instant.parse("2026-11-25T09:00:00Z");
 
@@ -23,7 +23,7 @@ class TripTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"2099,0", "2100,0", "2101,1", "2160,1", "2161,2"})
+    @CsvSource({"1800,0", "1801,0", "2099,0", "2100,0", "2101,1", "2160,1", "2161,2"})
     void chargesOnlyStartedMinutesAfterTheFiveMinuteGrace(long seconds, long minutes) {
         Trip trip = trip();
         trip.end(START.plusSeconds(seconds), state(), 2L);

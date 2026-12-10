@@ -54,3 +54,7 @@ Every member is also a developer.
 | Static analysis dashboard | not available yet |
 | Observability dashboard | Grafana: <http://deti-tqs-15.ua.pt:3000/grafana/d/rayvolt-slos/rayvolt-slos> (UA network) |
 | Deployed application | not available yet |
+
+### Trip history (PT-57)
+
+Riders can open **Trips** to view their completed trips, newest first, with saved extra minutes and overtime charges. The history is private to the signed-in rider and paginated in groups of 20. Overtime is charged per started minute after the maximum trip time plus the five-minute grace period; ending inside or exactly at the end of grace has no overtime charge.
