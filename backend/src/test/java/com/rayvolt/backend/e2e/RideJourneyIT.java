@@ -33,6 +33,8 @@ class RideJourneyIT {
     static final String RIDER_EMAIL = "rider.8103@e2e.valdren.example";
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
+    @Autowired UserAccountRepository users;
+    @Autowired com.rayvolt.backend.service.TelemetryService telemetry;
     @Autowired TripRiderRepository riders;
     @Autowired TripPolicyRepository policies;
     @Autowired DepositAccountRepository accounts;
@@ -286,5 +288,44 @@ class RideJourneyIT {
         assertThat(page.getByText("No completed trips.")).isVisible();
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Previous").setExact(true))).isDisabled();
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Next").setExact(true))).isDisabled();
+    }
+
+    @ParameterizedTest @Tag("PT-58")
+    @CsvSource({"OUTSIDE_HUB,€5.00,Outside hub", "AT_HUB,€0.00,At hub"})
+    void outsideHubChargeIsSavedInHistoryAndTheOperatorSeesTheTelemetryPosition(
+            PositionStatus position, String charge, String location, Page page) {
+        open(page); start(page);
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Your trip")).first()).isVisible();
+        try (BrowserContext operatorContext = page.context().browser().newContext()) {
+            Page operator = operatorContext.newPage();
+            operator.clock().setFixedTime(Date.from(NOW));
+            E2eLogin.as(operator, port, Role.OPERATOR, users, passwords);
+            operator.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Fleet").setExact(true)).click();
+            Locator fleetRow = operator.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHas(
+                    operator.getByRole(AriaRole.ROWHEADER, new Page.GetByRoleOptions().setName("#" + scooterId).setExact(true))));
+            assertThat(operator.getByRole(AriaRole.STATUS).filter(new Locator.FilterOptions().setHasText("Live"))).isVisible();
+            assertThat(fleetRow).containsText("In use");
+            assertThat(fleetRow).containsText("At hub");
+            operator.evaluate("() => { window.pt58Document = true }");
+            advance(page, 600);
+            operator.clock().setFixedTime(Date.from(NOW.plusSeconds(600)));
+            // Outside telemetry can still carry the previous hub id; its position status is authoritative.
+            telemetry.record(new TelemetryReading(scooterId, NOW.plusSeconds(600), 80, false, 0,
+                    hubId, 40, -8, position, false));
+            assertThat(fleetRow).containsText(location);
+            finish(page);
+            assertThat(fleetRow).containsText("Available");
+            assertThat(fleetRow).containsText(location);
+            org.assertj.core.api.Assertions.assertThat(operator.evaluate("() => window.pt58Document")).isEqualTo(true);
+            page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Trips").setExact(true)).click();
+            Locator trips = page.getByRole(AriaRole.TABLE);
+            assertThat(trips.getByRole(AriaRole.COLUMNHEADER, new Locator.GetByRoleOptions().setName("Outside-hub charge"))).isVisible();
+            assertThat(trips.getByRole(AriaRole.ROW).nth(1).getByRole(AriaRole.CELL).last()).hasText(charge);
+            page.reload();
+            assertThat(trips.getByRole(AriaRole.ROW).nth(1).getByRole(AriaRole.CELL).last()).hasText(charge);
+            operator.reload();
+            assertThat(fleetRow).containsText(location);
+            assertThat(fleetRow).containsText("Available");
+        }
     }
 }

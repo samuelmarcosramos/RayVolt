@@ -1,0 +1,17 @@
+{
+  "com.rayvolt.backend.model.TripTest": [
+    "PT-58"
+  ],
+  "com.rayvolt.backend.service.TripServiceTest": [
+    "PT-58"
+  ],
+  "com.rayvolt.backend.acceptance.OutsideHubAcceptanceIT": [
+    "PT-58"
+  ],
+  "com.rayvolt.backend.e2e.RideJourneyIT": [
+    "PT-58"
+  ],
+  "com.rayvolt.backend.controller.TripReadControllerTest": [
+    "PT-58"
+  ]
+}

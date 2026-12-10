@@ -58,3 +58,7 @@ Every member is also a developer.
 ### Trip history (PT-57)
 
 Riders can open **Trips** to view their completed trips, newest first, with saved extra minutes and overtime charges. The history is private to the signed-in rider and paginated in groups of 20. Overtime is charged per started minute after the maximum trip time plus the five-minute grace period; ending inside or exactly at the end of grace has no overtime charge.
+
+### Outside-hub charge (PT-58)
+
+Trips shows each saved outside-hub charge alongside overtime. A stationary trip ending outside a hub is charged EUR 5; ending at a hub has no outside-hub charge. Telemetry position status takes precedence over a stale last-hub ID. The operator's Fleet dashboard keeps showing Outside hub after completion, including after reload. Moving telemetry cannot end a trip.

@@ -52,6 +52,7 @@ class TripReadControllerTest {
         mvc.perform(get("/api/trips").with(rider("1"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.trips[0].overtimeMinutes").value(2))
                 .andExpect(jsonPath("$.trips[0].overtimeCharge").value(1.00))
+                .andExpect(jsonPath("$.trips[0].noHubCharge").value(0.00))
                 .andExpect(jsonPath("$.hasNext").value(false));
         mvc.perform(get("/api/trips?page=bad").with(rider("1"))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/trips")).andExpect(status().isUnauthorized());
