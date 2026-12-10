@@ -62,7 +62,7 @@ public class ScooterAvailabilitySteps {
                 INSERT INTO scooter_state
                     (scooter_id, reading_at, received_at, battery, locked, speed_kmh, hub_id, lat, lon,
                      position_status, fault, odometer_km)
-                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, :battery, false, 0, :hub, 0, 0,
+                VALUES (:id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, :battery, true, 0, :hub, 0, 0,
                         'AT_HUB', false, 0)
                 """).param("id", scooterId).param("battery", battery).param("hub", hubId).update();
     }

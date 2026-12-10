@@ -22,10 +22,12 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
 
     @Query("""
             SELECT new com.rayvolt.backend.model.AvailableScooter(s.id, s.type, s.hubId, s.status, state.battery)
-            FROM Scooter s LEFT JOIN ScooterState state ON state.scooterId = s.id
+            FROM Scooter s JOIN ScooterState state ON state.scooterId = s.id
             WHERE (:hubId IS NULL OR s.hubId = :hubId)
               AND s.status = com.rayvolt.backend.model.ScooterStatus.AVAILABLE
-              AND (state.battery IS NULL OR state.battery >= :minimumBatteryPercent)
+              AND state.positionStatus = com.rayvolt.backend.model.PositionStatus.AT_HUB
+              AND state.hubId = s.hubId AND state.locked = true AND state.fault = false
+              AND state.battery >= :minimumBatteryPercent
               AND (:type = '' OR LOWER(s.type) = LOWER(:type))
             ORDER BY s.id
             """)

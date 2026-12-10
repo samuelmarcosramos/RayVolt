@@ -16,19 +16,17 @@ public class TripService {
     private final ScooterStateRepository states;
     private final HubRepository hubs;
     private final ScooterLifecycleService lifecycle;
-    private final CommandService commands;
     private final SseService sse;
     private final Clock clock;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
-            HubRepository hubs, ScooterLifecycleService lifecycle, CommandService commands,
+            HubRepository hubs, ScooterLifecycleService lifecycle,
             SseService sse, Clock clock) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
         this.hubs = hubs;
         this.lifecycle = lifecycle;
-        this.commands = commands;
         this.sse = sse;
         this.clock = clock;
     }
@@ -70,7 +68,6 @@ public class TripService {
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);
-        commands.send(scooter.getId(), ScooterCommand.LOCK);
         AfterCommit.run(() -> sse.publish(scooter, state));
         return saved;
     }
