@@ -17,8 +17,11 @@ import static org.mockito.Mockito.*;
 class DepositServiceTest {
     private final DepositAccountRepository accounts = mock(DepositAccountRepository.class);
     private final DepositHoldRepository holds = mock(DepositHoldRepository.class);
+    private final TripRulesService rules = mock(TripRulesService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
-    private final DepositService service = new DepositService(accounts, holds, Clock.fixed(now, ZoneOffset.UTC));
+    private final DepositService service = new DepositService(accounts, holds, Clock.fixed(now, ZoneOffset.UTC), rules);
+
+    @BeforeEach void configuredRules() { when(rules.current()).thenReturn(com.rayvolt.backend.RulesFixture.defaults()); }
 
     @ParameterizedTest
     @CsvSource({"19.99,false", "20.00,true", "20.01,true"})
@@ -38,6 +41,31 @@ class DepositServiceTest {
             assertThat(account.getAvailableBalance()).isEqualByComparingTo(balance);
             verifyNoInteractions(holds);
         }
+    }
+
+    @Test @Tag("PT-52")
+    void holdsTheSnapshotAmountAndReleasesItAfterConfigurationChanges() {
+        DepositAccount account = new DepositAccount(1L, new BigDecimal("40.00"));
+        when(accounts.findByRiderIdForUpdate(1L)).thenReturn(Optional.of(account));
+        when(holds.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        DepositHold hold = service.hold(1L, new BigDecimal("25.00"));
+        assertThat(account.getAvailableBalance()).isEqualByComparingTo("15.00");
+        assertThat(hold.getAmount()).isEqualByComparingTo("25.00");
+        when(holds.findByTripIdForUpdate(3L)).thenReturn(Optional.of(hold));
+        service.release(3L);
+        assertThat(account.getAvailableBalance()).as("Release uses the held amount, independent of current rules").isEqualByComparingTo("40.00");
+    }
+
+    @Test @Tag("PT-52")
+    void zeroDepositDoesNotRequireAnAccount() {
+        assertThat(service.hold(1L, BigDecimal.ZERO)).isNull();
+        verifyNoInteractions(accounts, holds);
+    }
+
+    @Test @Tag("PT-52")
+    void nullDepositDoesNotRequireAnAccount() {
+        assertThat(service.hold(1L, null)).as("A null deposit disables the hold").isNull();
+        verifyNoInteractions(accounts, holds);
     }
 
     @Test

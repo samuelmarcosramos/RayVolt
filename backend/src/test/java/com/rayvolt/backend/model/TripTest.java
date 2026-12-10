@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import static org.assertj.core.api.Assertions.*;
 
-@Tag("PT-17") @Tag("PT-57") @Tag("PT-58")
+@Tag("PT-17")
 class TripTest {
     private static final Instant START = Instant.parse("2026-11-25T09:00:00Z");
 
