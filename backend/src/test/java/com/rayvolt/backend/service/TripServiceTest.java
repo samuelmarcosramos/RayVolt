@@ -19,9 +19,10 @@ class TripServiceTest {
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
     private final CommandService commands = mock(CommandService.class);
     private final SseService sse = mock(SseService.class);
+    private final PaymentGateway deposits = mock(PaymentGateway.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            commands, sse, Clock.fixed(now, ZoneOffset.UTC));
+            commands, sse, Clock.fixed(now, ZoneOffset.UTC), deposits);
     private Trip trip;
     private Scooter scooter;
 
@@ -41,6 +42,29 @@ class TripServiceTest {
                 0, hub, 40, -8, position, fault), now);
         when(states.findById(7L)).thenReturn(Optional.of(state));
         return state;
+    }
+
+    @Test @Tag("PT-55")
+    void endSettlesThePersistedTripChargesBeforeSendingTheLock() {
+        telemetry(2L, PositionStatus.AT_HUB, false);
+        var settlement = new DepositSettlement(new BigDecimal("20"), BigDecimal.ZERO, new BigDecimal("20"));
+        when(deposits.settle(3L, new BigDecimal("0.00"))).thenReturn(settlement);
+        service.end(3L);
+        assertThat(trip.getDepositSettlement()).as("The end response contains the confirmed settlement").isEqualTo(settlement);
+        var order = inOrder(deposits, lifecycle, trips, commands);
+        order.verify(deposits).settle(3L, new BigDecimal("0.00"));
+        order.verify(lifecycle).changeStatus(any(), any(), any());
+        order.verify(trips).save(trip);
+        order.verify(commands).send(7L, ScooterCommand.LOCK);
+    }
+
+    @Test @Tag("PT-55")
+    void settlementFailureDoesNotPublishAnEndOrRequestALock() {
+        telemetry(2L, PositionStatus.AT_HUB, false);
+        when(deposits.settle(any(), any())).thenThrow(new ConflictException("Sandbox account not found"));
+        assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
+        verify(trips, never()).save(any());
+        verifyNoInteractions(commands, lifecycle, sse);
     }
 
     @Test

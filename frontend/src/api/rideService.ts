@@ -1,10 +1,12 @@
 import { requestJson } from './http'
 
 export type Booking = { scooterId: number; riderId: number; expiresAt: string }
+export type DepositSettlement = { heldAmount: number; capturedAmount: number; releasedAmount: number }
 export type Trip = {
   id: number; scooterId: number; riderId: number; startedAt: string; endedAt: string | null;
   unlockConfirmed: boolean; cancelledAt: string | null; kmRidden: number | null;
   overtimeMinutes: number; overtimeCharge: number | null; noHubCharge: number | null;
+  damageCharge: number; totalCharge: number; depositSettlement: DepositSettlement | null;
 }
 export type RideTerms = {
   depositRequired: boolean; depositAmount: number; maxMinutes: number; graceMinutes: number;
@@ -17,10 +19,15 @@ function isBooking(value: unknown): value is Booking {
   return record(value) && typeof value.scooterId === 'number' && typeof value.riderId === 'number'
     && typeof value.expiresAt === 'string' && Number.isFinite(Date.parse(value.expiresAt))
 }
+function isSettlement(value: unknown): value is DepositSettlement | null {
+  return value === null || record(value) && ['heldAmount', 'capturedAmount', 'releasedAmount']
+    .every(key => typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0)
+}
 function isTrip(value: unknown): value is Trip {
   return record(value) && typeof value.id === 'number' && typeof value.scooterId === 'number'
     && typeof value.riderId === 'number' && typeof value.startedAt === 'string'
     && Number.isFinite(Date.parse(value.startedAt)) && typeof value.unlockConfirmed === 'boolean'
+    && typeof value.damageCharge === 'number' && typeof value.totalCharge === 'number' && isSettlement(value.depositSettlement)
     && (value.endedAt === null || typeof value.endedAt === 'string' && Number.isFinite(Date.parse(value.endedAt))
       && typeof value.kmRidden === 'number' && typeof value.overtimeCharge === 'number' && typeof value.noHubCharge === 'number')
 }

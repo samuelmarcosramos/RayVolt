@@ -23,6 +23,18 @@ class TripRulesSnapshotTest {
         assertThat(trip.getNoHubCharge()).isEqualByComparingTo("8.00");
     }
 
+    @Test @Tag("PT-55")
+    void damageUsesTheStoredFeeAndIsIncludedInTotalCharges() {
+        var trip = trip(configured());
+        var damaged = new ScooterState(new TelemetryReading(7L, NOW, 80, true, 0, 1L, 40, -8,
+                PositionStatus.AT_HUB, true), NOW);
+        trip.end(NOW.plusSeconds(60), damaged, 1L);
+        assertThat(trip.getDamageCharge()).isEqualByComparingTo("15");
+        assertThat(trip.getTotalCharge()).isEqualByComparingTo("15");
+        assertThatThrownBy(() -> trip(RulesFixture.defaults()).settleDeposit(null))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     @Test void oldTripsKeepTheirRulesWhileNewTripsUseChangedRules() {
         var old = trip(RulesFixture.defaults());
         var recent = trip(configured());

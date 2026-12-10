@@ -19,10 +19,11 @@ public class TripService {
     private final CommandService commands;
     private final SseService sse;
     private final Clock clock;
+    private final PaymentGateway deposits;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle, CommandService commands,
-            SseService sse, Clock clock) {
+            SseService sse, Clock clock, PaymentGateway deposits) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
@@ -31,6 +32,7 @@ public class TripService {
         this.commands = commands;
         this.sse = sse;
         this.clock = clock;
+        this.deposits = deposits;
     }
 
     @Transactional
@@ -67,6 +69,7 @@ public class TripService {
             throw new ConflictException("Telemetry hub is missing");
         }
         trip.end(clock.instant(), state, hubId);
+        trip.settleDeposit(deposits.settle(id, trip.getTotalCharge()));
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);

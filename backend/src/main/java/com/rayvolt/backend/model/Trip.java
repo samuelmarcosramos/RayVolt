@@ -34,6 +34,8 @@ public class Trip {
     private long overtimeMinutes;
     private BigDecimal overtimeCharge;
     private BigDecimal noHubCharge;
+    private BigDecimal damageCharge = BigDecimal.ZERO;
+    @Embedded private DepositSettlement depositSettlement;
 
     protected Trip() { }
 
@@ -87,6 +89,7 @@ public class Trip {
                 : extra.toMinutes() + (extra.minusMinutes(extra.toMinutes()).isZero() ? 0 : 1);
         overtimeCharge = overtimeRate.multiply(BigDecimal.valueOf(overtimeMinutes));
         noHubCharge = hubId == null ? (rules == null ? NO_HUB_FEE : rules.getValues().noHubFee()) : new BigDecimal("0.00");
+        damageCharge = state.isFault() && rules != null ? rules.getValues().damageFee() : BigDecimal.ZERO;
         endedAt = now;
         endHubId = hubId;
         endLat = state.getLat();
@@ -103,6 +106,17 @@ public class Trip {
         requireActive();
         cancelledAt = now;
         cancellationReason = reason;
+    }
+
+    public void settleDeposit(DepositSettlement settlement) {
+        if (endedAt == null) throw new IllegalStateException("A deposit is settled only after the trip ends");
+        depositSettlement = settlement;
+    }
+
+    public BigDecimal getDamageCharge() { return damageCharge; }
+    public DepositSettlement getDepositSettlement() { return depositSettlement; }
+    public BigDecimal getTotalCharge() {
+        return endedAt == null ? BigDecimal.ZERO : overtimeCharge.add(noHubCharge).add(damageCharge);
     }
 
     public Instant getCancelledAt() { return cancelledAt; }

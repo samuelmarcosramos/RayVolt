@@ -85,20 +85,29 @@ export default function RidePanel({ ride }: { ride: RideState }) {
         <div><dt>Distance</dt><dd>{ride.summary.kmRidden!.toFixed(2)} km</dd></div>
         <div><dt>Overtime ({ride.summary.overtimeMinutes} min)</dt><dd>{money(ride.summary.overtimeCharge)}</dd></div>
         <div><dt>Outside-hub charge</dt><dd>{money(ride.summary.noHubCharge)}</dd></div>
-        <div className="ride-total"><dt>Total charges</dt><dd>{money((ride.summary.overtimeCharge ?? 0) + (ride.summary.noHubCharge ?? 0))}</dd></div>
+        {ride.summary.damageCharge > 0 && <div><dt>Damage charge</dt><dd>{money(ride.summary.damageCharge)}</dd></div>}
+        <div className="ride-total"><dt>Total charges</dt><dd>{money(ride.summary.totalCharge)}</dd></div>
+        {ride.summary.depositSettlement && <>
+          <div><dt>Deposit held</dt><dd>{money(ride.summary.depositSettlement.heldAmount)}</dd></div>
+          <div><dt>Taken from deposit</dt><dd>{money(ride.summary.depositSettlement.capturedAmount)}</dd></div>
+          <div><dt>Deposit returned</dt><dd>{money(ride.summary.depositSettlement.releasedAmount)}</dd></div>
+          {ride.summary.totalCharge > ride.summary.depositSettlement.capturedAmount && <div>
+            <dt>Charges above deposit</dt><dd>{money(ride.summary.totalCharge - ride.summary.depositSettlement.capturedAmount)}</dd>
+          </div>}
+        </>}
       </dl>
     </section>}
     {!ride.trip && ride.terms && ride.session === 'ready' && <div className="ride-terms">
       <p>Trips up to {ride.terms.maxMinutes} minutes, plus {ride.terms.graceMinutes} minutes of grace. Overtime: {money(ride.terms.overtimeRate)} per extra minute. Outside a hub: {money(ride.terms.noHubFee)}.</p>
-      {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start.</p>}
+      {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start. It is returned at a correct end; any charges are taken from it and the rest is returned.</p>}
     </div>}
     <dialog ref={dialog} className="ride-dialog" aria-labelledby="ride-confirm-title" onCancel={event => {
       if (ride.busy) event.preventDefault(); else ride.closeConfirmation()
     }}>
       <h2 id="ride-confirm-title">{ride.confirmation?.kind === 'start' ? 'Start this trip?' : 'End this trip?'}</h2>
       <p>{ride.confirmation?.kind === 'start'
-        ? `A ${money(ride.terms?.depositAmount)} deposit will be held. Any applicable overtime or outside-hub charges will be recorded at the end.`
-        : 'The trip time, distance and any applicable overtime or outside-hub charges will be saved.'}</p>
+        ? `A ${money(ride.terms?.depositAmount)} deposit will be held. At a correct end it will be returned in full. Any charges are taken from the deposit and the rest is returned.`
+        : 'The trip time, distance and applicable charges will be saved. Any held deposit is used toward the charges, and the rest is returned.'}</p>
       <div className="ride-actions">
         <button ref={cancel} className="action-button" type="button" disabled={!!ride.busy} onClick={ride.closeConfirmation}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
         <ActionButton emphasis="primary" pending={!!ride.busy} onClick={ride.confirm}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
