@@ -45,12 +45,13 @@ public class MaintenanceTicketService {
     private final SseService sse;
     private final CommandService commands;
     private final TripRepository trips;
+    private final PaymentGateway payments;
     private final Clock clock;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
             ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
-            CommandService commands, TripRepository trips, Clock clock) {
+            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock) {
         this.tickets = tickets;
         this.users = users;
         this.scooters = scooters;
@@ -61,6 +62,7 @@ public class MaintenanceTicketService {
         this.sse = sse;
         this.commands = commands;
         this.trips = trips;
+        this.payments = payments;
         this.clock = clock;
     }
 
@@ -187,16 +189,27 @@ public class MaintenanceTicketService {
     @Transactional
     public MaintenanceTicket confirmDamage(Long ticketId, Long technicianId, BigDecimal fee) {
         MaintenanceTicket ticket = decideDamage(ticketId, technicianId, true);
-        Trip trip = trips.findByIdForUpdate(ticket.getTripId())
-                .orElseThrow(() -> new NotFoundException("Trip not found"));
+        Trip trip = damagedTrip(ticket);
         trip.chargeDamage(fee);
-        trips.save(trip);
+        settle(trip);
         return tickets.save(ticket);
     }
 
     @Transactional
     public MaintenanceTicket rejectDamage(Long ticketId, Long technicianId) {
-        return tickets.save(decideDamage(ticketId, technicianId, false));
+        MaintenanceTicket ticket = decideDamage(ticketId, technicianId, false);
+        settle(damagedTrip(ticket));
+        return tickets.save(ticket);
+    }
+
+    private Trip damagedTrip(MaintenanceTicket ticket) {
+        return trips.findByIdForUpdate(ticket.getTripId())
+                .orElseThrow(() -> new NotFoundException("Trip not found"));
+    }
+
+    private void settle(Trip trip) {
+        trip.settleDeposit(payments.settle(trip.getId(), trip.getTotalCharge()));
+        trips.save(trip);
     }
 
     private MaintenanceTicket decideDamage(Long ticketId, Long technicianId, boolean confirmed) {

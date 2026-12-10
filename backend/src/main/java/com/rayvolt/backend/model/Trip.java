@@ -137,7 +137,9 @@ public class Trip {
 
     public DepositSettlement getDepositSettlement() { return depositSettlement; }
     public BigDecimal getTotalCharge() {
-        return endedAt == null ? BigDecimal.ZERO : overtimeCharge.add(noHubCharge);
+        if (endedAt == null) return BigDecimal.ZERO;
+        BigDecimal total = overtimeCharge.add(noHubCharge);
+        return damageCharge == null ? total : total.add(damageCharge);
     }
 
     public Instant getCancelledAt() { return cancelledAt; }
