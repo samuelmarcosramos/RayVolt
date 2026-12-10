@@ -17,6 +17,7 @@ import java.util.concurrent.CompletionException;
 @Service
 public class TripEndService {
     private static final Duration POLL = Duration.ofMillis(100);
+    private static final String LOCKED_RETRY = " The scooter is locked, press End trip again.";
     private final TripRepository trips;
     private final ScooterStateRepository states;
     private final CommandService commands;
@@ -40,8 +41,12 @@ public class TripEndService {
             throw new ConflictException("Wait for the scooter to confirm the unlock before ending the trip");
         }
         lock(trip.getScooterId());
-        waitUntilLockedAndStopped(trip.getScooterId());
-        return tripService.endForRider(tripId, riderId);
+        try {
+            waitUntilLockedAndStopped(trip.getScooterId());
+            return tripService.endForRider(tripId, riderId);
+        } catch (ConflictException exception) {
+            throw new ConflictException(exception.getMessage() + "." + LOCKED_RETRY, exception);
+        }
     }
 
     private void lock(Long scooterId) {

@@ -73,8 +73,20 @@ class TripEndServiceTest {
         when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.MOVING)));
 
         assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ConflictException.class)
-                .hasMessage("Wait for locked, stationary telemetry before ending the trip");
+                .hasMessage("Wait for locked, stationary telemetry before ending the trip. The scooter is locked, press End trip again.");
         verify(tripService, never()).endForRider(any(), any());
+    }
+
+    @Test
+    void endRefusedAfterTheLockTellsTheRiderToPressEndTripAgain() {
+        lockReply(CommandReply.Status.COMPLETED, null);
+        when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.AT_HUB)));
+        when(tripService.endForRider(3L, 1L))
+                .thenThrow(new ConflictException("Wait for stationary telemetry before ending the trip"));
+
+        assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ConflictException.class)
+                .hasMessage("Wait for stationary telemetry before ending the trip. The scooter is locked, press End trip again.");
+        verify(commands).send(7L, ScooterCommand.LOCK);
     }
 
     @Test
@@ -93,7 +105,7 @@ class TripEndServiceTest {
         when(states.findById(7L)).thenReturn(Optional.of(state(PositionStatus.AT_HUB, false)));
 
         assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ConflictException.class)
-                .hasMessage("Wait for locked, stationary telemetry before ending the trip");
+                .hasMessage("Wait for locked, stationary telemetry before ending the trip. The scooter is locked, press End trip again.");
         verify(tripService, never()).endForRider(any(), any());
     }
 
