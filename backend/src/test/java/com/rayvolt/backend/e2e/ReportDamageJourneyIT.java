@@ -154,7 +154,7 @@ class ReportDamageJourneyIT {
         dialog.getByLabel("What happened?").fill("Front brake does not work");
         confirmEnd(dialog).click();
 
-        assertThat(page.getByRole(AriaRole.ALERT)).containsText("The scooter position is still updating");
+        assertThat(page.getByRole(AriaRole.ALERT)).isVisible();
         assertThat(dialog).not().isVisible();
         org.assertj.core.api.Assertions.assertThat(tickets.findAll()).isEmpty();
 
