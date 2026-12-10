@@ -71,6 +71,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/scooters/available?hubId=1", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips/1/end", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/trips", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/1", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/current", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/terms", RIDERS),
