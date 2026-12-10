@@ -80,8 +80,10 @@ public class TripReadService {
             if (trip.getStartHubId() != null) hubIds.add(trip.getStartHubId());
             if (trip.getEndHubId() != null) hubIds.add(trip.getEndHubId());
         }
-        Map<Long, String> hubNames = hubs.findAllById(hubIds).stream()
-                .collect(Collectors.toMap(Hub::getId, Hub::getName));
+        Map<Long, String> hubNames = hubs == null || hubIds.isEmpty()
+                ? Map.of()
+                : hubs.findAllById(hubIds).stream()
+                        .collect(Collectors.toMap(Hub::getId, Hub::getName));
 
         return riderTrips.stream()
                 .map(trip -> toHistoryResponse(trip, hubNames))
