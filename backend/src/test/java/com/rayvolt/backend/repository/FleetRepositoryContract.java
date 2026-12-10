@@ -147,13 +147,13 @@ abstract class FleetRepositoryContract {
 
     @Test
     @Tag("PT-14")
-    void availableScooterWithoutTelemetryHasUnknownBattery() {
-        Scooter withoutTelemetry = service.add("Standard", hub);
+    void scooterWithoutTelemetryIsNotAvailable() {
+        Scooter withTelemetry = service.add("Standard", hub);
+        service.add("Standard", hub);
+        addTelemetry(withTelemetry, 80);
 
         assertThat(service.findAvailable(hub, null))
-                .filteredOn(scooter -> scooter.id().equals(withoutTelemetry.getId()))
-                .singleElement()
-                .satisfies(scooter -> assertThat(scooter.batteryPercent()).isNull());
+                .extracting(AvailableScooter::id).containsExactly(withTelemetry.getId());
     }
 
     @Test
