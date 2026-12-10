@@ -1,5 +1,6 @@
 package com.rayvolt.backend.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.Column;
@@ -18,6 +19,8 @@ import java.util.Objects;
 @Table(name = "maintenance_tickets", indexes = {
         @Index(name = "maintenance_tickets_scooter_status_idx", columnList = "scooter_id,status")
 })
+@Schema(description = "A maintenance ticket; the SLA deadline is 4 h (HIGH), 24 h (MEDIUM) or 72 h (LOW) after creation", example = """
+        {"id": 31, "scooterId": 12, "type": "REPAIR", "description": "Rear brake is loose", "priority": "HIGH", "createdAt": "2026-12-10T09:15:00Z", "slaDeadline": "2026-12-10T13:15:00Z", "assignedTechnicianId": 6, "faultRelated": false, "closeNote": null, "closedAt": null, "closedLate": false, "status": "IN_PROGRESS"}""")
 public class MaintenanceTicket {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

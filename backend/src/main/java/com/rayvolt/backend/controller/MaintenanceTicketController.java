@@ -5,7 +5,11 @@ import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.service.MaintenanceTicketService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +30,13 @@ import java.security.Principal;
 @RestController
 @RequestMapping("/api/maintenance-tickets")
 @SecurityRequirement(name = "bearer")
+@Tag(name = "tickets")
+@ApiResponse(responseCode = "401", description = "Log in to continue.")
 public class MaintenanceTicketController {
+    private static final String TICKET_ID = "Id of the maintenance ticket";
+    private static final String OPERATORS_ONLY = "Only operators can create, list and assign tickets.";
+    private static final String NOT_ASSIGNED = "Ticket is not assigned to this technician";
+    private static final String NOT_FOUND = "Maintenance ticket not found";
     private final MaintenanceTicketService service;
 
     public MaintenanceTicketController(MaintenanceTicketService service) {
@@ -36,53 +46,87 @@ public class MaintenanceTicketController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a maintenance ticket",
-            description = "Creates an open ticket and sets its SLA deadline from its priority.")
+            description = "Operators only. Creates an open ticket and sets its SLA deadline from its priority: "
+                    + "4 h for HIGH, 24 h for MEDIUM and 72 h for LOW. Returns 404 for an unknown scooter and 409 for "
+                    + "a retired scooter.")
+    @ApiResponse(responseCode = "201", description = "Ticket created")
+    @ApiResponse(responseCode = "400", description = "The description is required.")
+    @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
+    @ApiResponse(responseCode = "404", description = "Scooter not found")
+    @ApiResponse(responseCode = "409", description = "A ticket cannot be opened for a retired scooter")
     public MaintenanceTicket create(@Valid @RequestBody CreateMaintenanceTicketRequest request) {
         return service.create(request.scooterId(), request.type(), request.description(), request.priority());
     }
 
     @GetMapping("/open")
-    @Operation(summary = "List open maintenance tickets", description = "Returns open tickets ordered by SLA deadline.")
+    @Operation(summary = "List open maintenance tickets", description = "Operators only. Returns the tickets that are "
+            + "not closed, ordered by SLA deadline.")
+    @ApiResponse(responseCode = "200", description = "Open tickets, earliest deadline first")
+    @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     public List<MaintenanceTicket> openTickets() {
         return service.openTickets();
     }
 
     @GetMapping("/technicians")
-    @Operation(summary = "List technician accounts", description = "Returns accounts whose role is TECHNICIAN.")
+    @Operation(summary = "List technician accounts", description = "Operators only. Returns the accounts whose role "
+            + "is TECHNICIAN, to pick an assignee.")
+    @ApiResponse(responseCode = "200", description = "Technician accounts")
+    @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     public List<MaintenanceTicketService.TechnicianOption> technicians() {
         return service.technicians();
     }
 
     @GetMapping("/assigned")
     @Operation(summary = "List the authenticated technician's tickets",
-            description = "Returns only this technician's non-closed tickets ordered by SLA deadline.")
+            description = "Technicians only. Returns only this technician's non-closed tickets ordered by SLA deadline.")
+    @ApiResponse(responseCode = "200", description = "The technician's tickets, earliest deadline first")
+    @ApiResponse(responseCode = "403", description = "Technician account is required")
     public List<MaintenanceTicketService.TechnicianTicket> assignedTickets(Principal principal) {
         return service.assignedTickets(UserIdentity.requireId(principal));
     }
 
     @PatchMapping("/{ticketId}/start")
     @Operation(summary = "Start work on an assigned ticket",
-            description = "Moves this technician's open ticket to IN_PROGRESS.")
-    public MaintenanceTicket startWork(@PathVariable Long ticketId, Principal principal) {
+            description = "Technicians only. Moves this technician's open ticket to IN_PROGRESS. Returns 403 for a "
+                    + "ticket assigned to someone else.")
+    @ApiResponse(responseCode = "200", description = "The ticket in progress")
+    @ApiResponse(responseCode = "403", description = NOT_ASSIGNED)
+    @ApiResponse(responseCode = "404", description = NOT_FOUND)
+    public MaintenanceTicket startWork(
+            @Parameter(description = TICKET_ID, example = "31") @PathVariable Long ticketId, Principal principal) {
         return service.startWork(ticketId, UserIdentity.requireId(principal));
     }
 
     @PostMapping("/{ticketId}/close")
     @Operation(summary = "Close an assigned maintenance ticket",
-            description = "Records the close note and time, marks late closures, restores eligible scooters, and "
-                    + "sends CLEAR_FAULT for tickets created while telemetry reported a fault.")
-    public MaintenanceTicket close(@PathVariable Long ticketId, Principal principal,
-            @Valid @RequestBody CloseMaintenanceTicketRequest request) {
+            description = "Technicians only. Records the close note and time, marks late closures, restores eligible "
+                    + "scooters, and sends CLEAR_FAULT for tickets created while telemetry reported a fault. Returns "
+                    + "403 for a ticket assigned to someone else.")
+    @ApiResponse(responseCode = "200", description = "The closed ticket")
+    @ApiResponse(responseCode = "400", description = "The close note is required and has at most 500 characters.")
+    @ApiResponse(responseCode = "403", description = NOT_ASSIGNED)
+    @ApiResponse(responseCode = "404", description = NOT_FOUND)
+    public MaintenanceTicket close(@Parameter(description = TICKET_ID, example = "31") @PathVariable Long ticketId,
+            Principal principal, @Valid @RequestBody CloseMaintenanceTicketRequest request) {
         return service.close(ticketId, UserIdentity.requireId(principal), request.note());
     }
 
     @PatchMapping("/{ticketId}/assignee")
-    @Operation(summary = "Assign an open ticket", description = "Assigns or reassigns an open ticket to a technician.")
-    public MaintenanceTicket assign(@PathVariable Long ticketId,
+    @Operation(summary = "Assign an open ticket", description = "Operators only. Assigns or reassigns an open ticket "
+            + "to a technician. Returns 404 for an unknown ticket or technician and 409 for a ticket that is not open.")
+    @ApiResponse(responseCode = "200", description = "The assigned ticket")
+    @ApiResponse(responseCode = "400", description = "The technician ID is missing or not positive.")
+    @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
+    @ApiResponse(responseCode = "404", description = NOT_FOUND)
+    @ApiResponse(responseCode = "409", description = "Only open tickets can be assigned")
+    public MaintenanceTicket assign(@Parameter(description = TICKET_ID, example = "31") @PathVariable Long ticketId,
             @Valid @RequestBody AssignMaintenanceTicketRequest request) {
         return service.assign(ticketId, request.technicianId());
     }
 
+    @Schema(description = "Scooter, type (REPAIR or BATTERY_SWAP), what is wrong and priority (HIGH, MEDIUM or LOW)",
+            example = """
+            {"scooterId": 12, "type": "REPAIR", "description": "Rear brake is loose", "priority": "HIGH"}""")
     public record CreateMaintenanceTicketRequest(
             @NotNull @Positive Long scooterId,
             @NotNull MaintenanceTicketType type,
@@ -90,9 +134,13 @@ public class MaintenanceTicketController {
             @NotNull MaintenanceTicketPriority priority) {
     }
 
+    @Schema(description = "Id of the technician account that gets the ticket", example = """
+            {"technicianId": 6}""")
     public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
     }
 
+    @Schema(description = "What was done, at most 500 characters", example = """
+            {"note": "Replaced the rear brake pads"}""")
     public record CloseMaintenanceTicketRequest(@NotBlank @Size(max = 500) String note) {
     }
 }
