@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { MaintenanceTicket } from '../../api/maintenanceTicketService'
-import { dueText, formatDeadline, isLate, PRIORITY_LABELS, STATUS_LABELS, TYPE_LABELS } from '../../utils/tickets'
+import { dueText, formatDeadline, isAtRisk, isLate, PRIORITY_LABELS, STATUS_LABELS, TYPE_LABELS } from '../../utils/tickets'
 import Card from './Card'
 import './TicketCard.css'
 
@@ -15,6 +15,7 @@ type Props = {
 
 export default function TicketCard({ ticket, scooter, hub, assignee, now, children }: Props) {
   const late = isLate(ticket.slaDeadline, now)
+  const atRisk = isAtRisk(ticket.slaDeadline, now)
   return <Card as="li" interactive className="ticket-card">
     <article aria-labelledby={`ticket-${ticket.id}-title`}>
       <header className="ticket-card-header">
@@ -30,7 +31,8 @@ export default function TicketCard({ ticket, scooter, hub, assignee, now, childr
         <div><dt>Status</dt><dd><span className={`ticket-status ticket-status--${ticket.status.toLowerCase()}`}>{STATUS_LABELS[ticket.status]}</span></dd></div>
         {assignee !== undefined && <div><dt>Technician</dt><dd>{assignee ?? 'Not assigned'}</dd></div>}
         <div><dt>SLA deadline</dt><dd>{formatDeadline(ticket.slaDeadline)}
-          <span className={late ? 'ticket-due ticket-due--late' : 'ticket-due'}>{dueText(ticket.slaDeadline, now)}</span></dd></div>
+          <span className={late ? 'ticket-due ticket-due--late' : 'ticket-due'}>{dueText(ticket.slaDeadline, now)}</span>
+          {atRisk && <span className="ticket-risk">At risk</span>}</dd></div>
       </dl>
       {children && <div className="ticket-card-actions">{children}</div>}
     </article>

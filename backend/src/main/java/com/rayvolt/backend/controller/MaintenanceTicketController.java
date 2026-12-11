@@ -42,7 +42,8 @@ public class MaintenanceTicketController {
     }
 
     @GetMapping("/open")
-    @Operation(summary = "List open maintenance tickets", description = "Returns open tickets ordered by SLA deadline.")
+    @Operation(summary = "List open maintenance tickets",
+            description = "Returns the tickets that are not closed (OPEN and IN_PROGRESS) ordered by SLA deadline.")
     public List<MaintenanceTicket> openTickets() {
         return service.openTickets();
     }

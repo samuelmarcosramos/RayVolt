@@ -9,6 +9,7 @@
 .ticket-card-facts dd { margin: 0.2rem 0 0; display: grid; gap: 0.15rem; }
 .ticket-due { color: var(--text-muted); font-size: 0.8rem; }
 .ticket-due--late { color: var(--danger); font-weight: 800; }
+.ticket-risk { justify-self: start; padding: 0.1rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); font-size: 0.75rem; font-weight: 800; }
 .ticket-priority { flex: none; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; }
 .ticket-priority--high { background: rgb(255 107 107 / 14%); color: var(--danger); }
 .ticket-priority--medium { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }
