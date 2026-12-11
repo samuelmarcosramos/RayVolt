@@ -15,8 +15,9 @@ Puppeteer drives Chrome: it logs in through the login form and clicks to the scr
 Before anything else the script reads every page path in `frontend/src/auth/access.ts` and stops with an error if a page is in none of the flows,
 so a new page cannot skip the audit.
 
-Before the audit the script logs in as the admin, creates one USER (WORKER), one OPERATOR, one TECHNICIAN and one CLIENT_MANAGER account with an end date of today,
-and adds 8 scooters to the seeded hubs when the fleet is empty, so the pages have content.
+Before the audit the script logs in as the admin and uses one fixed account per role (`lighthouse-<role>@rayvolt.test`, password = admin password + `-lighthouse`):
+USER (WORKER), OPERATOR, TECHNICIAN and CLIENT_MANAGER. An account is only created when its login fails, so runs against staging do not pile up accounts.
+It adds 8 scooters to the seeded hubs when the fleet is empty, so the pages have content.
 
 After each page loads the script checks it is on the page it asked for (not sent back to login or shown the no access message),
 and after each click it waits for the new screen (the map, the hub form) before the snapshot.
@@ -31,6 +32,10 @@ Lighthouse can't check focus order, focus traps or visible focus. Those are chec
 Job `lighthouse` in `.github/workflows/ci.yml`, on every PR and push: starts the whole system with `docker compose up --build`
 (empty database, CI-only admin), audits it with the runner's Chrome, adds the score table to the run summary and uploads
 `reports/` as the artifact `lighthouse-reports`. The deploy jobs wait for it.
+
+Job `lighthouse-staging`, on every push to `dev` after `deploy-staging`, on the VM runner: runs the same script against staging
+(`BASE_URL=http://localhost:3001`, staging admin from the VM `.env`) inside the `ghcr.io/puppeteer/puppeteer:24.43.1` image,
+because the VM has no Node or Chrome. Same minimum score, scores in the run summary, artifact `lighthouse-staging-reports`.
 
 ## Run locally (from the repository root)
 
