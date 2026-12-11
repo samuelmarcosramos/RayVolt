@@ -27,7 +27,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
         "spring.web.resources.static-locations=file:../frontend/dist/",
         "spring.datasource.url=jdbc:h2:mem:ride-journey", "rayvolt.bookings.expiry-enabled=false"})
 @UsePlaywright(RideJourneyIT.NoAnimations.class)
-@Tag("PT-15") @Tag("PT-16") @Tag("PT-17")
+@Tag("PT-15") @Tag("PT-16") @Tag("PT-17") @Tag("PT-84")
 class RideJourneyIT extends RideJourneySupport {
     @Test void bookingCountdownSurvivesRefreshAndCancellationIsFree(Page page) {
         open(page);

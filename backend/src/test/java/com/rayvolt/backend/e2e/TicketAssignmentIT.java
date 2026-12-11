@@ -25,7 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.web.resources.static-locations=file:../frontend/dist/")
 @UsePlaywright(FleetDashboardIT.NoAnimations.class)
-@Tag("PT-39")
+@Tag("PT-39") @Tag("PT-84")
 class TicketAssignmentIT {
 
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");
@@ -48,7 +48,7 @@ class TicketAssignmentIT {
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
-        jdbc.sql("DELETE FROM users WHERE email LIKE 'pt39-%@e2e.valdren.example'").update();
+        jdbc.sql("DELETE FROM users WHERE email LIKE '%@e2e.valdren.example'").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
