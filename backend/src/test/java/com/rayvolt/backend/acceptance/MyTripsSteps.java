@@ -9,6 +9,10 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import com.rayvolt.backend.model.Role;
+import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.UserAccountRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -23,6 +27,9 @@ public class MyTripsSteps {
 
     @Autowired private TripReadService service;
     @Autowired private JdbcClient jdbc;
+
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder passwords;
 
     private Long riderAId;
     private Long riderBId;
@@ -52,15 +59,9 @@ public class MyTripsSteps {
     }
 
     private Long createRider(String email, String name) {
-        Long userId = jdbc.sql("""
-                INSERT INTO users (name, email, password_hash, role, enabled)
-                VALUES (:name, :email, '$2a$10$dummyhashforacceptance000000000000000000000000000000', 'USER', true)
-                RETURNING id
-                """)
-                .param("name", name)
-                .param("email", email)
-                .query(Long.class)
-                .single();
+        UserAccount saved = users.save(
+                new UserAccount(name, email, passwords.encode("Password123!"), Role.USER, null));
+        Long userId = saved.getId();
 
         jdbc.sql("INSERT INTO trip_riders (id, category, enabled) VALUES (:id, 'WORKER', true)")
                 .param("id", userId)
