@@ -53,6 +53,7 @@ class AccessRulesTest {
     @MockitoBean TripReadService tripReads;
     @MockitoBean MaintenanceTicketService tickets;
     @MockitoBean TechMetricsService techMetrics;
+    @MockitoBean BusinessKpiService businessKpis;
 
     record Endpoint(HttpMethod method, String path, Set<Role> roles) {
         @Override public String toString() { return method + " " + path; }
@@ -93,6 +94,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/rules/categories", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/max-minutes", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/hours", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/kpis?period=7d", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),

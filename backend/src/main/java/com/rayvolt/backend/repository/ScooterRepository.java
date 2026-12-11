@@ -33,4 +33,8 @@ public interface ScooterRepository extends JpaRepository<Scooter, Long> {
             """)
     List<AvailableScooter> findAvailable(@Param("hubId") Long hubId, @Param("type") String type,
             @Param("minimumBatteryPercent") int minimumBatteryPercent);
+
+    long countByStatus(ScooterStatus status);
+
+    long countByStatusNot(ScooterStatus status);
 }
