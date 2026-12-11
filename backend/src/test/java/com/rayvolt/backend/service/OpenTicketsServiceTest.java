@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -24,13 +25,14 @@ import org.junit.jupiter.api.Test;
 
 @Tag("PT-43")
 class OpenTicketsServiceTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private static final Instant NOW = Instant.parse("2026-12-08T10:00:00Z");
     private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(
             tickets, mock(UserAccountRepository.class), mock(ScooterRepository.class), mock(HubRepository.class),
             mock(ScooterStateRepository.class), mock(BookingService.class), mock(FleetService.class),
             mock(SseService.class), mock(CommandService.class), mock(TripRepository.class), mock(PaymentGateway.class),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), new BusinessEvents(meters));
 
     @Test
     void operatorListLeavesOutOnlyClosedTickets() {

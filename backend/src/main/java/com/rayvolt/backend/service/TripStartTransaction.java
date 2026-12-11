@@ -22,11 +22,12 @@ public class TripStartTransaction {
     private final SseService sse;
     private final Clock clock;
     private final TripRulesService rules;
+    private final BusinessEvents events;
 
     public TripStartTransaction(TripRepository trips, TripRiderRepository riders, TripPolicyRepository policies,
             TripBookingRepository bookings, ScooterRepository scooters, ScooterStateRepository states,
             ScooterLifecycleService lifecycle, PaymentGateway deposits,
-            SseService sse, Clock clock, TripRulesService rules) {
+            SseService sse, Clock clock, TripRulesService rules, BusinessEvents events) {
         this.trips = trips;
         this.riders = riders;
         this.policies = policies;
@@ -38,6 +39,7 @@ public class TripStartTransaction {
         this.sse = sse;
         this.clock = clock;
         this.rules = rules;
+        this.events = events;
     }
 
     @Transactional
@@ -95,6 +97,7 @@ public class TripStartTransaction {
     public Trip confirm(Long id) {
         Trip trip = trips.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Trip not found"));
         trip.confirmUnlock();
+        events.count(BusinessEvents.Event.TRIP_STARTED);
         return trips.save(trip);
     }
 
