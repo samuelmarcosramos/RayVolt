@@ -6,12 +6,16 @@ Puppeteer drives Chrome: it logs in through the login form and clicks to the scr
 | Report | Pages and screens |
 |---|---|
 | `logged-out` | Login |
-| `rider` | Home, Find a scooter |
+| `rider` | Home, Find a scooter, Trips |
 | `operator` | Fleet dashboard, Fleet map view (click Map), Hubs, Add hub form (click Add hub) |
 | `technician` | Technician tickets |
+| `client-manager` | Rules |
 | `admin` | Metrics, Accounts |
 
-Before the audit the script logs in as the admin, creates one USER (WORKER), one OPERATOR and one TECHNICIAN account with an end date of today,
+Before anything else the script reads every page path in `frontend/src/auth/access.ts` and stops with an error if a page is in none of the flows,
+so a new page cannot skip the audit.
+
+Before the audit the script logs in as the admin, creates one USER (WORKER), one OPERATOR, one TECHNICIAN and one CLIENT_MANAGER account with an end date of today,
 and adds 8 scooters to the seeded hubs when the fleet is empty, so the pages have content.
 
 After each page loads the script checks it is on the page it asked for (not sent back to login or shown the no access message),

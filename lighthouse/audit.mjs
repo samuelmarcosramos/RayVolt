@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer';
 import { startFlow } from 'lighthouse';
 import desktopConfig from 'lighthouse/core/config/desktop-config.js';
@@ -6,6 +6,7 @@ import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 const MIN_SCORE = Number(process.env.MIN_SCORE || 90);
 const OUT = process.env.OUT_DIR || 'reports';
+const ROUTES = new URL('../frontend/src/auth/access.ts', import.meta.url);
 
 if (!Number.isFinite(MIN_SCORE) || MIN_SCORE < 0 || MIN_SCORE > 100) {
   throw new Error(`MIN_SCORE must be a number from 0 to 100, got ${process.env.MIN_SCORE}`);
@@ -120,36 +121,58 @@ const admin = { email: process.env.RAYVOLT_ADMIN_EMAIL, password: process.env.RA
 if (!admin.email || !admin.password) {
   throw new Error('RAYVOLT_ADMIN_EMAIL and RAYVOLT_ADMIN_PASSWORD must be set');
 }
-const { token } = await api('/api/auth/login', admin);
-const rider = await createAccount(token, 'USER', 'WORKER');
-const operator = await createAccount(token, 'OPERATOR', null);
-const technician = await createAccount(token, 'TECHNICIAN', null);
-await seedFleetIfEmpty((await api('/api/auth/login', operator)).token);
 
-await mkdir(OUT, { recursive: true });
-const browser = await puppeteer.launch({ args: ['--no-sandbox'] });
-const scores = [
-  ...await audit(browser, 'logged-out', null, [
+const flows = [
+  { name: 'logged-out', steps: [
     { path: '/login', name: 'Login' },
-  ]),
-  ...await audit(browser, 'rider', rider, [
+  ] },
+  { name: 'rider', role: 'USER', riderCategory: 'WORKER', steps: [
     { path: '/', name: 'Home' },
     { path: '/availability', name: 'Find a scooter' },
-  ]),
-  ...await audit(browser, 'operator', operator, [
+    { path: '/trips', name: 'Trips' },
+  ] },
+  { name: 'operator', role: 'OPERATOR', steps: [
     { path: '/fleet', name: 'Fleet dashboard' },
     { click: 'Map', ready: '.site-map-leaflet', name: 'Fleet map view' },
     { path: '/hubs', name: 'Hubs' },
     { click: 'Add hub', ready: '#hub-form-title', name: 'Add hub form' },
-  ]),
-  ...await audit(browser, 'technician', technician, [
+  ] },
+  { name: 'technician', role: 'TECHNICIAN', steps: [
     { path: '/technician/tickets', name: 'Technician tickets' },
-  ]),
-  ...await audit(browser, 'admin', admin, [
+  ] },
+  { name: 'client-manager', role: 'CLIENT_MANAGER', steps: [
+    { path: '/rules', name: 'Rules' },
+  ] },
+  { name: 'admin', account: admin, steps: [
     { path: '/metrics', name: 'Metrics' },
     { path: '/users', name: 'Accounts' },
-  ]),
+  ] },
 ];
+
+const routes = [...(await readFile(ROUTES, 'utf8')).matchAll(/path: '([^']+)'/g)].map((match) => match[1]);
+if (routes.length === 0) {
+  throw new Error(`no page paths found in ${ROUTES.pathname}`);
+}
+const audited = new Set(flows.flatMap((flow) => flow.steps.map((step) => step.path)));
+const missing = routes.filter((path) => !audited.has(path));
+if (missing.length > 0) {
+  throw new Error(`pages with no accessibility audit: ${missing.join(', ')}. Add them to the flows in audit.mjs`);
+}
+
+const { token } = await api('/api/auth/login', admin);
+for (const flow of flows) {
+  if (flow.role) {
+    flow.account = await createAccount(token, flow.role, flow.riderCategory ?? null);
+  }
+}
+await seedFleetIfEmpty((await api('/api/auth/login', flows.find((flow) => flow.role === 'OPERATOR').account)).token);
+
+await mkdir(OUT, { recursive: true });
+const browser = await puppeteer.launch({ args: ['--no-sandbox'] });
+const scores = [];
+for (const flow of flows) {
+  scores.push(...await audit(browser, flow.name, flow.account ?? null, flow.steps));
+}
 await browser.close();
 
 const failed = scores.filter((s) => s.score < MIN_SCORE);
