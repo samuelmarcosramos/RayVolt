@@ -1,0 +1,17 @@
+{
+  "com.rayvolt.backend.acceptance.OvertimeAcceptanceIT": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.repository.TripHistoryIT": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.controller.TripHistoryControllerTest": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.service.TripHistoryServiceTest": [
+    "PT-57"
+  ],
+  "com.rayvolt.backend.e2e.OvertimeJourneyIT": [
+    "PT-57"
+  ]
+}

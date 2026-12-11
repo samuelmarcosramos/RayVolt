@@ -22,7 +22,7 @@ class TripServiceReportDamageTest {
     private final MaintenanceTicketService tickets = mock(MaintenanceTicketService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, tickets, Clock.fixed(now, ZoneOffset.UTC));
+            sse, tickets, Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class));
     private final DamageReport damage = new DamageReport("Front brake does not work");
     private Trip trip;
 
