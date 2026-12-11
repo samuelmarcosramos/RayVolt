@@ -7,6 +7,7 @@ import com.rayvolt.backend.service.MaintenanceTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -111,7 +112,7 @@ public class MaintenanceTicketController {
     public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
     }
 
-    public record ConfirmDamageRequest(@NotNull @Positive BigDecimal fee) {
+    public record ConfirmDamageRequest(@NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal fee) {
     }
 
     public record CloseMaintenanceTicketRequest(@NotBlank @Size(max = 500) String note) {
