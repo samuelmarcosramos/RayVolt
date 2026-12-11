@@ -81,7 +81,7 @@ public class MyTripsSteps {
         riderBId = createRider(RIDER_B_EMAIL, "PT19 Rider B");
 
         Long scooterId = jdbc.sql(
-                "INSERT INTO scooters (code, type, status, hub_id) VALUES ('PT19-SC1', 'Standard', 'AVAILABLE', :hub) RETURNING id")
+                "INSERT INTO scooters (type, hub_id, status) VALUES ('Standard', :hub, 'AVAILABLE') RETURNING id")
                 .param("hub", mainGateHubId)
                 .query(Long.class)
                 .single();
