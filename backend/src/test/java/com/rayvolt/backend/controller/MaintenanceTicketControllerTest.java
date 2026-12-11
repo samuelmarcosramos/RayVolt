@@ -151,7 +151,7 @@ class MaintenanceTicketControllerTest {
                 new MaintenanceTicketService.TechnicianTicket(11L, 7L, "Standard", "Main Gate",
                         MaintenanceTicketType.REPAIR, MaintenanceTicketPriority.HIGH,
                         Instant.parse("2026-12-02T14:00:00Z"),
-                        MaintenanceTicketStatus.OPEN, "Brake fault", 31L)));
+                        MaintenanceTicketStatus.OPEN, "Brake fault", 31L, null, null)));
         MaintenanceTicket inProgress = new MaintenanceTicket(11L, 7L, MaintenanceTicketType.REPAIR, "Brake fault",
                 MaintenanceTicketPriority.HIGH, Instant.parse("2026-12-02T10:00:00Z"));
         inProgress.assignToTechnician(31L);

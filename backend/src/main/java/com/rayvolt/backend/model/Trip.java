@@ -1,5 +1,6 @@
 package com.rayvolt.backend.model;
 
+import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -20,6 +21,9 @@ public class Trip {
     private double startOdometerKm;
     private int maxMinutes;
     private BigDecimal overtimeRate;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "rules_id")
+    private TripRules rules;
     private Instant endedAt;
     private Instant cancelledAt;
     private String cancellationReason;
@@ -31,6 +35,8 @@ public class Trip {
     private long overtimeMinutes;
     private BigDecimal overtimeCharge;
     private BigDecimal noHubCharge;
+    private BigDecimal damageCharge;
+    @Embedded private DepositSettlement depositSettlement;
 
     protected Trip() { }
 
@@ -58,6 +64,14 @@ public class Trip {
         this.riderId = riderId;
     }
 
+    public Trip(Long riderId, Long scooterId, Instant startedAt, Long startHubId, double startOdometerKm,
+            int maxMinutes, TripRules rules) {
+        this(riderId, scooterId, startedAt, startHubId, startOdometerKm, maxMinutes, rules.getValues().overtimeRate());
+        this.rules = rules;
+    }
+
+    public TripRules getRules() { return rules; }
+
     public Long getRiderId() { return riderId; }
 
     public void requireActive() {
@@ -71,16 +85,40 @@ public class Trip {
         if (now.isBefore(startedAt) || state.getOdometerKm() < startOdometerKm) {
             throw new ConflictException("Trip time or telemetry distance is inconsistent");
         }
-        Duration extra = Duration.between(startedAt.plus(Duration.ofMinutes((long) maxMinutes + GRACE_MINUTES)), now);
+        Duration extra = Duration.between(startedAt.plus(Duration.ofMinutes((long) maxMinutes + (rules == null ? GRACE_MINUTES : rules.getValues().graceMinutes()))), now);
         overtimeMinutes = extra.isNegative() || extra.isZero() ? 0
                 : extra.toMinutes() + (extra.minusMinutes(extra.toMinutes()).isZero() ? 0 : 1);
         overtimeCharge = overtimeRate.multiply(BigDecimal.valueOf(overtimeMinutes));
-        noHubCharge = hubId == null ? NO_HUB_FEE : new BigDecimal("0.00");
+        noHubCharge = hubId == null ? (rules == null ? NO_HUB_FEE : rules.getValues().noHubFee()) : new BigDecimal("0.00");
         endedAt = now;
         endHubId = hubId;
         endLat = state.getLat();
         endLon = state.getLon();
         kmRidden = state.getOdometerKm() - startOdometerKm;
+    }
+
+    public BigDecimal maxDamageFee() {
+        return rules == null ? BigDecimal.ZERO : rules.getValues().damageFee();
+    }
+
+    public void chargeDamage(BigDecimal fee) {
+        if (endedAt == null) {
+            throw new ConflictException("Damage can only be charged on an ended trip");
+        }
+        if (damageCharge != null) {
+            throw new ConflictException("Damage has already been charged on this trip");
+        }
+        if (fee == null || fee.signum() <= 0) {
+            throw new BadRequestException("Damage fee must be more than 0");
+        }
+        if (fee.stripTrailingZeros().scale() > 2) {
+            throw new BadRequestException("Damage fee can have at most 2 decimal places");
+        }
+        BigDecimal max = maxDamageFee();
+        if (fee.compareTo(max) > 0) {
+            throw new BadRequestException("Damage fee must be at most " + max.setScale(2) + " EUR");
+        }
+        damageCharge = fee.setScale(2);
     }
 
     public void confirmUnlock() {
@@ -92,6 +130,18 @@ public class Trip {
         requireActive();
         cancelledAt = now;
         cancellationReason = reason;
+    }
+
+    public void settleDeposit(DepositSettlement settlement) {
+        if (endedAt == null) throw new IllegalStateException("A deposit is settled only after the trip ends");
+        depositSettlement = settlement;
+    }
+
+    public DepositSettlement getDepositSettlement() { return depositSettlement; }
+    public BigDecimal getTotalCharge() {
+        if (endedAt == null) return BigDecimal.ZERO;
+        BigDecimal total = overtimeCharge.add(noHubCharge);
+        return damageCharge == null ? total : total.add(damageCharge);
     }
 
     public Instant getCancelledAt() { return cancelledAt; }
@@ -109,4 +159,5 @@ public class Trip {
     public long getOvertimeMinutes() { return overtimeMinutes; }
     public BigDecimal getOvertimeCharge() { return overtimeCharge; }
     public BigDecimal getNoHubCharge() { return noHubCharge; }
+    public BigDecimal getDamageCharge() { return damageCharge; }
 }

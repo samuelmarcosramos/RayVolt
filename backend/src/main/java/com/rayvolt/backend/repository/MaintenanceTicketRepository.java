@@ -19,7 +19,7 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
 
     boolean existsByScooterIdAndStatusNot(Long scooterId, MaintenanceTicketStatus status);
 
-    List<MaintenanceTicket> findByStatusOrderBySlaDeadlineAsc(MaintenanceTicketStatus status);
+    List<MaintenanceTicket> findByStatusNotOrderBySlaDeadlineAsc(MaintenanceTicketStatus status);
 
     List<MaintenanceTicket> findByAssignedTechnicianIdAndStatusNotOrderBySlaDeadlineAsc(
             Long assignedTechnicianId, MaintenanceTicketStatus status);

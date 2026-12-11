@@ -2,6 +2,7 @@ import { authFetch } from './http'
 
 export type MaintenanceTicketType = 'REPAIR' | 'BATTERY_SWAP'
 export type MaintenanceTicketPriority = 'HIGH' | 'MEDIUM' | 'LOW'
+export type DamageStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED'
 
 export type CreateMaintenanceTicketRequest = {
   scooterId: number
@@ -24,6 +25,8 @@ export type MaintenanceTicket = {
   closeNote: string | null
   closedAt: string | null
   closedLate: boolean
+  tripId: number | null
+  damageStatus: DamageStatus | null
 }
 
 export type TechnicianOption = {
@@ -34,6 +37,7 @@ export type TechnicianOption = {
 export type TechnicianTicket = MaintenanceTicket & {
   scooterType: string
   hubName: string
+  maxDamageFee: number | null
 }
 
 async function responseError(response: Response, action: string): Promise<Error> {
@@ -120,6 +124,26 @@ export async function closeMaintenanceTicket(ticketId: number, note: string): Pr
   })
   if (!response.ok) {
     throw await responseError(response, 'close maintenance ticket')
+  }
+  return response.json() as Promise<MaintenanceTicket>
+}
+
+export async function confirmDamage(ticketId: number, fee: number): Promise<MaintenanceTicket> {
+  const response = await authFetch(`/api/maintenance-tickets/${ticketId}/damage/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fee }),
+  })
+  if (!response.ok) {
+    throw await responseError(response, 'confirm the damage')
+  }
+  return response.json() as Promise<MaintenanceTicket>
+}
+
+export async function rejectDamage(ticketId: number): Promise<MaintenanceTicket> {
+  const response = await authFetch(`/api/maintenance-tickets/${ticketId}/damage/reject`, { method: 'POST' })
+  if (!response.ok) {
+    throw await responseError(response, 'reject the damage')
   }
   return response.json() as Promise<MaintenanceTicket>
 }
