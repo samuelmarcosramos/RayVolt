@@ -32,7 +32,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info().title("RayVolt API").version("v1").description("REST API of the RayVolt e-scooter "
                         + "service. Log in with POST /api/auth/login and send the token as \"Authorization: Bearer "
-                        + "<token>\". Errors use RFC 9457 problem details (application/problem+json)."))
+                        + "TOKEN\" (or use Authorize). Errors use RFC 9457 problem details (application/problem+json)."))
                 .servers(List.of(new Server().url("/")))
                 .tags(List.of(
                         tag("auth", "Log in and read the logged-in account"),
@@ -47,8 +47,7 @@ public class OpenApiConfig {
                         tag("health", "Liveness check")))
                 .components(new Components()
                         .addSecuritySchemes("bearer",
-                                new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))
-                        .addSchemas(PROBLEM_SCHEMA, problemSchema()));
+                                new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
     }
 
     /**
@@ -58,7 +57,10 @@ public class OpenApiConfig {
      */
     @Bean
     public OpenApiCustomizer problemResponses() {
-        return openApi -> openApi.getPaths().forEach((path, item) -> item.readOperations().forEach(operation -> {
+        return openApi -> {
+            // Added here, not in rayVoltOpenApi: springdoc drops schemas that nothing references before customizers run.
+            openApi.getComponents().addSchemas(PROBLEM_SCHEMA, problemSchema());
+            openApi.getPaths().forEach((path, item) -> item.readOperations().forEach(operation -> {
             operation.getResponses().forEach((code, response) -> {
                 if ("204".equals(code)) response.setContent(null);
                 if (code.startsWith("2")) return;
@@ -68,7 +70,8 @@ public class OpenApiConfig {
             });
             RequestBody body = operation.getRequestBody();
             if (body != null && body.getDescription() == null) body.setDescription(schemaDescription(openApi, body));
-        }));
+            }));
+        };
     }
 
     private static Tag tag(String name, String description) {
