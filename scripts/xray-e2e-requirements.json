@@ -1,0 +1,6 @@
+{
+  "*ScooterAvailabilityIT*": ["PT-84"],
+  "*RideJourneyIT*": ["PT-84"],
+  "*FleetDashboardIT*": ["PT-84"],
+  "*TicketAssignmentIT*": ["PT-84"]
+}
