@@ -1,10 +1,12 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.config.ImportApiSecurity;
+import com.rayvolt.backend.dto.TripChargeDto;
+import com.rayvolt.backend.dto.TripHistoryResponse;
 import com.rayvolt.backend.service.TripReadService;
-import com.rayvolt.backend.model.Trip;
 import java.time.Instant;
 import java.math.BigDecimal;
+import java.util.List;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -23,20 +25,24 @@ class TripHistoryControllerTest {
     @MockitoBean TripReadService service;
 
     @Test @Tag("PT-57")
-    void historyUsesPrincipalAndReturnsSavedOvertime() throws Exception {
-        Trip trip = new Trip(1L, 7L, Instant.EPOCH, 2L, 0, 30, new BigDecimal("0.50"));
-        trip.end(Instant.EPOCH.plusSeconds(2161), new com.rayvolt.backend.model.ScooterState(
-                new com.rayvolt.backend.model.TelemetryReading(7L, Instant.EPOCH, 90, true, 0, 2L,
-                        40, -8, com.rayvolt.backend.model.PositionStatus.AT_HUB, false), Instant.EPOCH), 2L);
-        when(service.history(1L, 0)).thenReturn(new TripReadService.History(java.util.List.of(trip), false));
+    @Tag("PT-19")
+    void historyUsesPrincipalAndReturnsItemizedTrips() throws Exception {
+        TripHistoryResponse trip = new TripHistoryResponse(
+                3L, 7L, Instant.EPOCH, Instant.EPOCH.plusSeconds(2161), 2L, "North Gate", 2L, "North Gate",
+                36L, 12.5, new BigDecimal("1.00"),
+                List.of(new TripChargeDto("overtime", new BigDecimal("1.00"), "2 min overtime")));
+        when(service.history(1L, 0)).thenReturn(new TripReadService.History(List.of(trip), false));
         mvc.perform(get("/api/trips").with(rider("1"))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.trips[0].overtimeMinutes").value(2))
-                .andExpect(jsonPath("$.trips[0].overtimeCharge").value(1.00))
+                .andExpect(jsonPath("$.trips[0].startHubName").value("North Gate"))
+                .andExpect(jsonPath("$.trips[0].durationMinutes").value(36))
+                .andExpect(jsonPath("$.trips[0].kmRidden").value(12.5))
+                .andExpect(jsonPath("$.trips[0].charges[0].reason").value("overtime"))
+                .andExpect(jsonPath("$.trips[0].charges[0].amount").value(1.00))
                 .andExpect(jsonPath("$.hasNext").value(false));
         mvc.perform(get("/api/trips?page=bad").with(rider("1"))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/trips")).andExpect(status().isUnauthorized());
     }
-    @Test @Tag("PT-57")
+    @Test @Tag("PT-57") @Tag("PT-19")
     void negativeHistoryPageReturns400() throws Exception {
         when(service.history(1L, -1)).thenThrow(new com.rayvolt.backend.errors.BadRequestException("Page must be zero or greater"));
         mvc.perform(get("/api/trips?page=-1").with(rider("1"))).andExpect(status().isBadRequest());

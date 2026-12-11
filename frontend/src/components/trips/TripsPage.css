@@ -1,7 +1,126 @@
-.trips-page { max-width: 70rem; margin: auto; }
-.trips-page > p { color: var(--text-muted); }
-.trips-table { overflow-x: auto; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); }
-.trips-table table { width: 100%; border-collapse: collapse; }
-.trips-table caption { padding: 1rem; text-align: left; font-weight: 700; }
-.trips-table th, .trips-table td { padding: 1rem; text-align: left; border-top: 1px solid var(--border); white-space: nowrap; }
-.trips-page nav { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+.trips-page {
+  max-width: 70rem;
+  margin: auto;
+}
+
+.trips-header p,
+.trips-date,
+.trip-metrics dt,
+.charge-detail,
+.no-charges {
+  color: var(--text-muted);
+}
+
+.trips-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.trip-card,
+.trips-empty,
+.trips-state,
+.trips-error {
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.trips-empty,
+.trips-state {
+  text-align: center;
+}
+
+.trips-error {
+  color: var(--danger);
+}
+
+.trip-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.trip-date {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.trip-route {
+  margin: 0.25rem 0;
+  font-size: 1.1rem;
+}
+
+.trip-total,
+.charge-amount {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trip-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.trip-metrics dt {
+  font-size: 0.85rem;
+}
+
+.trip-metrics dd {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+}
+
+.trip-charges h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.no-charges {
+  margin: 0;
+}
+
+.charges-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.charge-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.charge-detail {
+  font-size: 0.85rem;
+}
+
+.charge-amount {
+  margin-left: auto;
+}
+
+.trips-pagination {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .trip-card-top {
+    flex-direction: column;
+  }
+
+  .trip-metrics {
+    grid-template-columns: 1fr;
+  }
+}
