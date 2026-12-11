@@ -75,10 +75,11 @@ export function setup() {
     fail('RAYVOLT_ADMIN_EMAIL and RAYVOLT_ADMIN_PASSWORD must be set');
   }
   const admin = login(email, password);
+  const accountPassword = `${password}-k6-load`;
   return {
     admin,
-    operator: fixedAccount(admin, password, 'OPERATOR', null),
-    rider: fixedAccount(admin, password, 'USER', 'WORKER'),
+    operator: fixedAccount(admin, accountPassword, 'OPERATOR', null),
+    rider: fixedAccount(admin, accountPassword, 'USER', 'WORKER'),
   };
 }
 
