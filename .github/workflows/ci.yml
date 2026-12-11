@@ -347,8 +347,8 @@ jobs:
             docker manifest inspect "ghcr.io/samuelmarcosramos/rayvolt-$service:$IMAGE_TAG" > /dev/null \
               || { echo "::error::No $service image for this code. Production only takes code that was pushed to dev and deployed to staging."; exit 1; }
           done
-          docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" pull
-          docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" up -d --remove-orphans
+          docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml -f compose.prod.yaml --env-file "$HOME/rayvolt/production/.env" pull
+          docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml -f compose.prod.yaml --env-file "$HOME/rayvolt/production/.env" up -d --remove-orphans
       - name: Smoke test production
         run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3000/api/docs/openapi
       - name: Log out and remove old images

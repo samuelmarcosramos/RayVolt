@@ -6,3 +6,6 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["backend:8081"]
+
+scrape_config_files:
+  - /etc/prometheus/scrape.d/*.yml
