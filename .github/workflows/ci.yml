@@ -167,6 +167,8 @@ jobs:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
           XRAY_PROJECT_KEY: PT
+          # Links every Test Execution to the Test Plan shown on the RayVolt Quality dashboard.
+          XRAY_TEST_PLAN_KEY: PT-1564
         run: python scripts/xray_upload.py reports/xray.xml
 
   deploy-staging:

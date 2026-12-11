@@ -115,7 +115,7 @@ public class MaintenanceTicketService {
 
     @Transactional(readOnly = true)
     public List<MaintenanceTicket> openTickets() {
-        return tickets.findByStatusOrderBySlaDeadlineAsc(MaintenanceTicketStatus.OPEN);
+        return tickets.findByStatusNotOrderBySlaDeadlineAsc(MaintenanceTicketStatus.CLOSED);
     }
 
     @Transactional(readOnly = true)
