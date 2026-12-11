@@ -57,6 +57,15 @@ class ApiDocsCoverageTest {
     }
 
     @Test
+    void everySchemaReferenceResolves() throws Exception {
+        String body = new ObjectMapper().writeValueAsString(doc);
+        Set<String> schemas = map(map(doc.get("components")).get("schemas")).keySet();
+        List<String> missing = java.util.regex.Pattern.compile("#/components/schemas/([A-Za-z0-9_.]+)").matcher(body)
+                .results().map(match -> match.group(1)).distinct().filter(name -> !schemas.contains(name)).toList();
+        assertThat(missing).isEmpty();
+    }
+
+    @Test
     void everyEndpointHasASummaryADescriptionAndOneAreaTag() {
         List<String> found = gaps((name, op) -> {
             if (blank(op.get("summary"))) gaps.add(name + ": no summary");
