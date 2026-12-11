@@ -4,7 +4,15 @@ services:
   broker:
     ports: !reset []
   backend:
+    build: !reset null
+    image: ghcr.io/samuelmarcosramos/rayvolt-backend:${IMAGE_TAG:?set by the deploy job}
     ports: !reset []
+  simulator:
+    build: !reset null
+    image: ghcr.io/samuelmarcosramos/rayvolt-simulator:${IMAGE_TAG:?set by the deploy job}
+  frontend:
+    build: !reset null
+    image: ghcr.io/samuelmarcosramos/rayvolt-frontend:${IMAGE_TAG:?set by the deploy job}
   grafana:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set it in the VM .env}
