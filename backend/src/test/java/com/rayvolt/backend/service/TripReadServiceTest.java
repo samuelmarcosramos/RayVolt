@@ -37,4 +37,5 @@ class TripReadServiceTest {
         assertThat(service.get(3L, 1L).getRiderId()).isEqualTo(1L);
         assertThatThrownBy(() -> service.current(99L)).isInstanceOf(ForbiddenException.class);
     }
+
 }

@@ -1,9 +1,12 @@
 import type { Role } from './authService'
 import { authFetch } from './http'
 
-export type Account = { id: number; name: string; email: string; role: Role; endDate: string | null }
-
 export type RiderCategory = 'WORKER' | 'SECURITY_GUARD' | 'CONTRACTOR' | 'VISITOR'
+
+export type Account = {
+  id: number; name: string; email: string; role: Role; endDate: string | null
+  riderCategory: RiderCategory | null; paysDeposit: boolean
+}
 
 export type NewAccount = {
   name: string; email: string; password: string; role: Role; endDate: string | null
@@ -13,8 +16,13 @@ export type NewAccount = {
 export const RIDER_CATEGORY_LABELS: Record<RiderCategory, string> = {
   WORKER: 'Worker',
   SECURITY_GUARD: 'Security guard',
-  CONTRACTOR: 'Contractor (needs an end date)',
-  VISITOR: 'Visitor (needs an end date)',
+  CONTRACTOR: 'Contractor',
+  VISITOR: 'Visitor',
+}
+
+/** Contractors and visitors pay a deposit, so their access must end on a set date. */
+export function needsEndDate(category: RiderCategory | null): boolean {
+  return category === 'CONTRACTOR' || category === 'VISITOR'
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

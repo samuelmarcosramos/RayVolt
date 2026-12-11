@@ -7,10 +7,13 @@ const ALL: Role[] = ['USER', 'OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER', 'ADMIN'
 /** Which role sees which page. Matches the backend rules in SecurityConfig.accessRules. */
 export const PAGES: Page[] = [
   { path: '/', label: 'Home', roles: ALL },
+  { path: '/trips', label: 'Trips', roles: ['USER'] },
   { path: '/availability', label: 'Find a scooter', roles: ['USER'] },
   { path: '/fleet', label: 'Fleet', roles: ['OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER'] },
+  { path: '/technician/tickets', label: 'Technician tickets', roles: ['TECHNICIAN'] },
   { path: '/hubs', label: 'Hubs', roles: ['OPERATOR'] },
   { path: '/metrics', label: 'Metrics', roles: ['ADMIN'] },
+  { path: '/rules', label: 'Rules', roles: ['CLIENT_MANAGER'] },
   { path: '/users', label: 'Accounts', roles: ['ADMIN'] },
 ]
 
@@ -25,7 +28,7 @@ export function rolesFor(path: string): Role[] {
 const HOME_BY_ROLE: Record<Role, string> = {
   USER: '/availability',
   OPERATOR: '/fleet',
-  TECHNICIAN: '/fleet',
+  TECHNICIAN: '/technician/tickets',
   CLIENT_MANAGER: '/fleet',
   ADMIN: '/users',
 }

@@ -11,10 +11,10 @@ import java.security.Principal;
 @RequestMapping("/api/trips")
 public class RideTermsController {
     private final RiderPolicyService policies;
-    private final PaymentGateway payments;
-    public RideTermsController(RiderPolicyService policies, PaymentGateway payments) {
+    private final TripRulesService rules;
+    public RideTermsController(RiderPolicyService policies, TripRulesService rules) {
         this.policies = policies;
-        this.payments = payments;
+        this.rules = rules;
     }
 
     @GetMapping("/terms")
@@ -22,10 +22,11 @@ public class RideTermsController {
             + "and charge terms for confirmation before starting. Values come from the same policy and payment "
             + "gateway used at start; the client cannot supply them. Returns 401 or 403 for missing access.")
     public RideTerms terms(Principal principal) {
-        TripPolicy policy = policies.forRider(RiderIdentity.requireId(principal));
-        boolean required = policy.getCategory().requiresDeposit();
-        return new RideTerms(required, required ? payments.depositAmount() : BigDecimal.ZERO,
-                policy.getMaxMinutes(), Trip.GRACE_MINUTES, policy.getOvertimeRate(), Trip.NO_HUB_FEE);
+        TripPolicy policy = policies.forRider(UserIdentity.requireId(principal));
+        RuleValues values = rules.current().getValues();
+        boolean required = policy.getCategory().requiresDeposit() && values.depositAmount().signum() > 0;
+        return new RideTerms(required, required ? values.depositAmount() : BigDecimal.ZERO,
+                policy.getMaxMinutes(), values.graceMinutes(), values.overtimeRate(), values.noHubFee());
     }
 
     public record RideTerms(boolean depositRequired, BigDecimal depositAmount, int maxMinutes,

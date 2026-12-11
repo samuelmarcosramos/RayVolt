@@ -1,0 +1,8 @@
+{
+  "com.rayvolt.backend.acceptance.ReportDamageAcceptanceIT": ["PT-37"],
+  "com.rayvolt.backend.controller.TripReportDamageControllerTest": ["PT-37"],
+  "com.rayvolt.backend.e2e.ReportDamageJourneyIT": ["PT-37"],
+  "com.rayvolt.backend.model.DamageReportTest": ["PT-37"],
+  "com.rayvolt.backend.service.ReportDamageRollbackIT": ["PT-37"],
+  "com.rayvolt.backend.service.TripServiceReportDamageTest": ["PT-37"]
+}

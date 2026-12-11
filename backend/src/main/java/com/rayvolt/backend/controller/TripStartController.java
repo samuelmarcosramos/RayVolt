@@ -26,7 +26,7 @@ public class TripStartController {
             + "Returns 401 without authentication, 403 for account or policy restrictions, 404 for an "
             + "unknown scooter and 409 for unavailable scooters, low battery or a failed deposit.")
     public Trip start(Principal principal, @Valid @RequestBody StartRequest request) {
-        return service.start(RiderIdentity.requireId(principal), request.scooterId());
+        return service.start(UserIdentity.requireId(principal), request.scooterId());
     }
 
     public record StartRequest(@NotNull @Positive Long scooterId) { }

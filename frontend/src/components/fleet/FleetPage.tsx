@@ -1,13 +1,23 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { getHubs, type Hub } from '../../api/hubService'
+import { useAuth } from '../../auth/useAuth'
 import {
+  assignMaintenanceTicket,
   createMaintenanceTicket,
+  getOpenMaintenanceTickets,
+  getTechnicians,
+  type MaintenanceTicket,
   type MaintenanceTicketPriority,
   type MaintenanceTicketType,
+  type TechnicianOption,
 } from '../../api/maintenanceTicketService'
 import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
+import ActionButton from '../reusable/ActionButton'
+import Card from '../reusable/Card'
+import Select from '../reusable/Select'
 import SiteMap, { type MapHub, type MapScooter } from '../reusable/SiteMap'
 import StatCard from '../reusable/StatCard'
+import TicketCard from '../reusable/TicketCard'
 import HubCards from './HubCards'
 import {
   batteryColor,
@@ -21,6 +31,8 @@ import {
   upsert,
   where,
 } from '../../utils/fleet'
+import { formProblem } from '../../utils/formCheck'
+import { isLate } from '../../utils/tickets'
 import './Fleet.css'
 
 type Connection = 'connecting' | 'live' | 'reconnecting'
@@ -29,7 +41,9 @@ type Filter = 'ALL' | ScooterStatus
 
 const FILTERS: Filter[] = ['ALL', 'AVAILABLE', 'IN_USE', 'RESERVED', 'MAINTENANCE']
 
-type View = 'dashboard' | 'map'
+type View = 'dashboard' | 'map' | 'tickets'
+
+const VIEW_LABELS: Record<View, string> = { dashboard: 'Dashboard', map: 'Map', tickets: 'Tickets' }
 
 function isAway(scooter: ScooterLive): boolean {
   return scooter.positionStatus === 'MOVING' || scooter.positionStatus === 'OUTSIDE_HUB'
@@ -53,6 +67,8 @@ function scooterDot(scooter: ScooterLive): MapScooter[] {
 }
 
 function FleetPage() {
+  const { user } = useAuth()
+  const isOperator = user?.role === 'OPERATOR'
   const [scooters, setScooters] = useState<ScooterLive[]>([])
   const [loadError, setLoadError] = useState(false)
   const [connection, setConnection] = useState<Connection>('connecting')
@@ -68,6 +84,12 @@ function FleetPage() {
   const [ticketSubmitting, setTicketSubmitting] = useState(false)
   const [ticketError, setTicketError] = useState<string | null>(null)
   const [ticketSuccess, setTicketSuccess] = useState<string | null>(null)
+  const [openTickets, setOpenTickets] = useState<MaintenanceTicket[]>([])
+  const [technicians, setTechnicians] = useState<TechnicianOption[]>([])
+  const [ticketAssignees, setTicketAssignees] = useState<Record<number, string>>({})
+  const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(null)
+  const [assignmentError, setAssignmentError] = useState<string | null>(null)
+  const [assigningTicketId, setAssigningTicketId] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -95,6 +117,31 @@ function FleetPage() {
       unsubscribe()
     }
   }, [])
+
+  useEffect(() => {
+    if (!isOperator) return
+    const controller = new AbortController()
+    Promise.all([
+      getOpenMaintenanceTickets(controller.signal),
+      getTechnicians(controller.signal),
+    ])
+      .then(([tickets, availableTechnicians]) => {
+        setOpenTickets(tickets)
+        setTechnicians(availableTechnicians)
+        setTicketAssignees(
+          Object.fromEntries(
+            tickets.map((ticket) => [ticket.id, ticket.assignedTechnicianId?.toString() ?? '']),
+          ),
+        )
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setAssignmentLoadError(
+          error instanceof Error ? error.message : 'Could not load ticket assignments.',
+        )
+      })
+    return () => controller.abort()
+  }, [isOperator])
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -131,11 +178,17 @@ function FleetPage() {
   )
   const mapScooters = useMemo(() => scooters.flatMap(scooterDot), [scooters])
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
+  const lateTickets = openTickets.filter((ticket) => isLate(ticket.slaDeadline, now)).length
 
   async function submitMaintenanceTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setTicketError(null)
     setTicketSuccess(null)
+    const problem = ticketScooterId ? formProblem(event.currentTarget) : 'Choose the scooter.'
+    if (problem) {
+      setTicketError(problem)
+      return
+    }
     setTicketSubmitting(true)
     try {
       const ticket = await createMaintenanceTicket({
@@ -144,12 +197,34 @@ function FleetPage() {
         description: ticketDescription,
         priority: ticketPriority,
       })
+      setOpenTickets((current) =>
+        [...current, ticket].sort(
+          (first, second) => Date.parse(first.slaDeadline) - Date.parse(second.slaDeadline),
+        ),
+      )
+      setTicketAssignees((current) => ({ ...current, [ticket.id]: '' }))
       setTicketDescription('')
       setTicketSuccess(`Ticket #${ticket.id} created.`)
     } catch (error: unknown) {
       setTicketError(error instanceof Error ? error.message : 'Could not create the maintenance ticket.')
     } finally {
       setTicketSubmitting(false)
+    }
+  }
+
+  async function assignTicket(event: FormEvent<HTMLFormElement>, ticketId: number) {
+    event.preventDefault()
+    const technicianId = Number(ticketAssignees[ticketId])
+    if (!Number.isSafeInteger(technicianId) || technicianId <= 0) return
+    setAssignmentError(null)
+    setAssigningTicketId(ticketId)
+    try {
+      const updated = await assignMaintenanceTicket(ticketId, technicianId)
+      setOpenTickets((current) => current.map((ticket) => (ticket.id === updated.id ? updated : ticket)))
+    } catch (error: unknown) {
+      setAssignmentError(error instanceof Error ? error.message : 'Could not assign the ticket.')
+    } finally {
+      setAssigningTicketId(null)
     }
   }
 
@@ -163,7 +238,7 @@ function FleetPage() {
           </span>
         )}
         <div className="filters view-switch" role="group" aria-label="Fleet view">
-          {(['dashboard', 'map'] as View[]).map((option) => (
+          {(isOperator ? ['dashboard', 'map', 'tickets'] as View[] : ['dashboard', 'map'] as View[]).map((option) => (
             <button
               key={option}
               type="button"
@@ -171,7 +246,7 @@ function FleetPage() {
               aria-pressed={view === option}
               onClick={() => setView(option)}
             >
-              {option === 'dashboard' ? 'Dashboard' : 'Map'}
+              {VIEW_LABELS[option]}
             </button>
           ))}
         </div>
@@ -183,71 +258,122 @@ function FleetPage() {
         </p>
       )}
 
-      <section className="maintenance-ticket-panel" aria-labelledby="maintenance-ticket-title">
-        <h2 id="maintenance-ticket-title">Create maintenance ticket</h2>
-        <form className="maintenance-ticket-form" onSubmit={submitMaintenanceTicket}>
-          <label>
-            Scooter
-            <select
-              required
-              value={ticketScooterId}
-              onChange={(event) => setTicketScooterId(event.target.value)}
-            >
-              <option value="">Select a scooter</option>
-              {scooters.map((scooter) => (
-                <option key={scooter.scooterId} value={scooter.scooterId}>
-                  #{scooter.scooterId} · {scooter.type} · {STATUS_LABELS[scooter.status]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Ticket type
-            <select
-              value={ticketType}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === 'REPAIR' || value === 'BATTERY_SWAP') setTicketType(value)
-              }}
-            >
-              <option value="REPAIR">Repair</option>
-              <option value="BATTERY_SWAP">Battery swap</option>
-            </select>
-          </label>
-          <label>
-            Priority
-            <select
-              value={ticketPriority}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === 'HIGH' || value === 'MEDIUM' || value === 'LOW') setTicketPriority(value)
-              }}
-            >
-              <option value="HIGH">High · 4 hours</option>
-              <option value="MEDIUM">Medium · 24 hours</option>
-              <option value="LOW">Low · 72 hours</option>
-            </select>
-          </label>
-          <label className="maintenance-ticket-description">
-            Description
-            <textarea
-              required
-              value={ticketDescription}
-              onChange={(event) => setTicketDescription(event.target.value)}
-              rows={3}
-            />
-          </label>
-          <button type="submit" className="filter" disabled={ticketSubmitting || scooters.length === 0}>
-            {ticketSubmitting ? 'Creating…' : 'Create ticket'}
-          </button>
-        </form>
-        {ticketError && <p className="error-message" role="alert">{ticketError}</p>}
-        {ticketSuccess && <p role="status">{ticketSuccess}</p>}
-      </section>
+      {isOperator && view === 'tickets' && (
+        <div className="tickets-view">
+          <Card as="section" className="maintenance-ticket-panel">
+            <h2 id="maintenance-ticket-title">Create maintenance ticket</h2>
+            <form className="maintenance-ticket-form" onSubmit={submitMaintenanceTicket} noValidate>
+              <label>
+                Scooter
+                <Select
+                  label="Scooter"
+                  placeholder="Select a scooter"
+                  value={ticketScooterId}
+                  onChange={setTicketScooterId}
+                  options={scooters.map((scooter) => ({
+                    value: String(scooter.scooterId),
+                    label: `#${scooter.scooterId} · ${scooter.type} · ${STATUS_LABELS[scooter.status]}`,
+                  }))}
+                />
+              </label>
+              <label>
+                Ticket type
+                <Select
+                  label="Ticket type"
+                  value={ticketType}
+                  onChange={(value) => {
+                    if (value === 'REPAIR' || value === 'BATTERY_SWAP') setTicketType(value)
+                  }}
+                  options={[
+                    { value: 'REPAIR', label: 'Repair' },
+                    { value: 'BATTERY_SWAP', label: 'Battery swap' },
+                  ]}
+                />
+              </label>
+              <label>
+                Priority
+                <Select
+                  label="Priority"
+                  value={ticketPriority}
+                  onChange={(value) => {
+                    if (value === 'HIGH' || value === 'MEDIUM' || value === 'LOW') setTicketPriority(value)
+                  }}
+                  options={[
+                    { value: 'HIGH', label: 'High · 4 hours' },
+                    { value: 'MEDIUM', label: 'Medium · 24 hours' },
+                    { value: 'LOW', label: 'Low · 72 hours' },
+                  ]}
+                />
+              </label>
+              <label className="maintenance-ticket-description">
+                Description
+                <textarea
+                  required
+                  value={ticketDescription}
+                  onChange={(event) => setTicketDescription(event.target.value)}
+                  rows={3}
+                />
+              </label>
+              <ActionButton type="submit" emphasis="primary" pending={ticketSubmitting} disabled={scooters.length === 0}>
+                {ticketSubmitting ? 'Creating…' : 'Create ticket'}
+              </ActionButton>
+            </form>
+            {ticketError && <p className="error-message" role="alert">{ticketError}</p>}
+            {ticketSuccess && <p className="success-message" role="status">{ticketSuccess}</p>}
+          </Card>
 
-      {!loadError && scooters.length === 0 && <p className="empty">No scooters yet.</p>}
+          <section aria-labelledby="open-tickets-title">
+            <h2 id="open-tickets-title" className="tickets-heading">
+              Open tickets <span className="filter-count">{openTickets.length}</span>
+            </h2>
+            <dl className="summary">
+              <StatCard label="Late" value={lateTickets} />
+            </dl>
+            {assignmentLoadError && <p className="error-message" role="alert">{assignmentLoadError}</p>}
+            {assignmentError && <p className="error-message" role="alert">{assignmentError}</p>}
+            {!assignmentLoadError && technicians.length === 0 && (
+              <p className="empty">No technician accounts are available.</p>
+            )}
+            {!assignmentLoadError && openTickets.length === 0 && <p className="empty">No open tickets.</p>}
+            <ul className="ticket-list">
+              {openTickets.map((ticket) => {
+                const scooter = scooters.find((item) => item.scooterId === ticket.scooterId)
+                const assigned = technicians.find((technician) => technician.id === ticket.assignedTechnicianId)
+                return (
+                  <TicketCard key={ticket.id} ticket={ticket} now={now}
+                    scooter={scooter ? `#${scooter.scooterId} · ${scooter.type}` : `#${ticket.scooterId}`}
+                    hub={scooter?.hubName ?? null} assignee={assigned?.displayName ?? null}>
+                    {ticket.status === 'OPEN' && (
+                      <form className="ticket-assign" onSubmit={(event) => assignTicket(event, ticket.id)}>
+                        <Select
+                          label={`Technician for ticket #${ticket.id}`}
+                          placeholder="Choose a technician"
+                          value={ticketAssignees[ticket.id] ?? ''}
+                          onChange={(value) => setTicketAssignees((current) => ({ ...current, [ticket.id]: value }))}
+                          options={technicians.map((technician) => ({
+                            value: String(technician.id),
+                            label: technician.displayName,
+                          }))}
+                          disabled={technicians.length === 0}
+                        />
+                        <ActionButton type="submit" emphasis="primary" aria-label={`Assign ticket #${ticket.id}`}
+                          pending={assigningTicketId === ticket.id}
+                          disabled={technicians.length === 0 || !ticketAssignees[ticket.id]}>
+                          {assigningTicketId === ticket.id ? 'Saving…' : assigned ? 'Reassign' : 'Assign'}
+                        </ActionButton>
+                      </form>
+                    )}
+                  </TicketCard>
+                )
+              })}
+            </ul>
+          </section>
+        </div>
+      )}
 
-      {(scooters.length > 0 || view === 'map') && (
+      {view !== 'tickets' && !loadError && scooters.length === 0 && <p className="empty">No scooters yet.</p>}
+
+      {view !== 'tickets' && (scooters.length > 0 || view === 'map') && (
         <>
           <dl className="summary">
             <StatCard label="Scooters" value={summary.total} />

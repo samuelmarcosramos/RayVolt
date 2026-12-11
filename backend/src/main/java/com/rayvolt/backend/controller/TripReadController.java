@@ -13,11 +13,19 @@ public class TripReadController {
     private final TripReadService service;
     public TripReadController(TripReadService service) { this.service = service; }
 
+    @GetMapping
+    @Operation(summary = "Read the authenticated rider's completed trips",
+            description = "Newest first, 20 per page (zero-based). Includes saved overtime minutes and charges. "
+                    + "Returns 400 for a negative page, 401 without login and 403 for non-riders.")
+    public TripReadService.History history(@RequestParam(defaultValue = "0") int page, Principal principal) {
+        return service.history(UserIdentity.requireId(principal), page);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Read the rider's trip outcome", description = "Returns only the authenticated rider's own trip, "
             + "including its saved summary after an uncertain end response. Returns 401, 403 or 404 as appropriate.")
     public Trip get(@PathVariable Long id, Principal principal) {
-        return service.get(id, RiderIdentity.requireId(principal));
+        return service.get(id, UserIdentity.requireId(principal));
     }
 
     @GetMapping("/current")
@@ -25,7 +33,7 @@ public class TripReadController {
             + "A pending unlock can also be confirmed by unlocked telemetry from the current attempt. "
             + "Login through Users/PT-9 must provide the rider's principal ID.")
     public ResponseEntity<Trip> current(Principal principal) {
-        return service.current(RiderIdentity.requireId(principal))
+        return service.current(UserIdentity.requireId(principal))
                 .map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 }

@@ -1,7 +1,6 @@
 package com.rayvolt.backend.service;
 
 import com.rayvolt.backend.model.DepositHold;
-import com.rayvolt.backend.service.DepositService;
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
@@ -22,11 +21,12 @@ public class TripStartTransaction {
     private final PaymentGateway deposits;
     private final SseService sse;
     private final Clock clock;
+    private final TripRulesService rules;
 
     public TripStartTransaction(TripRepository trips, TripRiderRepository riders, TripPolicyRepository policies,
             TripBookingRepository bookings, ScooterRepository scooters, ScooterStateRepository states,
             ScooterLifecycleService lifecycle, PaymentGateway deposits,
-            SseService sse, Clock clock) {
+            SseService sse, Clock clock, TripRulesService rules) {
         this.trips = trips;
         this.riders = riders;
         this.policies = policies;
@@ -37,6 +37,7 @@ public class TripStartTransaction {
         this.deposits = deposits;
         this.sse = sse;
         this.clock = clock;
+        this.rules = rules;
     }
 
     @Transactional
@@ -45,6 +46,7 @@ public class TripStartTransaction {
                 .orElseThrow(() -> new ForbiddenException("Rider account not found"));
         TripPolicy policy = policies.findById(rider.getCategory())
                 .orElseThrow(() -> new ForbiddenException("No trip policy configured for this rider category"));
+        TripRules snapshot = rules.current();
         Instant now = clock.instant();
         rider.requireActive(now.atZone(policy.zone()).toLocalDate());
         if (trips.existsByRiderIdAndEndedAtIsNull(riderId)) {
@@ -56,13 +58,14 @@ public class TripStartTransaction {
         ScooterState state = states.findById(scooterId)
                 .orElseThrow(() -> new ConflictException("Current scooter telemetry is required"));
         state.requireReadyAtHub(scooter.getHubId());
-        policy.requireAllowed(now, scooter.getType(), state.getBattery());
+        policy.requireAllowed(now, scooter.getType(), state.getBattery(), snapshot.getValues().minimumBattery());
         if (trips.existsByScooterIdAndEndedAtIsNull(scooterId)) {
             throw new ConflictException("Scooter already has an active trip");
         }
-        DepositHold hold = rider.getCategory().requiresDeposit() ? deposits.hold(riderId) : null;
+        boolean depositRequired = rider.getCategory().requiresDeposit() && snapshot.getValues().depositAmount().signum() > 0;
+        DepositHold hold = depositRequired ? deposits.hold(riderId, snapshot.getValues().depositAmount()) : null;
         Trip trip = trips.save(new Trip(riderId, scooterId, now, state.getHubId(), state.getOdometerKm(),
-                policy.getMaxMinutes(), policy.getOvertimeRate()));
+                policy.getMaxMinutes(), snapshot));
         if (hold != null) {
             deposits.attach(hold, trip.getId());
         }

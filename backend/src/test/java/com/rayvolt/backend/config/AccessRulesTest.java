@@ -32,6 +32,7 @@ class AccessRulesTest {
     private static final Set<Role> RIDERS = EnumSet.of(USER);
     private static final Set<Role> FLEET_READERS = EnumSet.of(OPERATOR, TECHNICIAN, CLIENT_MANAGER);
     private static final Set<Role> OPERATORS = EnumSet.of(OPERATOR);
+    private static final Set<Role> TECHNICIANS = EnumSet.of(TECHNICIAN);
     private static final Set<Role> ADMINS = EnumSet.of(ADMIN);
 
     @Autowired MockMvc mvc;
@@ -41,9 +42,12 @@ class AccessRulesTest {
     @MockitoBean HubService hubs;
     @MockitoBean FleetService fleet;
     @MockitoBean TripService trips;
+    @MockitoBean TripEndService tripEnds;
     @MockitoBean SseService sse;
     @MockitoBean RiderPolicyService riderPolicies;
     @MockitoBean PaymentGateway payments;
+    @MockitoBean TripRulesService rules;
+    @MockitoBean CategoryRulesService categoryRules;
     @MockitoBean BookingService bookings;
     @MockitoBean TripStartService tripStarts;
     @MockitoBean TripReadService tripReads;
@@ -67,6 +71,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/scooters/available?hubId=1", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips/1/end", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/trips", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/1", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/current", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/terms", RIDERS),
@@ -74,6 +79,20 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.POST, "/api/bookings", RIDERS),
                 new Endpoint(HttpMethod.DELETE, "/api/bookings/1", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/maintenance-tickets", OPERATORS),
+                new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/open", OPERATORS),
+                new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/technicians", OPERATORS),
+                new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/assignee", OPERATORS),
+                new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/assigned", TECHNICIANS),
+                new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/start", TECHNICIANS),
+                new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/close", TECHNICIANS),
+                new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/damage/confirm", TECHNICIANS),
+                new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/damage/reject", TECHNICIANS),
+                new Endpoint(HttpMethod.GET, "/api/rules", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/history", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/categories", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/max-minutes", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/hours", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),

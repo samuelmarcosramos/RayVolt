@@ -62,6 +62,17 @@ public class SecurityConfig {
                 .requestMatchers("/api/bookings", "/api/bookings/**").hasRole(rider)
                 .requestMatchers("/api/trips", "/api/trips/**").hasRole(rider)
                 .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets").hasRole(operator)
+                .requestMatchers(HttpMethod.GET, "/api/maintenance-tickets/open",
+                        "/api/maintenance-tickets/technicians").hasRole(operator)
+                .requestMatchers(HttpMethod.PATCH, "/api/maintenance-tickets/*/assignee").hasRole(operator)
+                .requestMatchers(HttpMethod.GET, "/api/maintenance-tickets/assigned")
+                        .hasRole(Role.TECHNICIAN.name())
+                .requestMatchers(HttpMethod.PATCH, "/api/maintenance-tickets/*/start")
+                        .hasRole(Role.TECHNICIAN.name())
+                .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets/*/close",
+                        "/api/maintenance-tickets/*/damage/confirm", "/api/maintenance-tickets/*/damage/reject")
+                        .hasRole(Role.TECHNICIAN.name())
+                .requestMatchers("/api/rules", "/api/rules/**").hasRole(Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/metrics/**").hasRole(Role.ADMIN.name())
                 .requestMatchers(HttpMethod.GET, "/api/scooters", "/api/scooters/**").hasAnyRole(fleetReaders)
                 .requestMatchers("/api/scooters", "/api/scooters/**").hasRole(operator)

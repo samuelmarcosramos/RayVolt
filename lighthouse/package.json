@@ -1,0 +1,12 @@
+{
+  "name": "rayvolt-lighthouse",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "audit": "node audit.mjs"
+  },
+  "dependencies": {
+    "lighthouse": "13.5.0",
+    "puppeteer": "24.43.1"
+  }
+}

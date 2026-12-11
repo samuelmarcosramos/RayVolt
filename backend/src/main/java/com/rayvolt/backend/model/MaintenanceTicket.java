@@ -1,6 +1,7 @@
 package com.rayvolt.backend.model;
 
 import com.rayvolt.backend.errors.BadRequestException;
+import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -42,9 +43,31 @@ public class MaintenanceTicket {
     @Column(name = "sla_deadline", nullable = false)
     private Instant slaDeadline;
 
+    @Column(name = "assigned_technician_id")
+    private Long assignedTechnicianId;
+
+    @Column(name = "fault_related", nullable = false)
+    private boolean faultRelated;
+
+    @Column(name = "close_note", length = 500)
+    private String closeNote;
+
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Column(name = "closed_late", nullable = false)
+    private boolean closedLate;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MaintenanceTicketStatus status;
+
+    @Column(name = "trip_id")
+    private Long tripId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "damage_status")
+    private DamageStatus damageStatus;
 
     protected MaintenanceTicket() {
     }
@@ -100,5 +123,91 @@ public class MaintenanceTicket {
 
     public MaintenanceTicketStatus getStatus() {
         return status;
+    }
+
+    public Long getAssignedTechnicianId() {
+        return assignedTechnicianId;
+    }
+
+    public boolean isFaultRelated() {
+        return faultRelated;
+    }
+
+    public String getCloseNote() {
+        return closeNote;
+    }
+
+    public Instant getClosedAt() {
+        return closedAt;
+    }
+
+    public boolean isClosedLate() {
+        return closedLate;
+    }
+
+    public Long getTripId() {
+        return tripId;
+    }
+
+    public DamageStatus getDamageStatus() {
+        return damageStatus;
+    }
+
+    public void reportedFromTrip(Long tripId) {
+        if (tripId == null || tripId <= 0) {
+            throw new BadRequestException("Trip ID must be a positive number");
+        }
+        this.tripId = tripId;
+        this.damageStatus = DamageStatus.PENDING;
+    }
+
+    public void decideDamage(boolean confirmed) {
+        if (damageStatus == null) {
+            throw new ConflictException("Only a ticket from a rider's damage report can charge for damage");
+        }
+        if (damageStatus != DamageStatus.PENDING) {
+            throw new ConflictException("The damage on this ticket has already been decided");
+        }
+        if (status == MaintenanceTicketStatus.CLOSED) {
+            throw new ConflictException("The damage cannot be decided on a closed ticket");
+        }
+        damageStatus = confirmed ? DamageStatus.CONFIRMED : DamageStatus.REJECTED;
+    }
+
+    public void markFaultRelated() {
+        faultRelated = true;
+    }
+
+    public void startWork() {
+        if (status != MaintenanceTicketStatus.OPEN) {
+            throw new ConflictException("Only open tickets can move to in progress");
+        }
+        status = MaintenanceTicketStatus.IN_PROGRESS;
+    }
+
+    public void close(String note, Instant closedAt) {
+        if (status != MaintenanceTicketStatus.IN_PROGRESS) {
+            throw new ConflictException("Only in-progress tickets can be closed");
+        }
+        if (damageStatus == DamageStatus.PENDING) {
+            throw new ConflictException("Confirm or reject the reported damage before closing the ticket");
+        }
+        if (note == null || note.isBlank() || note.strip().length() > 500) {
+            throw new BadRequestException("Close note must contain 1 to 500 characters");
+        }
+        if (closedAt == null) {
+            throw new BadRequestException("Ticket close time is required");
+        }
+        this.closeNote = note.strip();
+        this.closedAt = closedAt;
+        this.closedLate = closedAt.isAfter(slaDeadline);
+        this.status = MaintenanceTicketStatus.CLOSED;
+    }
+
+    public void assignToTechnician(Long technicianId) {
+        if (technicianId == null || technicianId <= 0) {
+            throw new BadRequestException("Technician ID must be a positive number");
+        }
+        this.assignedTechnicianId = technicianId;
     }
 }
