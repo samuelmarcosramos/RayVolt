@@ -73,7 +73,7 @@ public class TripStartSteps {
 
     private void setPolicy(String from, String until, Set<String> types) {
         policies.save(new TripPolicy(category, LocalTime.parse(from), LocalTime.parse(until),
-                "Europe/Lisbon", 10, 30, new BigDecimal("0.50"), types));
+                "Europe/Lisbon", 30, types));
     }
 
     @Given("the scooter reservation belongs to {word} and expires in {int} seconds")

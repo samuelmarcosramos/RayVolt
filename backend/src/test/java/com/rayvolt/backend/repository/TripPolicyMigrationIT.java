@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("PT-16")
 class TripPolicyMigrationIT {
     @Test
+    @Tag("PT-52")
     void migrationPreservesExistingPolicyAndTypeRestrictions() throws Exception {
         try (var postgres = new PostgreSQLContainer("postgres:18")) {
             postgres.start();
@@ -27,13 +28,22 @@ class TripPolicyMigrationIT {
                         ('WORKER', '08:00:00', '18:00:00', 'Europe/Lisbon', 20, 45, 0.75)
                         """);
                 statement.executeUpdate("INSERT INTO trip_policy_types VALUES ('WORKER', 'standard')");
+                statement.executeUpdate("INSERT INTO scooters (id, type, hub_id, status) VALUES (9100, 'Standard', 1, 'IN_USE')");
+                statement.executeUpdate("""
+                        INSERT INTO trips (scooter_id, started_at, start_hub_id, start_odometer_km, max_minutes, overtime_rate)
+                        VALUES (9100, TIMESTAMP WITH TIME ZONE '2026-12-08 12:00:00+00', 1, 0, 45, 0.75)
+                        """);
                 Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                         .load().migrate();
+                try (var rows = statement.executeQuery("SELECT overtime_rate, rules_id FROM trips WHERE scooter_id = 9100")) {
+                    assertThat(rows.next()).as("Migration preserves the legacy trip").isTrue();
+                    assertThat(rows.getBigDecimal("overtime_rate")).as("Legacy pricing is kept on the trip")
+                            .isEqualByComparingTo("0.75");
+                    assertThat(rows.getObject("rules_id")).as("Legacy trips keep their original pricing fallback").isNull();
+                }
                 try (var rows = statement.executeQuery("SELECT * FROM trip_policies WHERE category = 'WORKER'")) {
                     assertThat(rows.next()).as("Configured worker policy remains present").isTrue();
-                    assertThat(rows.getInt("minimum_battery")).as("Configured battery threshold is preserved").isEqualTo(20);
                     assertThat(rows.getInt("max_minutes")).isEqualTo(45);
-                    assertThat(rows.getBigDecimal("overtime_rate")).isEqualByComparingTo("0.75");
                     assertThat(rows.getTime("allowed_from").toLocalTime()).isEqualTo(java.time.LocalTime.of(8, 0));
                     assertThat(rows.getTime("allowed_until").toLocalTime()).isEqualTo(java.time.LocalTime.of(18, 0));
                 }
@@ -68,9 +78,7 @@ class TripPolicyMigrationIT {
                         assertThat(rows.getTime("allowed_until").toLocalTime()).as("Equal times allow all-day access")
                                 .isEqualTo(java.time.LocalTime.MIN);
                         assertThat(rows.getString("time_zone")).isEqualTo("Europe/Lisbon");
-                        assertThat(rows.getInt("minimum_battery")).as("Default battery threshold").isEqualTo(10);
                         assertThat(rows.getInt("max_minutes")).isEqualTo(30);
-                        assertThat(rows.getBigDecimal("overtime_rate")).isEqualByComparingTo("0.50");
                     }
                     assertThat(categories).as("Every rider category has a default policy")
                             .containsExactlyInAnyOrderElementsOf(Arrays.stream(RiderCategory.values()).map(Enum::name).toList());

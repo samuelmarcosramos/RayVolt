@@ -11,6 +11,8 @@ import TechnicianTicketsPage from './components/technician-tickets/TechnicianTic
 import LoginPage from './components/login/LoginPage'
 import TechMetricsPage from './components/metrics/TechMetricsPage'
 import UsersPage from './components/users/UsersPage'
+import TripsPage from './components/trips/TripsPage'
+import RulesPage from './components/rules/RulesPage'
 import './App.css'
 
 function App() {
@@ -23,10 +25,12 @@ function App() {
           <Route element={<RequireAuth />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/availability" element={<RequireRole roles={rolesFor('/availability')}><ScooterAvailabilityPage /></RequireRole>} />
+            <Route path="/trips" element={<RequireRole roles={rolesFor('/trips')}><TripsPage /></RequireRole>} />
             <Route path="/fleet" element={<RequireRole roles={rolesFor('/fleet')}><FleetPage /></RequireRole>} />
             <Route path="/technician/tickets" element={<RequireRole roles={rolesFor('/technician/tickets')}><TechnicianTicketsPage /></RequireRole>} />
             <Route path="/hubs" element={<RequireRole roles={rolesFor('/hubs')}><HubsPage /></RequireRole>} />
             <Route path="/metrics" element={<RequireRole roles={rolesFor('/metrics')}><TechMetricsPage /></RequireRole>} />
+            <Route path="/rules" element={<RequireRole roles={rolesFor('/rules')}><RulesPage /></RequireRole>} />
             <Route path="/users" element={<RequireRole roles={rolesFor('/users')}><UsersPage /></RequireRole>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

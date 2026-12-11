@@ -17,11 +17,10 @@ class TripServiceTest {
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
     private final HubRepository hubs = mock(HubRepository.class);
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
-    private final CommandService commands = mock(CommandService.class);
     private final SseService sse = mock(SseService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            commands, sse, Clock.fixed(now, ZoneOffset.UTC));
+            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class));
     private Trip trip;
     private Scooter scooter;
 
@@ -44,14 +43,14 @@ class TripServiceTest {
     }
 
     @Test
-    void returnsToAnotherHubAndRequestsLock() {
+    void returnsToAnotherHub() {
         ScooterState state = telemetry(2L, PositionStatus.AT_HUB, false);
         assertThat(service.end(3L)).isSameAs(trip);
         assertThat(trip.getEndHubId()).isEqualTo(2L);
+        assertThat(trip.getNoHubCharge()).as("Ending inside a hub has no outside-hub charge").isEqualByComparingTo("0.00");
         assertThat(scooter.getHubId()).as("Telemetry owns fleet hub updates").isEqualTo(1L);
         verify(scooters, never()).save(any());
         verify(lifecycle).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);
-        verify(commands).send(7L, ScooterCommand.LOCK);
         verify(sse).publish(scooter, state);
     }
 
@@ -67,7 +66,6 @@ class TripServiceTest {
         telemetry(1L, PositionStatus.OUTSIDE_HUB, false);
         assertThat(service.end(3L).getNoHubCharge()).isEqualByComparingTo("5.00");
         assertThat(trip.getEndHubId()).isNull();
-        verify(commands).send(7L, ScooterCommand.LOCK);
     }
 
     @Test
@@ -81,28 +79,27 @@ class TripServiceTest {
             assertThat(trip.getOvertimeCharge()).isNull();
         }
         verify(trips, never()).save(any());
-        verifyNoInteractions(lifecycle, commands, sse);
+        verifyNoInteractions(lifecycle, sse);
     }
 
     @Test
-    void missingTelemetryDoesNotEndTripOrSendCommands() {
+    void missingTelemetryDoesNotEndTrip() {
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
         assertThat(trip.getEndedAt()).isNull();
-        verifyNoInteractions(lifecycle, commands, sse);
+        verifyNoInteractions(lifecycle, sse);
     }
 
     @Test
     void missingTripReturnsNotFound() {
         assertThatThrownBy(() -> service.end(99L)).isInstanceOf(NotFoundException.class);
-        verifyNoInteractions(scooters, commands);
+        verifyNoInteractions(scooters);
     }
 
     @Test
-    void duplicateEndCannotChargeOrLockAgain() {
+    void duplicateEndCannotChargeAgain() {
         telemetry(2L, PositionStatus.AT_HUB, false);
         service.end(3L);
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
-        verify(commands, times(1)).send(7L, ScooterCommand.LOCK);
         verify(trips, times(1)).save(trip);
     }
 
@@ -111,7 +108,7 @@ class TripServiceTest {
     void nonRidingScooterCannotEndAnActiveTrip() {
         scooter.changeStatus(ScooterStatus.AVAILABLE);
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
-        verifyNoInteractions(commands, lifecycle);
+        verifyNoInteractions(lifecycle);
     }
 
     @Test
@@ -119,7 +116,7 @@ class TripServiceTest {
         telemetry(null, PositionStatus.AT_HUB, false);
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
         assertThat(trip.getEndedAt()).isNull();
-        verifyNoInteractions(commands);
+        verify(trips, never()).save(any());
     }
 
     @Test
@@ -129,13 +126,13 @@ class TripServiceTest {
         when(states.findById(7L)).thenReturn(Optional.of(new ScooterState(new TelemetryReading(
                 7L, now.minusSeconds(601), 80, false, 0, 2L, 40, -8, PositionStatus.AT_HUB, false), now)));
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
-        verifyNoInteractions(commands);
+        verify(trips, never()).save(any());
     }
 
     @Test
     void anotherRiderCannotEndTheTrip() {
         when(trips.findRiderIdById(3L)).thenReturn(Optional.of(2L));
         assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(lifecycle, commands, sse);
+        verifyNoInteractions(lifecycle, sse);
     }
 }

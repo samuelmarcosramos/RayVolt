@@ -42,9 +42,12 @@ class AccessRulesTest {
     @MockitoBean HubService hubs;
     @MockitoBean FleetService fleet;
     @MockitoBean TripService trips;
+    @MockitoBean TripEndService tripEnds;
     @MockitoBean SseService sse;
     @MockitoBean RiderPolicyService riderPolicies;
     @MockitoBean PaymentGateway payments;
+    @MockitoBean TripRulesService rules;
+    @MockitoBean CategoryRulesService categoryRules;
     @MockitoBean BookingService bookings;
     @MockitoBean TripStartService tripStarts;
     @MockitoBean TripReadService tripReads;
@@ -68,6 +71,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/scooters/available?hubId=1", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips/1/end", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/trips", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/trips", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/1", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/current", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/terms", RIDERS),
@@ -81,6 +85,12 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/maintenance-tickets/assigned", TECHNICIANS),
                 new Endpoint(HttpMethod.PATCH, "/api/maintenance-tickets/1/start", TECHNICIANS),
                 new Endpoint(HttpMethod.POST, "/api/maintenance-tickets/1/close", TECHNICIANS),
+                new Endpoint(HttpMethod.GET, "/api/rules", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/history", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/categories", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/max-minutes", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/hours", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),

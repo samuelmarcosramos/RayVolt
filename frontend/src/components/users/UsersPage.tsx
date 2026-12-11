@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Role } from '../../api/authService'
-import { changeRole, createAccount, listAccounts, RIDER_CATEGORY_LABELS, ROLE_LABELS } from '../../api/userService'
+import {
+  changeRole, createAccount, listAccounts, needsEndDate, RIDER_CATEGORY_LABELS, ROLE_LABELS,
+} from '../../api/userService'
 import type { Account, RiderCategory } from '../../api/userService'
 import { formProblem } from '../../utils/formCheck'
+import { todayIso } from '../../utils/dates'
 import Select from '../reusable/Select'
 import './UsersPage.css'
 
@@ -22,6 +25,7 @@ export default function UsersPage() {
   const [message, setMessage] = useState('')
   const [newRole, setNewRole] = useState<Role>('USER')
   const [newCategory, setNewCategory] = useState<RiderCategory>('WORKER')
+  const endDateRequired = newRole === 'USER' && needsEndDate(newCategory)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -91,8 +95,13 @@ export default function UsersPage() {
         options={ROLES.map(role => ({ value: role, label: ROLE_LABELS[role] }))} /></label>
       {newRole === 'USER' && <label>Rider category<Select label="Rider category" value={newCategory}
         onChange={value => setNewCategory(value as RiderCategory)}
-        options={RIDER_CATEGORIES.map(category => ({ value: category, label: RIDER_CATEGORY_LABELS[category] }))} /></label>}
-      <label>End date (optional)<input name="endDate" type="date" /></label>
+        options={RIDER_CATEGORIES.map(category => ({ value: category,
+          label: RIDER_CATEGORY_LABELS[category] + (needsEndDate(category) ? ' (needs an end date)' : '') }))} /></label>}
+      <label>{endDateRequired ? 'End date' : 'End date (optional)'}
+        <input name="endDate" type="date" aria-label="End date" required={endDateRequired} min={todayIso()} />
+      </label>
+      {endDateRequired && <p className="users-note">Contractors and visitors pay a deposit. Their access stops
+        after the end date.</p>}
       <div><button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Create account'}</button></div>
     </form>
 
@@ -102,7 +111,9 @@ export default function UsersPage() {
       <div>
         <strong>{account.name}</strong>
         <p>{account.email}</p>
+        {account.riderCategory && <small>{RIDER_CATEGORY_LABELS[account.riderCategory]}</small>}
         {account.endDate && <small>Ends {account.endDate}</small>}
+        {account.paysDeposit && <small className="users-deposit">Pays deposit</small>}
       </div>
       <label>Role
         <Select label={`Role for ${account.email}`} value={account.role} disabled={saving}

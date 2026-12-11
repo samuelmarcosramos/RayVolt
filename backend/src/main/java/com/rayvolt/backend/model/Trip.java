@@ -20,6 +20,9 @@ public class Trip {
     private double startOdometerKm;
     private int maxMinutes;
     private BigDecimal overtimeRate;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "rules_id")
+    private TripRules rules;
     private Instant endedAt;
     private Instant cancelledAt;
     private String cancellationReason;
@@ -31,6 +34,7 @@ public class Trip {
     private long overtimeMinutes;
     private BigDecimal overtimeCharge;
     private BigDecimal noHubCharge;
+    @Embedded private DepositSettlement depositSettlement;
 
     protected Trip() { }
 
@@ -58,6 +62,14 @@ public class Trip {
         this.riderId = riderId;
     }
 
+    public Trip(Long riderId, Long scooterId, Instant startedAt, Long startHubId, double startOdometerKm,
+            int maxMinutes, TripRules rules) {
+        this(riderId, scooterId, startedAt, startHubId, startOdometerKm, maxMinutes, rules.getValues().overtimeRate());
+        this.rules = rules;
+    }
+
+    public TripRules getRules() { return rules; }
+
     public Long getRiderId() { return riderId; }
 
     public void requireActive() {
@@ -71,11 +83,11 @@ public class Trip {
         if (now.isBefore(startedAt) || state.getOdometerKm() < startOdometerKm) {
             throw new ConflictException("Trip time or telemetry distance is inconsistent");
         }
-        Duration extra = Duration.between(startedAt.plus(Duration.ofMinutes((long) maxMinutes + GRACE_MINUTES)), now);
+        Duration extra = Duration.between(startedAt.plus(Duration.ofMinutes((long) maxMinutes + (rules == null ? GRACE_MINUTES : rules.getValues().graceMinutes()))), now);
         overtimeMinutes = extra.isNegative() || extra.isZero() ? 0
                 : extra.toMinutes() + (extra.minusMinutes(extra.toMinutes()).isZero() ? 0 : 1);
         overtimeCharge = overtimeRate.multiply(BigDecimal.valueOf(overtimeMinutes));
-        noHubCharge = hubId == null ? NO_HUB_FEE : new BigDecimal("0.00");
+        noHubCharge = hubId == null ? (rules == null ? NO_HUB_FEE : rules.getValues().noHubFee()) : new BigDecimal("0.00");
         endedAt = now;
         endHubId = hubId;
         endLat = state.getLat();
@@ -92,6 +104,16 @@ public class Trip {
         requireActive();
         cancelledAt = now;
         cancellationReason = reason;
+    }
+
+    public void settleDeposit(DepositSettlement settlement) {
+        if (endedAt == null) throw new IllegalStateException("A deposit is settled only after the trip ends");
+        depositSettlement = settlement;
+    }
+
+    public DepositSettlement getDepositSettlement() { return depositSettlement; }
+    public BigDecimal getTotalCharge() {
+        return endedAt == null ? BigDecimal.ZERO : overtimeCharge.add(noHubCharge);
     }
 
     public Instant getCancelledAt() { return cancelledAt; }

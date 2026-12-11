@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ActionButton from '../reusable/ActionButton'
 import Dialog from '../reusable/Dialog'
+import { DAMAGE_DESCRIPTION_MAX } from '../../api/rideService'
 import type { RideState } from './useRide'
 import './RidePanel.css'
 
@@ -19,6 +20,14 @@ export default function RidePanel({ ride }: { ride: RideState }) {
   const tripHeading = useRef<HTMLHeadingElement>(null)
   const bookingHeading = useRef<HTMLHeadingElement>(null)
   const feedback = useRef<HTMLDivElement>(null)
+  const [reportDamage, setReportDamage] = useState(false)
+  const [damage, setDamage] = useState('')
+  const [damageTripId, setDamageTripId] = useState(ride.trip?.id)
+  if (ride.trip?.id !== damageTripId) {
+    setDamageTripId(ride.trip?.id); setReportDamage(false); setDamage('')
+  }
+  const closeDialog = () => { setReportDamage(false); setDamage(''); ride.closeConfirmation() }
+  const damageMissing = reportDamage && damage.trim() === ''
   const remaining = ride.booking ? Math.max(0, Math.ceil((Date.parse(ride.booking.expiresAt) - now) / 1000)) : 0
 
   useEffect(() => {
@@ -54,7 +63,7 @@ export default function RidePanel({ ride }: { ride: RideState }) {
   return <div className="ride-status">
     {!ride.trip && ride.terms && ride.session === 'ready' && <div className="ride-terms">
       <p>Trips up to {ride.terms.maxMinutes} minutes, plus {ride.terms.graceMinutes} minutes of grace. Overtime: {money(ride.terms.overtimeRate)} per extra minute. Outside a hub: {money(ride.terms.noHubFee)}.</p>
-      {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start.</p>}
+      {ride.terms.depositRequired && <p>A {money(ride.terms.depositAmount)} deposit is held when you start. It is returned at a correct end; applicable charges are taken from it and the rest is returned.</p>}
     </div>}
     <div className="ride-feedback" ref={feedback} tabIndex={-1}>
       {ride.error && <p role="alert" className="availability-error">{ride.error}</p>}
@@ -83,17 +92,38 @@ export default function RidePanel({ ride }: { ride: RideState }) {
         <div><dt>Distance</dt><dd>{ride.summary.kmRidden!.toFixed(2)} km</dd></div>
         <div><dt>Overtime ({ride.summary.overtimeMinutes} min)</dt><dd>{money(ride.summary.overtimeCharge)}</dd></div>
         <div><dt>Outside-hub charge</dt><dd>{money(ride.summary.noHubCharge)}</dd></div>
-        <div className="ride-total"><dt>Total charges</dt><dd>{money((ride.summary.overtimeCharge ?? 0) + (ride.summary.noHubCharge ?? 0))}</dd></div>
+        <div className="ride-total"><dt>Total charges</dt><dd>{money(ride.summary.totalCharge)}</dd></div>
+        {ride.summary.depositSettlement && <>
+          <div><dt>Deposit held</dt><dd>{money(ride.summary.depositSettlement.heldAmount)}</dd></div>
+          <div><dt>Taken from deposit</dt><dd>{money(ride.summary.depositSettlement.capturedAmount)}</dd></div>
+          <div><dt>Deposit returned</dt><dd>{money(ride.summary.depositSettlement.releasedAmount)}</dd></div>
+          {ride.summary.totalCharge > ride.summary.depositSettlement.capturedAmount && <div>
+            <dt>Charges above deposit</dt><dd>{money(ride.summary.totalCharge - ride.summary.depositSettlement.capturedAmount)}</dd>
+          </div>}
+        </>}
       </dl>
     </section>}
-    <Dialog open={!!ride.confirmation} busy={!!ride.busy} onClose={ride.closeConfirmation}
+    <Dialog open={!!ride.confirmation} busy={!!ride.busy} onClose={closeDialog}
       title={ride.confirmation?.kind === 'start' ? 'Start this trip?' : 'End this trip?'}>
       <p>{ride.confirmation?.kind === 'start'
-        ? `A ${money(ride.terms?.depositAmount)} deposit will be held. Any applicable overtime or outside-hub charges will be recorded at the end.`
-        : 'The trip time, distance and any applicable overtime or outside-hub charges will be saved.'}</p>
+        ? `A ${money(ride.terms?.depositAmount)} deposit will be held. At a correct end it will be returned in full. Applicable charges are taken from the deposit and the rest is returned.`
+        : 'The trip time, distance and applicable charges will be saved. If you report damage, the deposit stays on hold until a technician decides. Otherwise, any held deposit is used toward the charges and the rest is returned.'}</p>
+      {ride.confirmation?.kind === 'end' && <div className="ride-damage">
+        <label className="ride-damage-toggle">
+          <input type="checkbox" checked={reportDamage} disabled={!!ride.busy} onChange={event => setReportDamage(event.target.checked)} />
+          Report damage
+        </label>
+        {reportDamage && <>
+          <label htmlFor="ride-damage-description">What happened?</label>
+          <textarea id="ride-damage-description" required maxLength={DAMAGE_DESCRIPTION_MAX} rows={4} value={damage}
+            disabled={!!ride.busy} onChange={event => setDamage(event.target.value)} />
+          <p className="ride-damage-hint">{damage.length}/{DAMAGE_DESCRIPTION_MAX} characters. A technician checks the scooter before any damage charge.</p>
+        </>}
+      </div>}
       <div className="dialog-actions">
-        <button data-autofocus className="action-button" type="button" disabled={!!ride.busy} onClick={ride.closeConfirmation}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
-        <ActionButton emphasis="primary" pending={!!ride.busy} onClick={ride.confirm}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
+        <button data-autofocus className="action-button" type="button" disabled={!!ride.busy} onClick={closeDialog}>{ride.confirmation?.kind === 'start' ? 'Keep choosing' : 'Keep riding'}</button>
+        <ActionButton emphasis="primary" pending={!!ride.busy} disabled={damageMissing}
+          onClick={() => ride.confirm(reportDamage ? damage : undefined)}>{ride.confirmation?.kind === 'start' ? 'Start trip' : 'End trip'}</ActionButton>
       </div>
     </Dialog>
   </div>

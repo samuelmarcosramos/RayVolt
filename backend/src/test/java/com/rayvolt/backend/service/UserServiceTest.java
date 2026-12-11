@@ -15,7 +15,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import static org.assertj.core.api.Assertions.*;
@@ -29,7 +32,8 @@ class UserServiceTest {
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(4);
     private final TripRiderRepository riders = mock(TripRiderRepository.class);
-    private final UserService service = new UserService(users, riders, passwords);
+    private final UserService service = new UserService(users, riders, passwords,
+            Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC));
 
     private void databaseAssignsId(long id) {
         when(users.saveAndFlush(any())).thenAnswer(call -> {

@@ -41,4 +41,5 @@ class TripReadControllerTest {
         mvc.perform(get("/api/trips/3").with(rider("1"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.riderId").value(1));
     }
+
 }
