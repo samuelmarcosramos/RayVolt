@@ -14,7 +14,7 @@ Telemetry comes from the simulator that runs next to the app during the test.
 `checks{slo:api}` must stay above 99% so a script that only gets 401/403 also fails.
 
 `setup()` logs in as the admin and then as two fixed accounts, `k6-operator@rayvolt.test` (OPERATOR) and `k6-user@rayvolt.test` (USER, WORKER).
-They use the admin password and have no end date. The first run on a database creates them, later runs reuse them.
+They use the admin password followed by `-k6-load` (accounts need at least 8 characters, the admin password may be shorter) and have no end date. The first run on a database creates them, later runs reuse them.
 
 A broken threshold makes k6 exit with code 99, which fails the job.
 

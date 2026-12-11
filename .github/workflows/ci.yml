@@ -129,6 +129,45 @@ jobs:
       - if: always()
         run: docker compose down -v
 
+  lighthouse:
+    runs-on: ubuntu-latest
+    env:
+      RAYVOLT_ADMIN_EMAIL: lighthouse-admin@rayvolt.test
+      RAYVOLT_ADMIN_PASSWORD: ci-only-admin-pass
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build -d
+      - name: Wait for the backend through nginx
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 -o /dev/null http://localhost:3000/api/docs/openapi
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: lighthouse/package-lock.json
+      - name: Install Lighthouse
+        working-directory: lighthouse
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: npm ci
+      - name: Lighthouse accessibility audit (minimum 90)
+        working-directory: lighthouse
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+          MIN_SCORE: 90
+        run: node audit.mjs
+      - name: Scores in the run summary
+        if: ${{ !cancelled() }}
+        run: cat lighthouse/reports/scores.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Archive the Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: lighthouse/reports/
+          if-no-files-found: error
+      - if: always()
+        run: docker compose down -v
+
   xray-tools:
     runs-on: ubuntu-latest
     steps:
@@ -172,7 +211,7 @@ jobs:
         run: python scripts/xray_upload.py reports/xray.xml
 
   deploy-staging:
-    needs: [backend, e2e, frontend, simulator, compose, xray-tools]
+    needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: self-hosted
     timeout-minutes: 30
@@ -210,7 +249,7 @@ jobs:
           if-no-files-found: error
 
   deploy-production:
-    needs: [backend, e2e, frontend, simulator, compose, xray-tools]
+    needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: self-hosted
     timeout-minutes: 30

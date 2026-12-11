@@ -289,7 +289,7 @@ def test_lock_sends_the_stopped_position_before_the_reply():
     fleet = fleet_with_scooter()
     fleet.rng = FixedSpeed(18)
     send(fleet, "UNLOCK")
-    fleet.tick(30, NOW)
+    fleet.tick(60, NOW)
 
     telemetry, response = send(fleet, "LOCK")
 
