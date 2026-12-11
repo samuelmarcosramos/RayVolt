@@ -18,6 +18,8 @@ import java.util.function.BiConsumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** PT-1066: every /api endpoint is fully described in the Swagger docs at /api/docs. */
 @SpringBootTest
@@ -43,6 +45,15 @@ class ApiDocsCoverageTest {
     void readDoc() throws Exception {
         String body = mockMvc.perform(get("/api/docs/openapi")).andReturn().getResponse().getContentAsString();
         doc = new ObjectMapper().readValue(body, Map.class);
+    }
+
+    @Test
+    void theSwaggerPageOpensWithoutLogin() throws Exception {
+        mockMvc.perform(get("/api/docs"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/api/swagger-ui/index.html"));
+        mockMvc.perform(get("/api/swagger-ui/index.html")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/docs/openapi/swagger-config")).andExpect(status().isOk());
     }
 
     @Test
