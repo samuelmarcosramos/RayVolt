@@ -172,6 +172,20 @@ class ConfirmDamageIT {
     }
 
     @Test
+    void feeWithFractionsOfACentKeepsTheTicketPendingAndTheDepositHeld() throws Exception {
+        Long contractorTrip = contractorReportedDamage();
+
+        confirm("0.001").andExpect(status().isBadRequest());
+
+        assertThat(damageCharge(contractorTrip)).isNull();
+        assertThat(tickets.findById(ticketId).orElseThrow().getDamageStatus()).isEqualTo(DamageStatus.PENDING);
+        assertThat(holdStatus(contractorTrip)).isEqualTo("HELD");
+        assertThat(settlement(contractorTrip)).isNull();
+        confirm("0.01").andExpect(status().isOk());
+        assertThat(damageCharge(contractorTrip)).isEqualByComparingTo("0.01");
+    }
+
+    @Test
     void limitIsTheDamageFeeOfTheTripNotTheOneSetLater() throws Exception {
         setDamageFee("100.00");
 

@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -54,6 +56,29 @@ class TripDamageChargeTest {
         assertThatThrownBy(() -> trip.chargeDamage(new BigDecimal("-1"))).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> trip.chargeDamage(null)).isInstanceOf(BadRequestException.class);
         assertThat(trip.getDamageCharge()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.001", "0.004", "0.005", "25.501"})
+    void feeWithFractionsOfACentIsRefused(String fee) {
+        Trip trip = endedTrip("40.00");
+        assertThatThrownBy(() -> trip.chargeDamage(new BigDecimal(fee)))
+                .isInstanceOf(BadRequestException.class).hasMessage("Damage fee can have at most 2 decimal places");
+        assertThat(trip.getDamageCharge()).isNull();
+    }
+
+    @Test
+    void oneCentIsTheSmallestFee() {
+        Trip trip = endedTrip("40.00");
+        trip.chargeDamage(new BigDecimal("0.01"));
+        assertThat(trip.getDamageCharge()).isEqualByComparingTo("0.01");
+    }
+
+    @Test
+    void trailingZerosAreNotFractionsOfACent() {
+        Trip trip = endedTrip("40.00");
+        trip.chargeDamage(new BigDecimal("25.500"));
+        assertThat(trip.getDamageCharge()).isEqualByComparingTo("25.50");
     }
 
     @Test

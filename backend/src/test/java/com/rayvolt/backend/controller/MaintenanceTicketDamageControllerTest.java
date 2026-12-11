@@ -62,6 +62,21 @@ class MaintenanceTicketDamageControllerTest {
         verifyNoInteractions(service);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"0.001", "0.004", "0.005", "25.501"})
+    void feeWithFractionsOfACentIsRejectedBeforeTheService(String fee) throws Exception {
+        confirm("{\"fee\": " + fee + "}").andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void oneCentReachesTheService() throws Exception {
+        when(service.confirmDamage(11L, 31L, new BigDecimal("0.01"))).thenReturn(ticket(true));
+
+        confirm("{\"fee\": 0.01}").andExpect(status().isOk());
+        verify(service).confirmDamage(11L, 31L, new BigDecimal("0.01"));
+    }
+
     @Test
     void feeAboveTheDamageFeeIsABadRequest() throws Exception {
         when(service.confirmDamage(11L, 31L, new BigDecimal("41")))
