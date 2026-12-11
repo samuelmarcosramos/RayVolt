@@ -134,7 +134,7 @@ class TechMetricsPageIT {
     }
 
     private void openMetrics(Page page) {
-        E2eLogin.as(page, port, Role.ADMIN, users, passwords);
+        E2eLogin.as(page, port, Role.CLIENT_MANAGER, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Metrics").setExact(true)).click();
     }
 
