@@ -3,14 +3,18 @@ package com.rayvolt.backend.service;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.DepositAccount;
 import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.TripRider;
 import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.DepositAccountRepository;
 import com.rayvolt.backend.repository.TripRiderRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -32,7 +36,8 @@ class UserServiceTest {
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(4);
     private final TripRiderRepository riders = mock(TripRiderRepository.class);
-    private final UserService service = new UserService(users, riders, passwords,
+    private final DepositAccountRepository deposits = mock(DepositAccountRepository.class);
+    private final UserService service = new UserService(users, riders, deposits, passwords,
             Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC));
 
     private void databaseAssignsId(long id) {
@@ -76,12 +81,24 @@ class UserServiceTest {
         assertThat(rider.getValue().getValidUntil()).as("Rider valid until the account end date").isEqualTo(END);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = RiderCategory.class, names = {"CONTRACTOR", "VISITOR"})
+    @Tag("PT-55")
+    void contractorAndVisitorReceiveOneSandboxAccountWithInitialCredit(RiderCategory category) {
+        databaseAssignsId(7);
+        service.create("Sandbox rider", "sandbox@valdren.example", "Initial-pass", Role.USER, END, category);
+        ArgumentCaptor<DepositAccount> saved = ArgumentCaptor.forClass(DepositAccount.class);
+        verify(deposits).save(saved.capture());
+        assertThat(saved.getValue().getAvailableBalance()).isEqualByComparingTo("40.00");
+    }
+
     @Test
     void workerAndSecurityGuardNeedNoEndDate() {
         databaseAssignsId(8);
         service.create("Wanda", "wanda@valdren.example", "Initial-pass", Role.USER, null, RiderCategory.WORKER);
         service.create("Sam", "sam@valdren.example", "Initial-pass", Role.USER, null, RiderCategory.SECURITY_GUARD);
         verify(riders, times(2)).save(any());
+        verifyNoInteractions(deposits);
     }
 
     @Test

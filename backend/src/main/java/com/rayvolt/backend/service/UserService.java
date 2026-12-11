@@ -3,10 +3,12 @@ package com.rayvolt.backend.service;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.NotFoundException;
+import com.rayvolt.backend.model.DepositAccount;
 import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.TripRider;
 import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.DepositAccountRepository;
 import com.rayvolt.backend.repository.TripRiderRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,13 +33,15 @@ public class UserService {
 
     private final UserAccountRepository users;
     private final TripRiderRepository riders;
+    private final DepositAccountRepository deposits;
     private final PasswordEncoder passwords;
     private final Clock clock;
 
-    public UserService(UserAccountRepository users, TripRiderRepository riders, PasswordEncoder passwords,
-            Clock clock) {
+    public UserService(UserAccountRepository users, TripRiderRepository riders, DepositAccountRepository deposits,
+            PasswordEncoder passwords, Clock clock) {
         this.users = users;
         this.riders = riders;
+        this.deposits = deposits;
         this.passwords = passwords;
         this.clock = clock;
     }
@@ -79,6 +83,9 @@ public class UserService {
         }
         if (role == Role.USER) {
             riders.save(new TripRider(user.getId(), category, true, endDate));
+            if (category.requiresDeposit()) {
+                deposits.save(DepositAccount.fundedSandbox(user.getId()));
+            }
         }
         return user;
     }

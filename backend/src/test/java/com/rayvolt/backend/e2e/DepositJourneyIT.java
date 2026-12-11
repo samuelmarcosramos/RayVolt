@@ -6,6 +6,7 @@ import com.microsoft.playwright.options.AriaRole;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.TripRulesService;
+import com.rayvolt.backend.service.UserService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -13,7 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import java.math.BigDecimal;
 import java.time.*;
@@ -28,9 +28,7 @@ class DepositJourneyIT {
     private static final Instant NOW = RideJourneyIT.NOW;
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
-    @Autowired UserAccountRepository users;
-    @Autowired PasswordEncoder passwords;
-    @Autowired TripRiderRepository riders;
+    @Autowired UserService userService;
     @Autowired TripPolicyRepository policies;
     @Autowired DepositAccountRepository accounts;
     @Autowired ScooterRepository scooters;
@@ -53,12 +51,14 @@ class DepositJourneyIT {
     }
 
     private void open(Page page, RiderCategory category, String balance) {
-        String email = E2eLogin.account(users, passwords, "deposit@e2e.valdren.example", Role.USER, null);
-        riderId = users.findByEmail(email).orElseThrow().getId();
-        riders.save(new TripRider(riderId, category, true, LocalDate.of(2026, 12, 31)));
+        String email = "deposit@e2e.valdren.example";
+        riderId = userService.create("Deposit rider", email, E2eLogin.PASSWORD, Role.USER,
+                LocalDate.of(2026, 12, 31), category).getId();
         policies.save(new TripPolicy(category, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
                 30, Set.of("Standard")));
-        accounts.save(new DepositAccount(riderId, new BigDecimal(balance)));
+        if (!category.requiresDeposit() || !"40.00".equals(balance)) {
+            accounts.save(new DepositAccount(riderId, new BigDecimal(balance)));
+        }
         hubId = jdbc.sql("SELECT id FROM hubs WHERE name = 'Main Gate'").query(Long.class).single();
         scooterId = scooters.save(new Scooter("Standard", hubId)).getId();
         states.save(new ScooterState(new TelemetryReading(scooterId, NOW, 80, true, 0, hubId, 40, -8, PositionStatus.AT_HUB, false), NOW));
@@ -98,7 +98,7 @@ class DepositJourneyIT {
 
     @ParameterizedTest @EnumSource(value = RiderCategory.class, names = {"CONTRACTOR", "VISITOR"})
     void eligibleRidersSeeTwentyEuroBeforeStartingAndTheFullRefundAtACorrectEnd(RiderCategory category, Page page) {
-        open(page, category, "20.00");
+        open(page, category, "40.00");
         assertThat(page.getByText("A €20.00 deposit is held when you start.", new Page.GetByTextOptions().setExact(false))).isVisible();
         requestStart(page);
         assertThat(page.getByRole(AriaRole.DIALOG)).containsText("A €20.00 deposit will be held");
@@ -109,7 +109,7 @@ class DepositJourneyIT {
         assertThat(amount(page, "Deposit held")).containsText("€20.00");
         assertThat(amount(page, "Taken from deposit")).containsText("€0.00");
         assertThat(amount(page, "Deposit returned")).containsText("€20.00");
-        org.assertj.core.api.Assertions.assertThat(accounts.findById(riderId).orElseThrow().getAvailableBalance()).isEqualByComparingTo("20");
+        org.assertj.core.api.Assertions.assertThat(accounts.findById(riderId).orElseThrow().getAvailableBalance()).isEqualByComparingTo("40");
     }
 
     @ParameterizedTest @EnumSource(value = RiderCategory.class, names = {"CONTRACTOR", "VISITOR"})
