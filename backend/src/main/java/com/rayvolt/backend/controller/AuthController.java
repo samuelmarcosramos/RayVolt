@@ -7,7 +7,10 @@ import com.rayvolt.backend.model.UserAccount;
 import com.rayvolt.backend.service.TokenService;
 import com.rayvolt.backend.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,11 +19,14 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "auth")
 public class AuthController {
     private final AuthService service;
 
     public AuthController(AuthService service) { this.service = service; }
 
+    @Schema(description = "Email and password of the account; the email ignores case", example = """
+            {"email": "ana.costa@valdren.example", "password": "correct-horse-42"}""")
     public record LoginRequest(@NotBlank String email, @NotBlank String password) { }
 
     @PostMapping("/login")
@@ -28,6 +34,9 @@ public class AuthController {
             + "their role. Returns 401 \"Invalid email or password\" for a wrong email or password, and 401 "
             + "\"This account has expired\" when the account end date has passed. Logging out is done by "
             + "discarding the token.")
+    @ApiResponse(responseCode = "200", description = "Logged in")
+    @ApiResponse(responseCode = "400", description = "Email or password is missing.")
+    @ApiResponse(responseCode = "401", description = "Invalid email or password")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return service.login(request.email(), request.password());
     }
@@ -37,6 +46,8 @@ public class AuthController {
     @Operation(summary = "Current user", description = "Returns the logged-in user with the role of their "
             + "token: a role changed by an admin shows from the next login. Returns 401 without a valid token or "
             + "when the account has expired.")
+    @ApiResponse(responseCode = "200", description = "The logged-in account")
+    @ApiResponse(responseCode = "401", description = "Log in to continue.")
     public CurrentUser me(@AuthenticationPrincipal Jwt jwt) {
         UserAccount user = service.current(Long.valueOf(jwt.getSubject()));
         Role tokenRole = Role.valueOf(jwt.getClaimAsString(TokenService.ROLE_CLAIM));

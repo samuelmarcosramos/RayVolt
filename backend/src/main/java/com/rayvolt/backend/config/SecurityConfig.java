@@ -53,7 +53,7 @@ public class SecurityConfig {
         // Riders are USER accounts: the rider endpoints look up the trip_riders row with the user's id.
         String rider = Role.USER.name();
         rules.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                .requestMatchers("/api/health", "/api/docs", "/api/docs/**").permitAll()
+                .requestMatchers("/api/health", "/api/docs", "/api/docs/**", "/api/swagger-ui/**").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/users", "/api/users/**").hasRole(Role.ADMIN.name())
                 .requestMatchers(HttpMethod.GET, "/api/hubs", "/api/hubs/*").authenticated()

@@ -3,6 +3,10 @@ package com.rayvolt.backend.model;
 import com.rayvolt.backend.errors.BadRequestException;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+@Schema(description = "Name, department, capacity (at least 1) and position of a hub; the name is unique", example = """
+
+        {"name": "North Gate", "department": "Security", "capacity": 20, "lat": 40.6331, "lon": -8.6594}""")
+
 public record HubDetails(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 120) String name,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 120) String department,

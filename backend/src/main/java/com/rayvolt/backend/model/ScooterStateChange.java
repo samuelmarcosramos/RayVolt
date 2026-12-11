@@ -1,10 +1,13 @@
 package com.rayvolt.backend.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
 @Table(name = "scooter_state_history")
+@Schema(description = "One change of a scooter state and what caused it", example = """
+        {"id": 88, "scooterId": 12, "fromStatus": "AVAILABLE", "toStatus": "MAINTENANCE", "changedAt": "2026-12-10T09:15:00Z", "cause": "OPERATOR"}""")
 public class ScooterStateChange {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

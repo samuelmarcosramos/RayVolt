@@ -1,5 +1,6 @@
 package com.rayvolt.backend.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -7,6 +8,8 @@ import java.time.Duration;
 
 @Entity
 @Table(name = "trip_bookings")
+@Schema(description = "A rider's booking of a scooter, valid until expiresAt", example = """
+        {"scooterId": 12, "riderId": 4, "expiresAt": "2026-12-10T10:10:00Z"}""")
 public class TripBooking {
     @Id private Long scooterId;
     private Long riderId;

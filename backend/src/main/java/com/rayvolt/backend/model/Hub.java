@@ -1,5 +1,6 @@
 package com.rayvolt.backend.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -8,6 +9,8 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "hubs")
+@Schema(description = "A hub where scooters are parked, with its position", example = """
+        {"id": 1, "name": "North Gate", "department": "Security", "capacity": 20, "lat": 40.6331, "lon": -8.6594}""")
 public class Hub {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
