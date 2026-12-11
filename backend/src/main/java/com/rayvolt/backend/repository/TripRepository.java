@@ -29,5 +29,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Trip t WHERE t.id = :id")
     Optional<Trip> findByIdForUpdate(Long id);
+
+    java.util.List<Trip> findByEndedAtIsNotNullAndEndedAtGreaterThanEqual(java.time.Instant from);
 }
 

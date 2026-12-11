@@ -13,6 +13,7 @@ import TechMetricsPage from './components/metrics/TechMetricsPage'
 import UsersPage from './components/users/UsersPage'
 import TripsPage from './components/trips/TripsPage'
 import RulesPage from './components/rules/RulesPage'
+import BusinessKpisPage from './components/kpis/BusinessKpisPage'
 import './App.css'
 
 function App() {
@@ -31,6 +32,7 @@ function App() {
             <Route path="/hubs" element={<RequireRole roles={rolesFor('/hubs')}><HubsPage /></RequireRole>} />
             <Route path="/metrics" element={<RequireRole roles={rolesFor('/metrics')}><TechMetricsPage /></RequireRole>} />
             <Route path="/rules" element={<RequireRole roles={rolesFor('/rules')}><RulesPage /></RequireRole>} />
+            <Route path="/kpis" element={<RequireRole roles={rolesFor('/kpis')}><BusinessKpisPage /></RequireRole>} />
             <Route path="/users" element={<RequireRole roles={rolesFor('/users')}><UsersPage /></RequireRole>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
