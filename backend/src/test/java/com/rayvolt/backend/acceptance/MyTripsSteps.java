@@ -130,8 +130,8 @@ public class MyTripsSteps {
 
     @When("the rider lists their trip history")
     public void listTripHistory() {
-        riderAHistory = service.history(riderAId);
-        riderBHistory = service.history(riderBId);
+        riderAHistory = service.history(riderAId, 0).trips();
+        riderBHistory = service.history(riderBId, 0).trips();
     }
 
     @Then("the trips are returned newest first with start and end hubs, duration, distance and charges")

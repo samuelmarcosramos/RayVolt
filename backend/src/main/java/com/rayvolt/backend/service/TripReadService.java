@@ -2,18 +2,16 @@ package com.rayvolt.backend.service;
 
 import com.rayvolt.backend.dto.TripChargeDto;
 import com.rayvolt.backend.dto.TripHistoryResponse;
+import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
-import com.rayvolt.backend.model.*;
-import com.rayvolt.backend.repository.*;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import java.util.Optional;
-import java.util.List;
-import org.springframework.data.domain.PageRequest;
-import com.rayvolt.backend.errors.BadRequestException;
-
+import com.rayvolt.backend.model.Hub;
+import com.rayvolt.backend.model.ScooterState;
+import com.rayvolt.backend.model.Trip;
+import com.rayvolt.backend.repository.HubRepository;
+import com.rayvolt.backend.repository.ScooterStateRepository;
+import com.rayvolt.backend.repository.TripRepository;
+import com.rayvolt.backend.repository.TripRiderRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -24,70 +22,68 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 @Service
 public class TripReadService {
+    private static final int HISTORY_PAGE_SIZE = 20;
+
     private final TripRepository trips;
     private final TripRiderRepository riders;
     private final ScooterStateRepository states;
     private final HubRepository hubs;
 
-    public TripReadService(TripRepository trips, TripRiderRepository riders, ScooterStateRepository states, HubRepository hubs) {
+    public TripReadService(TripRepository trips, TripRiderRepository riders, ScooterStateRepository states) {
+        this.trips = trips;
+        this.riders = riders;
+        this.states = states;
+        hubs = null;
+    }
+
+    @Autowired
+    public TripReadService(TripRepository trips, TripRiderRepository riders, ScooterStateRepository states,
+            HubRepository hubs) {
         this.trips = trips;
         this.riders = riders;
         this.states = states;
         this.hubs = hubs;
     }
 
-    public record History(List<Trip> trips, boolean hasNext) { }
+    public record History(List<TripHistoryResponse> trips, boolean hasNext) { }
 
     @Transactional(readOnly = true)
     public History history(Long riderId, int page) {
-        if (page < 0) throw new BadRequestException("Page must be zero or greater");
-        var result = trips.findByRiderIdAndEndedAtIsNotNullOrderByStartedAtDescIdDesc(
-                riderId, PageRequest.of(page, 20));
-        return new History(result.getContent(), result.hasNext());
-    }
-    @Transactional(readOnly = true)
-    public Trip get(Long id, Long riderId) {
-        Trip trip = trips.findById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
-        if (!riderId.equals(trip.getRiderId())) throw new ForbiddenException("Only the rider can read this trip");
-        return trip;
-    }
-
-    @Transactional
-    public Optional<Trip> current(Long riderId) {
-        riders.findByIdForUpdate(riderId).orElseThrow(() -> new ForbiddenException("Rider account not found"));
-        Optional<Trip> current = trips.findByRiderIdAndEndedAtIsNullAndCancelledAtIsNull(riderId);
-        current.ifPresent(trip -> {
-            ScooterState state = states.findById(trip.getScooterId()).orElse(null);
-            if (!trip.isUnlockConfirmed() && state != null && !state.isLocked()
-                    && !state.getReadingAt().isBefore(trip.getStartedAt())) {
-                trip.confirmUnlock();
-                trips.save(trip);
-            }
-        });
-        return current;
-    }
-
-    @Transactional(readOnly = true)
-    public List<TripHistoryResponse> history(Long riderId) {
-        List<Trip> riderTrips = trips.findByRiderIdAndEndedAtIsNotNullOrderByStartedAtDescIdDesc(riderId);
-        if (riderTrips.isEmpty()) {
-            return List.of();
+        if (page < 0) {
+            throw new BadRequestException("Page must be zero or greater");
         }
+        Slice<Trip> result = trips.findByRiderIdAndEndedAtIsNotNullOrderByStartedAtDescIdDesc(
+                riderId, PageRequest.of(page, HISTORY_PAGE_SIZE));
+        List<Trip> pageTrips = result.getContent();
+        Map<Long, String> hubNames = hubNamesFor(pageTrips);
+        List<TripHistoryResponse> history = pageTrips.stream()
+                .map(trip -> toHistoryResponse(trip, hubNames))
+                .toList();
+        return new History(history, result.hasNext());
+    }
+
+    private Map<Long, String> hubNamesFor(List<Trip> pageTrips) {
         Set<Long> hubIds = new HashSet<>();
-        for (Trip trip : riderTrips) {
-            if (trip.getStartHubId() != null) hubIds.add(trip.getStartHubId());
-            if (trip.getEndHubId() != null) hubIds.add(trip.getEndHubId());
+        for (Trip trip : pageTrips) {
+            if (trip.getStartHubId() != null) {
+                hubIds.add(trip.getStartHubId());
+            }
+            if (trip.getEndHubId() != null) {
+                hubIds.add(trip.getEndHubId());
+            }
         }
-        Map<Long, String> hubNames = hubs == null || hubIds.isEmpty()
+        return hubIds.isEmpty()
                 ? Map.of()
                 : hubs.findAllById(hubIds).stream()
                         .collect(Collectors.toMap(Hub::getId, Hub::getName));
-
-        return riderTrips.stream()
-                .map(trip -> toHistoryResponse(trip, hubNames))
-                .toList();
     }
 
     private TripHistoryResponse toHistoryResponse(Trip trip, Map<Long, String> hubNames) {
@@ -108,11 +104,11 @@ public class TripReadService {
         }
 
         long durationMinutes = Math.max(0L, Duration.between(trip.getStartedAt(), trip.getEndedAt()).toMinutes());
-        double kmRidden = trip.getKmRidden() != null ? trip.getKmRidden() : 0.0;
-        String startHubName = hubNames.getOrDefault(trip.getStartHubId(), "Hub #" + trip.getStartHubId());
+        double kmRidden = trip.getKmRidden() == null ? 0.0 : trip.getKmRidden();
+        String startHubName = hubName(trip.getStartHubId(), hubNames);
         String endHubName = trip.getEndHubId() == null
                 ? "Outside hub"
-                : hubNames.getOrDefault(trip.getEndHubId(), "Hub #" + trip.getEndHubId());
+                : hubName(trip.getEndHubId(), hubNames);
 
         return new TripHistoryResponse(
                 trip.getId(),
@@ -126,7 +122,37 @@ public class TripReadService {
                 durationMinutes,
                 kmRidden,
                 totalCharged,
-                List.copyOf(charges)
-        );
+                List.copyOf(charges));
+    }
+
+    private String hubName(Long hubId, Map<Long, String> hubNames) {
+        if (hubId == null) {
+            return "Unknown hub";
+        }
+        return hubNames.getOrDefault(hubId, "Hub #" + hubId);
+    }
+
+    @Transactional(readOnly = true)
+    public Trip get(Long id, Long riderId) {
+        Trip trip = trips.findById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
+        if (!riderId.equals(trip.getRiderId())) {
+            throw new ForbiddenException("Only the rider can read this trip");
+        }
+        return trip;
+    }
+
+    @Transactional
+    public Optional<Trip> current(Long riderId) {
+        riders.findByIdForUpdate(riderId).orElseThrow(() -> new ForbiddenException("Rider account not found"));
+        Optional<Trip> current = trips.findByRiderIdAndEndedAtIsNullAndCancelledAtIsNull(riderId);
+        current.ifPresent(trip -> {
+            ScooterState state = states.findById(trip.getScooterId()).orElse(null);
+            if (!trip.isUnlockConfirmed() && state != null && !state.isLocked()
+                    && !state.getReadingAt().isBefore(trip.getStartedAt())) {
+                trip.confirmUnlock();
+                trips.save(trip);
+            }
+        });
+        return current;
     }
 }

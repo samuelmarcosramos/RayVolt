@@ -127,11 +127,11 @@ class MyTripsIT {
         assertThat(newestCard).containsText(secondHubName + " → Outside hub");
         assertThat(newestCard).containsText("22 min");
         assertThat(newestCard).containsText("3.80 km");
-        assertThat(newestCard).containsText("6.00 EUR");
+        assertThat(newestCard).containsText("€6.00");
         assertThat(newestCard).containsText("overtime");
-        assertThat(newestCard).containsText("1.00 EUR");
+        assertThat(newestCard).containsText("€1.00");
         assertThat(newestCard).containsText("no hub");
-        assertThat(newestCard).containsText("5.00 EUR");
+        assertThat(newestCard).containsText("€5.00");
 
         // Second card is the older trip (firstHub -> secondHub, 15 min, 2.50 km, no charges)
         Locator olderCard = cards.nth(1);

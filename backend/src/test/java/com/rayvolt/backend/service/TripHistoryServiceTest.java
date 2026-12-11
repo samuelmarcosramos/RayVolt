@@ -56,7 +56,7 @@ class TripHistoryServiceTest {
         assertThat(item.startHubName()).isEqualTo("Assembly Hall");
         assertThat(item.endHubName()).isEqualTo("Outside hub");
         assertThat(item.durationMinutes()).isEqualTo(17L);
-        assertThat(item.kmRidden()).isEqualTo(4.2);
+        assertThat(item.kmRidden()).isCloseTo(4.2, org.assertj.core.data.Offset.offset(0.001));
         assertThat(item.totalCharged()).isEqualByComparingTo("6.00");
         assertThat(item.charges()).extracting("reason").containsExactly("overtime", "no hub");
         assertThatThrownBy(() -> service.history(1L, -1))

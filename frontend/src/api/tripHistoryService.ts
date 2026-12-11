@@ -1,10 +1,7 @@
 import { requestJson } from './http'
 
-export type TripCharge = {
-  reason: 'overtime' | 'no hub' | 'damage' | 'speeding' | string
-  amount: number
-  detail?: string | null
-}
+export type TripChargeReason = 'overtime' | 'no hub' | 'damage' | 'speeding'
+export type TripCharge = { reason: TripChargeReason; amount: number; detail: string | null }
 
 export type TripHistoryItem = {
   id: number
@@ -21,40 +18,42 @@ export type TripHistoryItem = {
   charges: TripCharge[]
 }
 
+export type TripHistoryPage = { trips: TripHistoryItem[]; hasNext: boolean }
+
+const chargeReasons: TripChargeReason[] = ['overtime', 'no hub', 'damage', 'speeding']
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
 function isTripCharge(value: unknown): value is TripCharge {
-  if (typeof value !== 'object' || value === null) return false
-  const c = value as Record<string, unknown>
-  return (
-    typeof c.reason === 'string' &&
-    typeof c.amount === 'number' &&
-    (c.detail === undefined || c.detail === null || typeof c.detail === 'string')
-  )
+  if (!isRecord(value)) return false
+  return chargeReasons.some(reason => reason === value.reason)
+    && isFiniteNumber(value.amount) && value.amount > 0
+    && (value.detail === null || typeof value.detail === 'string')
 }
 
 function isTripHistoryItem(value: unknown): value is TripHistoryItem {
-  if (typeof value !== 'object' || value === null) return false
-  const t = value as Record<string, unknown>
-  return (
-    typeof t.id === 'number' &&
-    typeof t.scooterId === 'number' &&
-    typeof t.startedAt === 'string' &&
-    typeof t.endedAt === 'string' &&
-    typeof t.startHubId === 'number' &&
-    typeof t.startHubName === 'string' &&
-    (t.endHubId === null || typeof t.endHubId === 'number') &&
-    typeof t.endHubName === 'string' &&
-    typeof t.durationMinutes === 'number' &&
-    typeof t.kmRidden === 'number' &&
-    typeof t.totalCharged === 'number' &&
-    Array.isArray(t.charges) &&
-    t.charges.every(isTripCharge)
-  )
+  if (!isRecord(value)) return false
+  return isFiniteNumber(value.id) && isFiniteNumber(value.scooterId)
+    && typeof value.startedAt === 'string' && Number.isFinite(Date.parse(value.startedAt))
+    && typeof value.endedAt === 'string' && Number.isFinite(Date.parse(value.endedAt))
+    && isFiniteNumber(value.startHubId) && typeof value.startHubName === 'string'
+    && (value.endHubId === null || isFiniteNumber(value.endHubId)) && typeof value.endHubName === 'string'
+    && Number.isInteger(value.durationMinutes) && isFiniteNumber(value.kmRidden) && value.kmRidden >= 0
+    && isFiniteNumber(value.totalCharged) && value.totalCharged >= 0
+    && Array.isArray(value.charges) && value.charges.every(isTripCharge)
 }
 
-function isTripHistoryList(value: unknown): value is TripHistoryItem[] {
-  return Array.isArray(value) && value.every(isTripHistoryItem)
+function isTripHistoryPage(value: unknown): value is TripHistoryPage {
+  return isRecord(value) && Array.isArray(value.trips) && value.trips.every(isTripHistoryItem)
+    && typeof value.hasNext === 'boolean'
 }
 
-export function fetchMyTrips(signal?: AbortSignal): Promise<TripHistoryItem[]> {
-  return requestJson<TripHistoryItem[]>('/api/trips', isTripHistoryList, { signal })
+export function fetchMyTrips(page: number, signal?: AbortSignal): Promise<TripHistoryPage> {
+  return requestJson<TripHistoryPage>(`/api/trips?page=${page}`, isTripHistoryPage, { signal })
 }

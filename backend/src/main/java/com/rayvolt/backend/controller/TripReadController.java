@@ -1,6 +1,5 @@
 package com.rayvolt.backend.controller;
 
-import com.rayvolt.backend.dto.TripHistoryResponse;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.service.TripReadService;
 import io.swagger.v3.oas.annotations.Operation;
