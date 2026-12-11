@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-38")
 class MaintenanceTicketServiceTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
     private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);
@@ -53,7 +55,7 @@ class MaintenanceTicketServiceTest {
     private final CommandService commands = mock(CommandService.class);
     private final TripRepository trips = mock(TripRepository.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(
-            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, mock(PaymentGateway.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, mock(PaymentGateway.class), Clock.fixed(NOW, ZoneOffset.UTC), new BusinessEvents(meters));
 
     @Test
     void createsOpenTicketAndMovesAvailableScooterToMaintenance() {
@@ -67,6 +69,7 @@ class MaintenanceTicketServiceTest {
         assertThat(created.getStatus()).hasToString("OPEN");
         assertThat(created.getSlaDeadline()).isEqualTo(NOW.plusSeconds(4 * 60 * 60));
         verify(fleet).changeStatus(7L, ScooterStatus.MAINTENANCE, StateChangeCause.TICKET);
+        assertThat(counted("ticket_opened")).isEqualTo(1);
     }
 
     @Test
@@ -130,6 +133,7 @@ class MaintenanceTicketServiceTest {
         assertThatThrownBy(() -> service.create(8L, MaintenanceTicketType.REPAIR, "Fault",
                 MaintenanceTicketPriority.HIGH)).isInstanceOf(ConflictException.class);
         verifyNoInteractions(tickets, fleet);
+        assertThat(counted("ticket_opened")).isZero();
     }
 
     @Test
@@ -264,10 +268,12 @@ class MaintenanceTicketServiceTest {
             assertThat(closed.isClosedLate()).isFalse();
             verify(fleet).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.TICKET);
             verifyNoInteractions(sse);
+            assertThat(counted("ticket_closed")).as("Counted only after the commit").isZero();
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
             verify(sse).publish(scooter, null);
             verify(commands, never()).send(any(), any());
+            assertThat(counted("ticket_closed")).isEqualTo(1);
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -318,7 +324,7 @@ class MaintenanceTicketServiceTest {
                         ScooterCommand.CLEAR_FAULT, CommandReply.Status.COMPLETED, null)));
         MaintenanceTicketService lateService = new MaintenanceTicketService(
                 tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips,
-                mock(PaymentGateway.class), Clock.fixed(NOW.plusSeconds(5 * 60 * 60), ZoneOffset.UTC));
+                mock(PaymentGateway.class), Clock.fixed(NOW.plusSeconds(5 * 60 * 60), ZoneOffset.UTC), new BusinessEvents(meters));
         TransactionSynchronizationManager.initSynchronization();
 
         try {
@@ -390,5 +396,9 @@ class MaintenanceTicketServiceTest {
         when(technician.getRole()).thenReturn(Role.TECHNICIAN);
         when(users.findById(id)).thenReturn(Optional.of(technician));
         return technician;
+    }
+
+    private double counted(String event) {
+        return meters.get("rayvolt.business.events").tag("event", event).counter().count();
     }
 }

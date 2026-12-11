@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import com.rayvolt.backend.service.*;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-16")
 class TripStartTransactionTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TripRepository trips = mock(TripRepository.class);
     private final TripRiderRepository riders = mock(TripRiderRepository.class);
     private final TripPolicyRepository policies = mock(TripPolicyRepository.class);
@@ -25,7 +27,7 @@ class TripStartTransactionTest {
     private final TripRulesService rules = mock(TripRulesService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final TripStartTransaction service = new TripStartTransaction(trips, riders, policies, bookings, scooters,
-            states, lifecycle, deposits, sse, Clock.fixed(now, ZoneOffset.UTC), rules);
+            states, lifecycle, deposits, sse, Clock.fixed(now, ZoneOffset.UTC), rules, new BusinessEvents(meters));
     private Scooter scooter;
 
     @BeforeEach
@@ -49,6 +51,15 @@ class TripStartTransactionTest {
     private void telemetry(PositionStatus position, boolean locked, boolean fault) {
         when(states.findById(7L)).thenReturn(Optional.of(new ScooterState(new TelemetryReading(
                 7L, now, 10, locked, 0, 1L, 40, -8, position, fault), now)));
+    }
+
+    @Test
+    void confirmedUnlockIsCountedAsAStartedTrip() {
+        Trip trip = mock(Trip.class);
+        when(trips.findByIdForUpdate(5L)).thenReturn(Optional.of(trip));
+        service.confirm(5L);
+        verify(trip).confirmUnlock();
+        assertThat(counted("trip_started")).isEqualTo(1);
     }
 
     @Test
@@ -165,5 +176,9 @@ class TripStartTransactionTest {
         assertThatThrownBy(() -> service.prepare(1L, 7L)).isInstanceOf(NotFoundException.class);
         when(policies.findById(RiderCategory.WORKER)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.prepare(1L, 7L)).isInstanceOf(ForbiddenException.class);
+    }
+
+    private double counted(String event) {
+        return meters.get("rayvolt.business.events").tag("event", event).counter().count();
     }
 }
