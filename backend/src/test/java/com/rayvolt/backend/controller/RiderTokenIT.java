@@ -5,6 +5,7 @@ import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.TripRider;
 import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.DepositAccountRepository;
 import com.rayvolt.backend.repository.TripRiderRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +31,7 @@ class RiderTokenIT {
     @LocalServerPort private int port;
     @Autowired private UserAccountRepository users;
     @Autowired private TripRiderRepository riders;
+    @Autowired private DepositAccountRepository deposits;
     @Autowired private PasswordEncoder passwords;
     private final HttpClient client = HttpClient.newHttpClient();
     private static final String ADMIN_EMAIL = "admin-token@valdren.example";
@@ -41,6 +43,7 @@ class RiderTokenIT {
     void removeAccounts() {
         for (String email : new String[] {EMAIL, ADMIN_EMAIL, CREATED_EMAIL, OPERATOR_EMAIL}) {
             users.findByEmail(email).ifPresent(user -> {
+                deposits.deleteById(user.getId());
                 riders.findById(user.getId()).ifPresent(riders::delete);
                 users.delete(user);
             });
