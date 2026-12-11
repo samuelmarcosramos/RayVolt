@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import type { MaintenanceTicket } from '../../api/maintenanceTicketService'
-import { dueText, formatDeadline, isAtRisk, isLate, PRIORITY_LABELS, STATUS_LABELS, TYPE_LABELS } from '../../utils/tickets'
+import { DAMAGE_LABELS, dueText, formatDeadline, isAtRisk, isLate, PRIORITY_LABELS, STATUS_LABELS, TYPE_LABELS } from '../../utils/tickets'
 import Card from './Card'
 import './TicketCard.css'
 
 type Props = {
   ticket: Pick<MaintenanceTicket, 'id' | 'type' | 'priority' | 'status' | 'slaDeadline' | 'description'>
+    & Partial<Pick<MaintenanceTicket, 'damageStatus'>>
   scooter: string
   hub?: string | null
   assignee?: string | null
@@ -33,6 +34,8 @@ export default function TicketCard({ ticket, scooter, hub, assignee, now, childr
         <div><dt>SLA deadline</dt><dd>{formatDeadline(ticket.slaDeadline)}
           <span className={late ? 'ticket-due ticket-due--late' : 'ticket-due'}>{dueText(ticket.slaDeadline, now)}</span>
           {atRisk && <span className="ticket-risk">At risk</span>}</dd></div>
+        {ticket.damageStatus && <div className="ticket-card-damage"><dt>Damage</dt><dd>
+          <span className={`ticket-damage ticket-damage--${ticket.damageStatus.toLowerCase()}`}>{DAMAGE_LABELS[ticket.damageStatus]}</span></dd></div>}
       </dl>
       {children && <div className="ticket-card-actions">{children}</div>}
     </article>

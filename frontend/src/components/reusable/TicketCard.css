@@ -21,3 +21,10 @@
 .ticket-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--border); }
 .ticket-card-actions .select { flex: 1 1 12rem; }
 .ticket-card-actions .action-button { flex: 1 1 8rem; }
+.ticket-card-damage { grid-column: 1 / -1; }
+.ticket-damage { font-weight: 700; }
+.ticket-damage--pending { color: var(--orange); }
+.ticket-damage--confirmed { color: var(--danger); }
+.ticket-damage--rejected { color: var(--text-muted); }
+.ticket-damage-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; flex: 1 1 100%; }
+.ticket-damage-actions .action-button { white-space: nowrap; }

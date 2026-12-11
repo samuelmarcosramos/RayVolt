@@ -62,6 +62,13 @@ public class MaintenanceTicket {
     @Column(nullable = false)
     private MaintenanceTicketStatus status;
 
+    @Column(name = "trip_id")
+    private Long tripId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "damage_status")
+    private DamageStatus damageStatus;
+
     protected MaintenanceTicket() {
     }
 
@@ -138,6 +145,35 @@ public class MaintenanceTicket {
         return closedLate;
     }
 
+    public Long getTripId() {
+        return tripId;
+    }
+
+    public DamageStatus getDamageStatus() {
+        return damageStatus;
+    }
+
+    public void reportedFromTrip(Long tripId) {
+        if (tripId == null || tripId <= 0) {
+            throw new BadRequestException("Trip ID must be a positive number");
+        }
+        this.tripId = tripId;
+        this.damageStatus = DamageStatus.PENDING;
+    }
+
+    public void decideDamage(boolean confirmed) {
+        if (damageStatus == null) {
+            throw new ConflictException("Only a ticket from a rider's damage report can charge for damage");
+        }
+        if (damageStatus != DamageStatus.PENDING) {
+            throw new ConflictException("The damage on this ticket has already been decided");
+        }
+        if (status == MaintenanceTicketStatus.CLOSED) {
+            throw new ConflictException("The damage cannot be decided on a closed ticket");
+        }
+        damageStatus = confirmed ? DamageStatus.CONFIRMED : DamageStatus.REJECTED;
+    }
+
     public void markFaultRelated() {
         faultRelated = true;
     }
@@ -152,6 +188,9 @@ public class MaintenanceTicket {
     public void close(String note, Instant closedAt) {
         if (status != MaintenanceTicketStatus.IN_PROGRESS) {
             throw new ConflictException("Only in-progress tickets can be closed");
+        }
+        if (damageStatus == DamageStatus.PENDING) {
+            throw new ConflictException("Confirm or reject the reported damage before closing the ticket");
         }
         if (note == null || note.isBlank() || note.strip().length() > 500) {
             throw new BadRequestException("Close note must contain 1 to 500 characters");

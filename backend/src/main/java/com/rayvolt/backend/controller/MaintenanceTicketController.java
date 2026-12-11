@@ -7,10 +7,12 @@ import com.rayvolt.backend.service.MaintenanceTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -77,6 +79,23 @@ public class MaintenanceTicketController {
         return service.close(ticketId, UserIdentity.requireId(principal), request.note());
     }
 
+    @PostMapping("/{ticketId}/damage/confirm")
+    @Operation(summary = "Confirm the damage a rider reported",
+            description = "On a ticket opened from a rider's damage report, charges the fee to that rider's trip. "
+                    + "The fee must be more than 0 and at most the client manager's damage fee. "
+                    + "A ticket decides its damage only once (409).")
+    public MaintenanceTicket confirmDamage(@PathVariable Long ticketId, Principal principal,
+            @Valid @RequestBody ConfirmDamageRequest request) {
+        return service.confirmDamage(ticketId, UserIdentity.requireId(principal), request.fee());
+    }
+
+    @PostMapping("/{ticketId}/damage/reject")
+    @Operation(summary = "Reject the damage a rider reported",
+            description = "Marks the reported damage as not confirmed, so the rider is not charged.")
+    public MaintenanceTicket rejectDamage(@PathVariable Long ticketId, Principal principal) {
+        return service.rejectDamage(ticketId, UserIdentity.requireId(principal));
+    }
+
     @PatchMapping("/{ticketId}/assignee")
     @Operation(summary = "Assign an open ticket", description = "Assigns or reassigns an open ticket to a technician.")
     public MaintenanceTicket assign(@PathVariable Long ticketId,
@@ -92,6 +111,9 @@ public class MaintenanceTicketController {
     }
 
     public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
+    }
+
+    public record ConfirmDamageRequest(@NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal fee) {
     }
 
     public record CloseMaintenanceTicketRequest(@NotBlank @Size(max = 500) String note) {

@@ -13,6 +13,7 @@ import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
+import com.rayvolt.backend.repository.TripRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,7 +29,8 @@ class OpenTicketsServiceTest {
     private final MaintenanceTicketService service = new MaintenanceTicketService(
             tickets, mock(UserAccountRepository.class), mock(ScooterRepository.class), mock(HubRepository.class),
             mock(ScooterStateRepository.class), mock(BookingService.class), mock(FleetService.class),
-            mock(SseService.class), mock(CommandService.class), Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(SseService.class), mock(CommandService.class), mock(TripRepository.class), mock(PaymentGateway.class),
+            Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void operatorListLeavesOutOnlyClosedTickets() {

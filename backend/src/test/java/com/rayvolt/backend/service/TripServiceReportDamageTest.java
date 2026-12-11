@@ -43,11 +43,10 @@ class TripServiceReportDamageTest {
     }
 
     @Test
-    void damageReportOpensAMediumRepairTicketForTheTripScooterWithTheDescription() {
+    void damageReportOpensATicketForTheTripAndItsScooterWithTheDescription() {
         telemetry(PositionStatus.AT_HUB);
         assertThat(service.endForRider(3L, 1L, damage)).isSameAs(trip);
-        verify(tickets).create(7L, MaintenanceTicketType.REPAIR, "Front brake does not work",
-                MaintenanceTicketPriority.MEDIUM);
+        verify(tickets).createFromDamageReport(3L, 7L, "Front brake does not work");
         assertThat(trip.getEndedAt()).isEqualTo(now);
     }
 
@@ -56,8 +55,7 @@ class TripServiceReportDamageTest {
         telemetry(PositionStatus.AT_HUB);
         service.endForRider(3L, 1L, damage);
         InOrder order = inOrder(tickets, trips, lifecycle);
-        order.verify(tickets).create(7L, MaintenanceTicketType.REPAIR, "Front brake does not work",
-                MaintenanceTicketPriority.MEDIUM);
+        order.verify(tickets).createFromDamageReport(3L, 7L, "Front brake does not work");
         order.verify(trips).save(trip);
     }
 
