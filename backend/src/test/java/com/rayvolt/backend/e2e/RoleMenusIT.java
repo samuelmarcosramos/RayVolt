@@ -30,7 +30,7 @@ class RoleMenusIT {
             "OPERATOR;       Home,Fleet,Hubs;      /availability",
             "TECHNICIAN;     Home,Fleet,Technician tickets; /hubs",
             "CLIENT_MANAGER; Home,Fleet,Rules;           /metrics",
-            "ADMIN;          Home,Metrics,Accounts; /fleet"})
+            "ADMIN;          Home,Metrics,Accounts,Pricing; /fleet"})
     void eachRoleSeesOnlyItsOwnMenuAndPages(Role role, String menu, String forbiddenPage, Page page) {
         E2eLogin.as(page, port, role, users, passwords);
         assertThat(page.getByRole(AriaRole.NAVIGATION, new Page.GetByRoleOptions().setName("Main"))

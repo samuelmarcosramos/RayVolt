@@ -20,10 +20,11 @@ public class TripService {
     private final MaintenanceTicketService tickets;
     private final Clock clock;
     private final PaymentGateway deposits;
+    private final ClientPricingService pricing;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle,
-            SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits) {
+            SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits, ClientPricingService pricing) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
@@ -33,6 +34,7 @@ public class TripService {
         this.tickets = tickets;
         this.clock = clock;
         this.deposits = deposits;
+        this.pricing = pricing;
     }
 
     @Transactional
@@ -82,7 +84,8 @@ public class TripService {
         if (state.getPositionStatus() == PositionStatus.AT_HUB && hubId == null) {
             throw new ConflictException("Telemetry hub is missing");
         }
-        trip.end(clock.instant(), state, hubId);
+        var clientRate = pricing.lockedRate();
+        trip.end(clock.instant(), state, hubId, clientRate);
         if (settleDeposit) trip.settleDeposit(deposits.settle(id, trip.getTotalCharge()));
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);

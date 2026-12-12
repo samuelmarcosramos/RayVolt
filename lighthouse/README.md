@@ -10,7 +10,7 @@ Puppeteer drives Chrome: it logs in through the login form and clicks to the scr
 | `operator` | Fleet dashboard, Fleet map view (click Map), Hubs, Add hub form (click Add hub) |
 | `technician` | Technician tickets |
 | `client-manager` | Rules |
-| `admin` | Metrics, Accounts |
+| `admin` | Metrics, Accounts, Pricing |
 
 Before anything else the script reads every page path in `frontend/src/auth/access.ts` and stops with an error if a page is in none of the flows,
 so a new page cannot skip the audit.

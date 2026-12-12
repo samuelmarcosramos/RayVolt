@@ -19,13 +19,15 @@ class TripServiceTest {
     private final ScooterLifecycleService lifecycle = mock(ScooterLifecycleService.class);
     private final SseService sse = mock(SseService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
+    private final ClientPricingService pricing = mock(ClientPricingService.class);
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class));
+            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class), pricing);
     private Trip trip;
     private Scooter scooter;
 
     @BeforeEach
     void setup() {
+        when(pricing.lockedRate()).thenReturn(new BigDecimal("0.10"));
         trip = new Trip(7L, now.minusSeconds(600), 1L, 0, 30, BigDecimal.ONE);
         scooter = new Scooter(7L, "Standard", 1L, ScooterStatus.IN_USE);
         when(trips.findScooterIdById(3L)).thenReturn(Optional.of(7L));

@@ -21,11 +21,13 @@ class TripDepositSettlementTest {
     private final SseService sse = mock(SseService.class);
     private final MaintenanceTicketService tickets = mock(MaintenanceTicketService.class);
     private final PaymentGateway deposits = mock(PaymentGateway.class);
+    private final ClientPricingService pricing = mock(ClientPricingService.class);
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, tickets, Clock.fixed(NOW, ZoneOffset.UTC), deposits);
+            sse, tickets, Clock.fixed(NOW, ZoneOffset.UTC), deposits, pricing);
     private Trip trip;
 
     @BeforeEach void activeTrip() {
+        when(pricing.lockedRate()).thenReturn(new BigDecimal("0.10"));
         var rules = new TripRules(new RuleValues(10, 5, new BigDecimal("0.50"), new BigDecimal("5"),
                 new BigDecimal("7.50"), new BigDecimal("2"), new BigDecimal("20")), "manager", NOW);
         trip = new Trip(1L, 7L, NOW.minusSeconds(600), 1L, 0, 30, rules);
