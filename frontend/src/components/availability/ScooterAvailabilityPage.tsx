@@ -7,9 +7,8 @@ import { getAvailableScooters, type AvailableScooter } from '../../api/availabil
 import { getHubs, type Hub } from '../../api/hubService'
 import { batteryColor } from '../../utils/fleet'
 import SiteMap, { type MapHub } from '../reusable/SiteMap'
+import { SCOOTER_TYPES } from '../../utils/scooterTypes'
 import './ScooterAvailabilityPage.css'
-
-const TYPE_FILTERS = ['All', 'Standard', 'Cargo', 'Patrol']
 
 function isOfType(scooter: AvailableScooter, type: string) {
   return type === 'All' || scooter.type.toLowerCase() === type.toLowerCase()
@@ -21,7 +20,13 @@ function ScooterAvailabilityPage() {
   const [loadError, setLoadError] = useState(false)
   const ride = useRide()
   const [parameters, setParameters] = useSearchParams()
-  const selectedType = parameters.get('type') || 'All'
+  const allowedTypes = ride.terms?.allowedTypes
+  const typeFilters = useMemo(() => {
+    const types = allowedTypes ? SCOOTER_TYPES.filter((type) => allowedTypes.includes(type.toLowerCase())) : SCOOTER_TYPES
+    return types.length > 1 ? ['All', ...types] : [...types]
+  }, [allowedTypes])
+  const requestedType = parameters.get('type') || 'All'
+  const selectedType = typeFilters.includes(requestedType) ? requestedType : typeFilters[0]
   const hubParameter = parameters.get('hub')
   const selectedHubId = hubParameter ? Number(hubParameter) : null
   const [retry, setRetry] = useState(0)
@@ -151,7 +156,7 @@ function ScooterAvailabilityPage() {
         </div>
 
         <div className="ride-filters" role="group" aria-label="Filter by scooter type">
-          {TYPE_FILTERS.map((type) => (
+          {typeFilters.map((type) => (
             <button
               key={type}
               type="button"

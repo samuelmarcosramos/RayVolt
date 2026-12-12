@@ -22,7 +22,6 @@ import java.util.stream.Stream;
 
 @Service
 public class FleetService {
-    private static final Set<String> SCOOTER_TYPES = Set.of("standard", "cargo", "patrol");
     private static final Logger LOG = LoggerFactory.getLogger(FleetService.class);
     private final ScooterRepository scooters;
     private final HubRepository hubs;
@@ -54,7 +53,7 @@ public class FleetService {
             throw new BadRequestException("Scooter type must not be blank");
         }
         String normalizedType = type == null ? null : type.strip();
-        if (normalizedType != null && !SCOOTER_TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
+        if (normalizedType != null && !Scooter.TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
             throw new BadRequestException("Unsupported scooter type");
         }
         return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, minimumBattery);

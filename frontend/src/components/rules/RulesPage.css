@@ -24,8 +24,11 @@
 .rules-roles form { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; }
 .rules-roles label { display: flex; flex-direction: column; gap: 0.6rem; font-weight: 600; }
 .rules-unit { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; color: var(--text-muted); }
-.rules-roles input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 8rem; }
-.rules-roles input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rules-roles input:not([type='checkbox']) { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 8rem; }
+.rules-roles input:not([type='checkbox']):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rules-types { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.rules-types legend { padding: 0; margin-bottom: 0.6rem; font-weight: 600; }
+.rules-roles .rules-type { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
 
 .rules-page input[type='number'] {
   appearance: textfield;

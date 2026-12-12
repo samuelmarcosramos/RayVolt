@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/rules/categories")
@@ -21,10 +22,13 @@ public class CategoryRulesController {
 
     public record HoursRequest(LocalTime allowedFrom, LocalTime allowedUntil) { }
 
+    public record TypesRequest(Set<String> types) { }
+
     @GetMapping
     @Operation(summary = "Read the rules of each rider category", description = "Client managers only. One entry per "
             + "rider category (WORKER, SECURITY_GUARD, CONTRACTOR, VISITOR) with its max trip time in minutes and the "
-            + "hours its riders may book or start trips (allowedFrom, allowedUntil, in timeZone).")
+            + "hours its riders may book or start trips (allowedFrom, allowedUntil, in timeZone), and the scooter types they "
+            + "may use (allowedTypes, lower case, in the order standard, cargo, patrol).")
     public List<CategoryRules> list() {
         return service.list();
     }
@@ -47,5 +51,15 @@ public class CategoryRulesController {
             + "policy.")
     public CategoryRules changeHours(@PathVariable RiderCategory category, @RequestBody HoursRequest request) {
         return service.changeHours(category, request.allowedFrom(), request.allowedUntil());
+    }
+
+    @PutMapping("/{category}/types")
+    @Operation(summary = "Set the scooter types a rider category may use", description = "Client managers only. "
+            + "types is a list of standard, cargo and patrol (any case) with at least one entry. Riders of the category "
+            + "only see these types in the available list, and bookings and trip starts on another type return 403; "
+            + "trips already running are not stopped. Returns 400 when the list is empty or has an unknown type and "
+            + "404 when the category has no trip policy.")
+    public CategoryRules changeTypes(@PathVariable RiderCategory category, @RequestBody TypesRequest request) {
+        return service.changeTypes(category, request.types());
     }
 }

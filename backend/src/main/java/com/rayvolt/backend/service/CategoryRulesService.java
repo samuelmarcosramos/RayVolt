@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class CategoryRulesService {
@@ -40,6 +41,13 @@ public class CategoryRulesService {
     public CategoryRules changeHours(RiderCategory category, LocalTime from, LocalTime until) {
         TripPolicy policy = policyOf(category);
         policy.changeHours(from, until);
+        return CategoryRules.from(policies.save(policy));
+    }
+
+    @Transactional
+    public CategoryRules changeTypes(RiderCategory category, Set<String> types) {
+        TripPolicy policy = policyOf(category);
+        policy.changeTypes(types);
         return CategoryRules.from(policies.save(policy));
     }
 

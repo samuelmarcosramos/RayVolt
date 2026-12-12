@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { getRules, listCategoryRules, ROLE_NAMES, saveHours, saveMaxMinutes, saveRules } from '../../api/rulesService'
+import { getRules, listCategoryRules, ROLE_NAMES, saveHours, saveMaxMinutes, saveRules, saveTypes } from '../../api/rulesService'
 import type { CategoryRules, RuleValues, TripRules } from '../../api/rulesService'
 import { formProblem } from '../../utils/formCheck'
+import { SCOOTER_TYPES } from '../../utils/scooterTypes'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
 import './RulesPage.css'
@@ -17,7 +18,7 @@ const fields: { key: keyof RuleValues; label: string; unit: string; max: number;
   { key: 'depositAmount', label: 'Deposit', unit: 'EUR', max: 9999999999.99, step: 0.01 },
 ]
 
-type RoleField = 'max' | 'from' | 'until'
+type RoleField = 'max' | 'from' | 'until' | 'types'
 
 /** Times come as HH:mm or HH:mm:ss; time inputs use HH:mm. */
 function hhmm(time: string) {
@@ -26,6 +27,7 @@ function hhmm(time: string) {
 
 function storedValue(role: CategoryRules, field: RoleField) {
   if (field === 'max') return String(role.maxMinutes)
+  if (field === 'types') return SCOOTER_TYPES.map(type => type.toLowerCase()).filter(type => role.allowedTypes.includes(type)).join()
   return hhmm(field === 'from' ? role.allowedFrom : role.allowedUntil)
 }
 
@@ -41,7 +43,7 @@ function roleFieldProblem(input: HTMLInputElement): string | null {
   return null
 }
 
-/** Max trip time and allowed hours of each rider role. Each role is saved on its own. */
+/** Max trip time, allowed hours and scooter types of each rider role. Each one is saved on its own. */
 function RoleRules() {
   const [roles, setRoles] = useState<CategoryRules[] | null>(null)
   const [draft, setDraft] = useState<Partial<Record<string, string>>>({})
@@ -92,6 +94,25 @@ function RoleRules() {
     }
   }
 
+  function toggleType(role: CategoryRules, type: string, on: boolean) {
+    const current = value(role, 'types').split(',').filter(Boolean)
+    const next = SCOOTER_TYPES.map(known => known.toLowerCase())
+      .filter(known => known === type ? on : current.includes(known))
+    setDraft(drafts => ({ ...drafts, [`${role.category}:types`]: next.join() }))
+  }
+
+  function saveRoleTypes(event: FormEvent<HTMLFormElement>, role: CategoryRules, label: string) {
+    const types = value(role, 'types').split(',').filter(Boolean)
+    if (types.length === 0) {
+      event.preventDefault()
+      setMessage('')
+      setError(`Choose at least one scooter type for ${label}.`)
+      return
+    }
+    save(event, role, ['types'], () => saveTypes(role.category, types),
+      `Scooter types for ${label} saved. Bookings and new trips will use them.`)
+  }
+
   function input(role: CategoryRules, field: RoleField, label: string) {
     return <input name={field} type={field === 'max' ? 'number' : 'time'} min={field === 'max' ? '1' : undefined}
       step={field === 'max' ? '1' : undefined} required aria-label={label} value={value(role, field)}
@@ -102,7 +123,8 @@ function RoleRules() {
   return <Card className="rules-card">
     <h2>Rules per role</h2>
     <p className="rules-hint">Trips longer than the max time plus the grace period are charged overtime.
-      Outside the allowed hours riders cannot book or start a trip; trips already running are not stopped.
+      Outside the allowed hours, or on a scooter type their role cannot use, riders cannot book or start a trip;
+      trips already running are not stopped.
       The same start and end hour means all day. Changes apply to new trips only.</p>
     {error && <p role="alert">{error}</p>}
     {!roles && !error && <p role="status">Loading rules per role…</p>}
@@ -129,6 +151,19 @@ function RoleRules() {
             disabled={!changed(role, 'from', 'until')} aria-label={`Save allowed hours for ${label}`}>Save</ActionButton>
         </form>
         <p className="rules-zone">Hours in {role.timeZone}.</p>
+        <form noValidate onSubmit={event => saveRoleTypes(event, role, label)}>
+          <fieldset className="rules-types" disabled={pending !== ''}>
+            <legend>Scooter types</legend>
+            {SCOOTER_TYPES.map(type => <label key={type} className="rules-type">
+              <input type="checkbox" aria-label={`${type} scooters for ${label}`}
+                checked={value(role, 'types').split(',').includes(type.toLowerCase())}
+                onChange={event => toggleType(role, type.toLowerCase(), event.target.checked)} />
+              {type}
+            </label>)}
+          </fieldset>
+          <ActionButton type="submit" pending={pending === `${role.category}:types`} disabled={!changed(role, 'types')}
+            aria-label={`Save scooter types for ${label}`}>Save</ActionButton>
+        </form>
       </li>
     })}</ul>}
     {message && <p role="status">{message}</p>}
