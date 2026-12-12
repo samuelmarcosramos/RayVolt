@@ -5,6 +5,7 @@ import type { CategoryRules, RuleValues, TripRules } from '../../api/rulesServic
 import { formProblem } from '../../utils/formCheck'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
+import SpeedLimits from './SpeedLimits'
 import './RulesPage.css'
 
 const fields: { key: keyof RuleValues; label: string; unit: string; max: number; step: number }[] = [
@@ -211,5 +212,6 @@ export default function RulesPage() {
       <p className="rules-audit">Last changed by {rules.changedBy} at <time dateTime={rules.changedAt}>{new Date(rules.changedAt).toLocaleString('en-GB')}</time>.</p>
     </Card>}
     <RoleRules />
+    <SpeedLimits />
   </section>
 }

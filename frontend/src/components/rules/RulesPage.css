@@ -36,3 +36,7 @@
   appearance: none;
   margin: 0;
 }
+.rules-card .site-map { height: clamp(18rem, 45vw, 26rem); margin-bottom: 1.5rem; }
+.rules-speed-zones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rules-speed-zones li { border-bottom: 0; padding-bottom: 0; }
+@media (max-width: 600px) { .rules-speed-zones { grid-template-columns: 1fr; } }

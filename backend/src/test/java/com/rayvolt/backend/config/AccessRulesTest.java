@@ -48,6 +48,7 @@ class AccessRulesTest {
     @MockitoBean PaymentGateway payments;
     @MockitoBean TripRulesService rules;
     @MockitoBean CategoryRulesService categoryRules;
+    @MockitoBean SpeedZoneService speedZones;
     @MockitoBean BookingService bookings;
     @MockitoBean TripStartService tripStarts;
     @MockitoBean TripReadService tripReads;
@@ -93,6 +94,8 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/rules/categories", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/max-minutes", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/hours", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/zones", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules/zones/1/speed-limit", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", ADMINS),
                 new Endpoint(HttpMethod.GET, "/api/scooters", FLEET_READERS),
                 new Endpoint(HttpMethod.GET, "/api/scooters/1", FLEET_READERS),
