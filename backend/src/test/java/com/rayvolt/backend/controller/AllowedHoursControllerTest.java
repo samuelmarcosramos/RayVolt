@@ -52,7 +52,7 @@ class AllowedHoursControllerTest {
     void clientManagerSetsTheStartAndEndHourOfARole() throws Exception {
         when(service.changeHours(RiderCategory.WORKER, LocalTime.of(8, 0), LocalTime.of(18, 0)))
                 .thenReturn(new CategoryRules(RiderCategory.WORKER, 30, LocalTime.of(8, 0), LocalTime.of(18, 0),
-                        "Europe/Lisbon"));
+                        "Europe/Lisbon", List.of("standard", "cargo", "patrol")));
         setHours("WORKER", "{\"allowedFrom\":\"08:00\",\"allowedUntil\":\"18:00\"}", Role.CLIENT_MANAGER)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.category").value("WORKER"))
@@ -64,7 +64,7 @@ class AllowedHoursControllerTest {
     @Test
     void theListShowsTheHoursOfEachRole() throws Exception {
         when(service.list()).thenReturn(List.of(new CategoryRules(RiderCategory.WORKER, 30, LocalTime.of(8, 0),
-                LocalTime.of(18, 0), "Europe/Lisbon")));
+                LocalTime.of(18, 0), "Europe/Lisbon", List.of("standard", "cargo", "patrol"))));
         mvc.perform(get("/api/rules/categories").with(as(Role.CLIENT_MANAGER)))
                 .andExpect(jsonPath("$[0].allowedFrom").value(org.hamcrest.Matchers.startsWith("08:00")))
                 .andExpect(jsonPath("$[0].allowedUntil").value(org.hamcrest.Matchers.startsWith("18:00")));

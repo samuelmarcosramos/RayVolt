@@ -8,6 +8,7 @@ import com.rayvolt.backend.model.TripPolicy;
 import com.rayvolt.backend.repository.TripPolicyRepository;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 import java.time.LocalTime;
 import java.util.Optional;
 import java.util.Set;
@@ -33,7 +34,7 @@ class AllowedHoursServiceTest {
         when(policies.save(worker)).thenReturn(worker);
         CategoryRules saved = service.changeHours(RiderCategory.WORKER, LocalTime.of(8, 0), LocalTime.of(18, 0));
         assertThat(saved).isEqualTo(new CategoryRules(RiderCategory.WORKER, 30, LocalTime.of(8, 0),
-                LocalTime.of(18, 0), "Europe/Lisbon"));
+                LocalTime.of(18, 0), "Europe/Lisbon", List.of("standard")));
         verify(policies).save(worker);
     }
 

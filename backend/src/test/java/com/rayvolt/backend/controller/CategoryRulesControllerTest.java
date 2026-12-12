@@ -39,7 +39,8 @@ class CategoryRulesControllerTest {
     }
 
     private static CategoryRules allDay(RiderCategory category, int maxMinutes) {
-        return new CategoryRules(category, maxMinutes, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon");
+        return new CategoryRules(category, maxMinutes, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
+                List.of("standard", "cargo", "patrol"));
     }
 
     private org.springframework.test.web.servlet.ResultActions setMax(String category, String body, Role role)
