@@ -36,6 +36,7 @@ services:
       RAYVOLT_BOOTSTRAP_ADMIN_EMAIL: ${RAYVOLT_ADMIN_EMAIL:-}
       RAYVOLT_BOOTSTRAP_ADMIN_PASSWORD: ${RAYVOLT_ADMIN_PASSWORD:-}
       RAYVOLT_PROMETHEUS_URL: http://prometheus:9090
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
       - "8080:8080"
     depends_on:
@@ -78,6 +79,12 @@ services:
     depends_on:
       - prometheus
 
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    command: ["--config", "/etc/jaeger/config.yaml"]
+    volumes:
+      - ./jaeger/config.yaml:/etc/jaeger/config.yaml:ro
+
   frontend:
     build: ./frontend
     ports:
@@ -85,6 +92,7 @@ services:
     depends_on:
       - backend
       - grafana
+      - jaeger
 
 volumes:
   db-data:
