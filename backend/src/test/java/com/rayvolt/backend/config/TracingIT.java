@@ -60,7 +60,8 @@ class TracingIT {
         get("/api/hubs", Role.OPERATOR);
 
         SpanData request = requestSpan("http get /api/hubs");
-        assertThat(spansOf(request.getTraceId())).extracting(SpanData::getName).contains("connection", "query");
+        assertThat(spansOf(request.getTraceId())).extracting(SpanData::getName).contains("connection", "query")
+                .doesNotContain("result-set", "generated-keys");
     }
 
     @Test
