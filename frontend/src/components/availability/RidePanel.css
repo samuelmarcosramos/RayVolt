@@ -22,13 +22,6 @@
 .ride-total dt { color: var(--text); }
 .ride-damage { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
 .ride-damage-toggle { display: flex; align-items: center; gap: 0.5rem; color: var(--text); cursor: pointer; }
-.ride-damage-toggle input { appearance: none; display: grid; place-content: center; width: 1.15rem; height: 1.15rem; margin: 0; border: 1px solid var(--border); border-radius: 0.3rem; background: var(--surface); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
-.ride-damage-toggle input::after { content: ""; width: 0.3rem; height: 0.6rem; margin-top: -0.15rem; border: solid var(--on-primary); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform 0.15s; }
-.ride-damage-toggle input:hover:not(:disabled) { border-color: var(--primary); }
-.ride-damage-toggle input:checked { background: var(--primary); border-color: var(--primary); }
-.ride-damage-toggle input:checked::after { transform: rotate(45deg) scale(1); }
-.ride-damage-toggle input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.ride-damage-toggle input:disabled { opacity: 0.5; cursor: not-allowed; }
 .ride-damage textarea { width: 100%; box-sizing: border-box; padding: 0.6rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
 .ride-damage .ride-damage-hint { margin: 0; font-size: 0.8rem; }
 #trip-summary-title:focus { outline: 2px solid var(--primary); outline-offset: 0.3rem; }
