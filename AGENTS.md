@@ -15,6 +15,7 @@ All names are fictional.
 | `broker/` | MQTT broker config | Mosquitto |
 | `prometheus/` | Metrics scrape config (backend `/actuator/prometheus`, 15 s, 7 days). `infrastructure.yml` (node-exporter + cAdvisor) is only added in production by `compose.prod.yaml` | Prometheus |
 | `grafana/` | Data source, dashboards (SLOs, Operations, Infrastructure) and alert rules, loaded at startup (edit the files, not the UI) | Grafana |
+| `jaeger/` | Trace storage (in memory, last 10 000 traces) and UI at `/jaeger/`. The backend sends API request traces with their database calls over OTLP; database calls outside a request and scheduled jobs are not traced | Jaeger, OpenTelemetry |
 | `load-test/` | k6 SLO test, runs against staging after every deploy | k6 |
 | `lighthouse/` | Lighthouse accessibility audit of every page, runs on every PR and push (minimum 90) | Node, Lighthouse, Puppeteer |
 | `docs/` | Reports (PDF at each tag) | |
@@ -34,6 +35,7 @@ frontend/   npm ci && npm run build
 simulator/  pip install -r requirements-dev.txt && pytest
 root        docker compose up --build   # whole system locally
                                         # Grafana (SLOs, Operations): http://localhost:3000/grafana/
+                                        # Jaeger (request traces): http://localhost:3000/jaeger/
 root        docker compose -f compose.yaml -f compose.prod.yaml up --build   # + VM and container metrics (Infrastructure dashboard)
 lighthouse/ see lighthouse/README.md     # accessibility audit, CI runs it on every PR and push
 load-test/  see load-test/README.md      # k6 SLO test, CI runs it on staging after each push to dev
