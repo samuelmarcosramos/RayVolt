@@ -1,38 +1,40 @@
-.rules-page { max-width: 62rem; margin: 0 auto; }
+.rules-page { max-width: 68rem; margin: 0 auto; }
 .rules-page h1 { margin: 0.3rem 0 0.8rem; font-size: clamp(2rem, 4vw, 3rem); }
 .rules-page header > p { color: var(--text-muted); }
 .rules-page .rules-eyebrow { color: var(--primary); font-weight: 700; }
-.rules-card { margin-top: 2rem; padding: clamp(1rem, 3vw, 2rem); }
-.rules-card fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.rules-card legend { font-weight: 700; margin-bottom: 1.5rem; font-size: 1.2rem; }
-.rules-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-.rules-fields label { display: flex; flex-direction: column; gap: 0.6rem; font-weight: 600; }
-.rules-fields input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 100%; }
-.rules-fields input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.rules-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 2rem; }
-.rules-audit { color: var(--text-muted); font-size: 0.85rem; margin: 1.5rem 0 0; overflow-wrap: anywhere; }
 .rules-page [role='alert'] { color: var(--danger); }
 .rules-page [role='status'] { color: var(--primary); }
-@media (max-width: 600px) { .rules-fields { grid-template-columns: 1fr; } }
-.rules-card h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
-.rules-hint { color: var(--text-muted); margin: 0 0 1.5rem; }
-.rules-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.5rem; }
-.rules-roles li { display: grid; gap: 0.8rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
-.rules-roles li:last-child { border-bottom: 0; padding-bottom: 0; }
-.rules-roles h3 { margin: 0; font-size: 1rem; }
-.rules-zone { color: var(--text-muted); font-size: 0.85rem; margin: 0; }
-.rules-roles form { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; }
-.rules-roles label { display: flex; flex-direction: column; gap: 0.6rem; font-weight: 600; }
-.rules-unit { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; color: var(--text-muted); }
-.rules-roles input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; width: 8rem; }
-.rules-roles input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-.rules-page input[type='number'] {
-  appearance: textfield;
-}
+.rules-section { margin: 2.5rem 0 1rem; font-size: 1.25rem; }
+.rules-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+.rules-grid--roles { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
+.rules-grid > li { display: flex; }
+.rules-rule { flex: 1; display: flex; flex-direction: column; gap: 0.6rem; padding: 1.25rem; }
+.rules-rule h3 { margin: 0; font-size: 1rem; }
+.rules-rule .action-button { margin-top: auto; align-self: flex-start; }
+.rules-value { margin: 0; font-size: 1.6rem; font-weight: 700; color: var(--text); }
+.rules-hint { margin: 0; color: var(--text-muted); font-size: 0.85rem; }
+.rules-per-role { display: grid; gap: 0.45rem; margin: 0.3rem 0 0.6rem; }
+.rules-per-role div { display: flex; justify-content: space-between; gap: 1rem; }
+.rules-per-role dt { color: var(--text-muted); }
+.rules-per-role dd { margin: 0; font-weight: 600; text-align: right; }
+.rules-audit { color: var(--text-muted); font-size: 0.85rem; margin: 1rem 0 0; overflow-wrap: anywhere; }
+.rules-message { margin: 1.5rem 0 0; }
 
+.rules-dialog { display: grid; gap: 1rem; margin-top: 1rem; }
+.rules-dialog [role='alert'] { color: var(--danger); margin: 0; }
+.rules-dialog > label { display: flex; flex-direction: column; gap: 0.6rem; font-weight: 600; }
+.rules-dialog input:not([type='checkbox']) { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.7rem; }
+.rules-dialog input:not([type='checkbox']):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rules-dialog > label input { width: 100%; box-sizing: border-box; }
+.rules-dialog-roles { display: grid; gap: 0.9rem; }
+.rules-dialog-role { display: grid; gap: 0.4rem; }
+.rules-dialog-role > span:first-child { font-weight: 600; }
+.rules-unit { display: flex; align-items: center; gap: 0.6rem; color: var(--text-muted); flex-wrap: wrap; }
+.rules-unit input[type='number'] { width: 7rem; }
+.rules-types { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; }
+.rules-type { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+
+.rules-page input[type='number'] { appearance: textfield; }
 .rules-page input[type='number']::-webkit-inner-spin-button,
-.rules-page input[type='number']::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
-}
+.rules-page input[type='number']::-webkit-outer-spin-button { appearance: none; margin: 0; }

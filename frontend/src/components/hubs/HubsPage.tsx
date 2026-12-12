@@ -5,17 +5,14 @@ import { getHubs, type Hub } from '../../api/hubService'
 import { getScooterStates } from '../../api/scooterService'
 import Card from '../reusable/Card'
 import { formProblem } from '../../utils/formCheck'
+import { SCOOTER_TYPES, type ScooterType } from '../../utils/scooterTypes'
 import './HubsPage.css'
-
-type ScooterType = 'Standard' | 'Cargo' | 'Patrol'
-
-const TYPES: ScooterType[] = ['Standard', 'Cargo', 'Patrol']
 
 type Counts = Record<number, Record<ScooterType, number>>
 
 function typeOf(raw: string): ScooterType | null {
   const name = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
-  return (TYPES as string[]).includes(name) ? (name as ScooterType) : null
+  return (SCOOTER_TYPES as string[]).includes(name) ? (name as ScooterType) : null
 }
 
 export default function HubsPage() {
@@ -128,7 +125,7 @@ export default function HubsPage() {
           <span className="hub-load-bar"><span style={{ width: `${fill}%` }} /></span>
           <span className="hub-load-text">{total}/{hub.capacity}</span>
         </div>
-        <p className="hub-types">{TYPES.map(type => <span key={type} className={parked[type] === 0 ? 'hub-type hub-type--none' : 'hub-type'}>
+        <p className="hub-types">{SCOOTER_TYPES.map(type => <span key={type} className={parked[type] === 0 ? 'hub-type hub-type--none' : 'hub-type'}>
           <strong>{parked[type]}</strong> {type}
         </span>)}</p>
         <small className="hub-tile-where">Location: {hub.lat ?? 'Unknown'}, {hub.lon ?? 'Unknown'}</small>
