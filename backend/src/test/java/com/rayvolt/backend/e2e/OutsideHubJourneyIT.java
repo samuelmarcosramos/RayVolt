@@ -60,10 +60,12 @@ class OutsideHubJourneyIT extends RideJourneySupport {
             org.assertj.core.api.Assertions.assertThat(operator.evaluate("() => window.pt58Document")).isEqualTo(true);
             page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Trips").setExact(true)).click();
             Locator trips = page.getByRole(AriaRole.TABLE);
+            // Data cells: started, ended, extra minutes, overtime, outside-hub, speeding.
+            Locator outsideHubCell = trips.getByRole(AriaRole.ROW).nth(1).getByRole(AriaRole.CELL).nth(4);
             assertThat(trips.getByRole(AriaRole.COLUMNHEADER, new Locator.GetByRoleOptions().setName("Outside-hub charge"))).isVisible();
-            assertThat(trips.getByRole(AriaRole.ROW).nth(1).getByRole(AriaRole.CELL).last()).hasText(charge);
+            assertThat(outsideHubCell).hasText(charge);
             page.reload();
-            assertThat(trips.getByRole(AriaRole.ROW).nth(1).getByRole(AriaRole.CELL).last()).hasText(charge);
+            assertThat(outsideHubCell).hasText(charge);
             operator.reload();
             assertThat(fleetRow).containsText(location);
             assertThat(fleetRow).containsText("Available");

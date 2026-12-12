@@ -6,12 +6,15 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "trips")
 public class Trip {
     public static final int GRACE_MINUTES = 5;
     public static final BigDecimal NO_HUB_FEE = new BigDecimal("5.00");
+    public static final BigDecimal SPEEDING_FEE = new BigDecimal("2.00");
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long riderId;
@@ -37,6 +40,10 @@ public class Trip {
     private BigDecimal noHubCharge;
     private BigDecimal damageCharge;
     @Embedded private DepositSettlement depositSettlement;
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @JoinColumn(name = "trip_id", nullable = false)
+    @OrderBy("recordedAt, id")
+    private List<SpeedingCharge> speedingCharges = new ArrayList<>();
 
     protected Trip() { }
 
@@ -121,6 +128,21 @@ public class Trip {
         damageCharge = fee.setScale(2);
     }
 
+    /**
+     * Charges the trip's speeding fee when the speed is over the zone's limit.
+     * Returns false when the speed is allowed or this trip was already charged in that zone.
+     */
+    public boolean chargeSpeeding(SpeedZone zone, double speedKmh, Instant at) {
+        requireActive();
+        if (!zone.isSpeeding(speedKmh)
+                || speedingCharges.stream().anyMatch(charge -> charge.getZoneId().equals(zone.getId()))) {
+            return false;
+        }
+        BigDecimal fee = rules == null ? SPEEDING_FEE : rules.getValues().speedingFee();
+        speedingCharges.add(new SpeedingCharge(zone, speedKmh, fee, at));
+        return true;
+    }
+
     public void confirmUnlock() {
         requireActive();
         unlockConfirmed = true;
@@ -140,7 +162,7 @@ public class Trip {
     public DepositSettlement getDepositSettlement() { return depositSettlement; }
     public BigDecimal getTotalCharge() {
         if (endedAt == null) return BigDecimal.ZERO;
-        BigDecimal total = overtimeCharge.add(noHubCharge);
+        BigDecimal total = overtimeCharge.add(noHubCharge).add(getSpeedingCharge());
         return damageCharge == null ? total : total.add(damageCharge);
     }
 
@@ -160,4 +182,10 @@ public class Trip {
     public BigDecimal getOvertimeCharge() { return overtimeCharge; }
     public BigDecimal getNoHubCharge() { return noHubCharge; }
     public BigDecimal getDamageCharge() { return damageCharge; }
+    public List<SpeedingCharge> getSpeedingCharges() { return List.copyOf(speedingCharges); }
+
+    /** Sum of the speeding fees of this trip. */
+    public BigDecimal getSpeedingCharge() {
+        return speedingCharges.stream().map(SpeedingCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 }
