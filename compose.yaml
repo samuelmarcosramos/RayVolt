@@ -49,6 +49,8 @@ services:
     build: ./simulator
     environment:
       MQTT_HOST: broker
+      OTEL_SERVICE_NAME: rayvolt-simulator
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     depends_on:
       - broker
 

@@ -7,6 +7,8 @@ import time
 from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
+from opentelemetry import propagate, trace
+from opentelemetry.trace import SpanKind
 
 BROKER_HOST = os.getenv("MQTT_HOST", "localhost")
 BROKER_PORT = int(os.getenv("MQTT_PORT", "1883"))
@@ -20,6 +22,7 @@ MIN_SPEED_KMH = 10
 MAX_SPEED_KMH = 20
 BATTERY_PER_100_M = 1
 HUB_RADIUS_M = 110
+TRACER = trace.get_tracer("rayvolt-simulator")
 
 
 def distance_m(lat1, lon1, lat2, lon2):
@@ -248,8 +251,39 @@ def on_message(client, fleet, msg):
     elif msg.topic.startswith("rayvolt/fleet/"):
         fleet.handle_fleet_message(msg.topic, msg.payload)
     else:
+        handle_traced_command(client, fleet, msg)
+
+
+def handle_traced_command(client, fleet, msg):
+    try:
+        incoming = json.loads(msg.payload)
+    except ValueError:
+        incoming = {}
+    if not isinstance(incoming, dict):
+        incoming = {}
+    name = f"handle {incoming.get('command')}"
+    with TRACER.start_as_current_span(name, context=propagate.extract(incoming), kind=SpanKind.CONSUMER) as span:
+        scooter_id = scooter_id_from_topic(msg.topic)
+        if scooter_id is not None:
+            span.set_attribute("scooter.id", scooter_id)
         for topic, message in fleet.handle_command(msg.topic, msg.payload, datetime.now(timezone.utc)):
+            if topic.endswith("/responses"):
+                span.set_attribute("reply.status", message["status"])
+                if message["reason"]:
+                    span.set_attribute("reply.reason", message["reason"])
+                propagate.inject(message)
             client.publish(topic, json.dumps(message), qos=1)
+
+
+def setup_tracing():
+    if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    provider = TracerProvider()
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    trace.set_tracer_provider(provider)
 
 
 def connect(fleet, meter):
@@ -267,6 +301,7 @@ def connect(fleet, meter):
 
 
 def main():
+    setup_tracing()
     fleet = Fleet(random.Random(SEED) if SEED else None)
     meter = RateMeter()
     client = connect(fleet, meter)

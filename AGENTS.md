@@ -15,7 +15,7 @@ All names are fictional.
 | `broker/` | MQTT broker config | Mosquitto |
 | `prometheus/` | Metrics scrape config (backend `/actuator/prometheus`, 15 s, 7 days). `infrastructure.yml` (node-exporter + cAdvisor) is only added in production by `compose.prod.yaml` | Prometheus |
 | `grafana/` | Data source, dashboards (SLOs, Operations, Infrastructure) and alert rules, loaded at startup (edit the files, not the UI) | Grafana |
-| `jaeger/` | Trace storage (in memory, last 10 000 traces) and UI at `/jaeger/`. The backend sends API request traces with their database calls over OTLP; database calls outside a request and scheduled jobs are not traced | Jaeger, OpenTelemetry |
+| `jaeger/` | Trace storage (in memory, last 10 000 traces) and UI at `/jaeger/`. The backend sends API request traces with their database calls over OTLP, and the simulator adds its part of scooter commands (`traceparent` in the MQTT command and reply); database calls outside a request and scheduled jobs are not traced | Jaeger, OpenTelemetry |
 | `load-test/` | k6 SLO test, runs against staging after every deploy | k6 |
 | `lighthouse/` | Lighthouse accessibility audit of every page, runs on every PR and push (minimum 90) | Node, Lighthouse, Puppeteer |
 | `docs/` | Reports (PDF at each tag) | |
