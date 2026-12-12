@@ -53,7 +53,6 @@ function ScooterAvailabilityPage() {
     return () => controller.abort()
   }, [ride.revision, retry])
 
-  useEffect(() => { document.title = 'Find your ride | RayVolt' }, [])
 
   const scootersOfType = useMemo(
     () => scooters.filter((scooter) => isOfType(scooter, selectedType)),
