@@ -210,19 +210,74 @@ jobs:
           XRAY_TEST_PLAN_KEY: PT-1564
         run: python scripts/xray_upload.py reports/xray.xml
 
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fail on new dependencies with high or critical vulnerabilities
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  images:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend, simulator]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image name, tagged with the hash of the code tree
+        run: echo "IMAGE=ghcr.io/samuelmarcosramos/rayvolt-${{ matrix.service }}:$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_ENV"
+      - name: Build the image
+        run: docker build --pull -t "$IMAGE" ${{ matrix.service }}
+      - name: Trivy report (high and critical)
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy"
+          -v "$PWD:/src:ro" -w /src aquasec/trivy:0.77.0
+          image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed "$IMAGE"
+      - name: Trivy gate (fails on critical vulnerabilities that have a fix)
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy"
+          -v "$PWD:/src:ro" -w /src aquasec/trivy:0.77.0
+          image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$IMAGE"
+      - name: Push the image to GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE"
+
   deploy-staging:
-    needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools]
+    needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools, images]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: self-hosted
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v7
-      - name: Deploy staging
-        run: docker compose -p rayvolt-staging -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/staging/.env" up -d --build --remove-orphans
+      - name: Deploy staging with the images built for this code
+        run: |
+          export IMAGE_TAG="$(git rev-parse 'HEAD^{tree}')"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker compose -p rayvolt-staging -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/staging/.env" pull
+          docker compose -p rayvolt-staging -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/staging/.env" up -d --remove-orphans
       - name: Smoke test staging
         run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3001/api/docs/openapi
-      - if: always()
-        run: docker image prune -f
+      - name: Log out and remove old images
+        if: always()
+        run: |
+          docker logout ghcr.io
+          docker images --filter 'reference=ghcr.io/samuelmarcosramos/rayvolt-*' --format '{{.Repository}}:{{.Tag}}' | xargs -r docker rmi 2>/dev/null || true
+          docker image prune -f
 
   load-test-staging:
     needs: deploy-staging
@@ -248,16 +303,57 @@ jobs:
           path: k6-report/
           if-no-files-found: error
 
+  lighthouse-staging:
+    needs: deploy-staging
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: self-hosted
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lighthouse accessibility audit against staging (minimum 90)
+        run: |
+          docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            --env-file <(grep -E '^RAYVOLT_ADMIN_(EMAIL|PASSWORD)=' "$HOME/rayvolt/staging/.env") \
+            -e BASE_URL=http://localhost:3001 -e MIN_SCORE=90 -e PUPPETEER_SKIP_DOWNLOAD=true \
+            -e PUPPETEER_EXECUTABLE_PATH=/home/pptruser/.cache/puppeteer/chrome/linux-148.0.7778.97/chrome-linux64/chrome \
+            -v "$PWD:/work" -w /work/lighthouse --entrypoint sh ghcr.io/puppeteer/puppeteer:24.43.1 \
+            -c 'npm ci --no-audit --no-fund && node audit.mjs'
+      - name: Scores in the run summary
+        if: ${{ !cancelled() }}
+        run: cat lighthouse/reports/scores.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Archive the Lighthouse staging reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-staging-reports
+          path: lighthouse/reports/
+          if-no-files-found: error
+
   deploy-production:
     needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: self-hosted
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v7
-      - name: Deploy production
-        run: docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" up -d --build --remove-orphans
+      - name: Deploy production with the images that went through staging
+        run: |
+          export IMAGE_TAG="$(git rev-parse 'HEAD^{tree}')"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for service in backend frontend simulator; do
+            docker manifest inspect "ghcr.io/samuelmarcosramos/rayvolt-$service:$IMAGE_TAG" > /dev/null \
+              || { echo "::error::No $service image for this code. Production only takes code that was pushed to dev and deployed to staging."; exit 1; }
+          done
+          docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" pull
+          docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml --env-file "$HOME/rayvolt/production/.env" up -d --remove-orphans
       - name: Smoke test production
         run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 http://localhost:3000/api/docs/openapi
-      - if: always()
-        run: docker image prune -f
+      - name: Log out and remove old images
+        if: always()
+        run: |
+          docker logout ghcr.io
+          docker images --filter 'reference=ghcr.io/samuelmarcosramos/rayvolt-*' --format '{{.Repository}}:{{.Tag}}' | xargs -r docker rmi 2>/dev/null || true
+          docker image prune -f
