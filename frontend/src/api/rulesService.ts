@@ -10,13 +10,13 @@ export type RuleValues = {
   speedingFee: number
   depositAmount: number
 }
-export type TripRules = { id: number; values: RuleValues; changedBy: string; changedAt: string }
+export type TripRules = { id: number; values: RuleValues; changedBy: string; changedByName: string; changedAt: string }
 
 function isRules(value: unknown): value is TripRules {
   if (typeof value !== 'object' || value === null) return false
   const rule = value as Partial<TripRules>
   const fields: (keyof RuleValues)[] = ['minimumBattery', 'graceMinutes', 'overtimeRate', 'noHubFee', 'damageFee', 'speedingFee', 'depositAmount']
-  return typeof rule.id === 'number' && typeof rule.changedBy === 'string' && typeof rule.changedAt === 'string'
+  return typeof rule.id === 'number' && typeof rule.changedBy === 'string' && typeof rule.changedByName === 'string' && typeof rule.changedAt === 'string'
     && typeof rule.values === 'object' && rule.values !== null
     && fields.every(key => typeof rule.values?.[key] === 'number' && Number.isFinite(rule.values[key]))
 }

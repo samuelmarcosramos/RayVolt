@@ -18,7 +18,7 @@ public class RideTermsController {
     }
 
     @GetMapping("/terms")
-    @Operation(summary = "Read the authenticated rider's current trip terms", description = "Provides the deposit "
+    @Operation(summary = "Read the authenticated rider's current trip terms", description = "Provides the configured minimum battery, deposit "
             + "and charge terms for confirmation before starting. Values come from the same policy and payment "
             + "gateway used at start; the client cannot supply them. Returns 401 or 403 for missing access.")
     public RideTerms terms(Principal principal) {
@@ -26,9 +26,9 @@ public class RideTermsController {
         RuleValues values = rules.current().getValues();
         boolean required = policy.getCategory().requiresDeposit() && values.depositAmount().signum() > 0;
         return new RideTerms(required, required ? values.depositAmount() : BigDecimal.ZERO,
-                policy.getMaxMinutes(), values.graceMinutes(), values.overtimeRate(), values.noHubFee());
+                policy.getMaxMinutes(), values.graceMinutes(), values.overtimeRate(), values.noHubFee(), values.minimumBattery());
     }
 
     public record RideTerms(boolean depositRequired, BigDecimal depositAmount, int maxMinutes,
-            int graceMinutes, BigDecimal overtimeRate, BigDecimal noHubFee) { }
+            int graceMinutes, BigDecimal overtimeRate, BigDecimal noHubFee, int minimumBattery) { }
 }

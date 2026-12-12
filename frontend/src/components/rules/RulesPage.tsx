@@ -42,7 +42,7 @@ function roleFieldProblem(input: HTMLInputElement): string | null {
 }
 
 /** Max trip time and allowed hours of each rider role. Each role is saved on its own. */
-function RoleRules() {
+function RoleRules({ onEdit }: { onEdit: () => void }) {
   const [roles, setRoles] = useState<CategoryRules[] | null>(null)
   const [draft, setDraft] = useState<Partial<Record<string, string>>>({})
   const [error, setError] = useState('')
@@ -96,7 +96,10 @@ function RoleRules() {
     return <input name={field} type={field === 'max' ? 'number' : 'time'} min={field === 'max' ? '1' : undefined}
       step={field === 'max' ? '1' : undefined} required aria-label={label} value={value(role, field)}
       disabled={pending !== ''}
-      onChange={event => setDraft(current => ({ ...current, [`${role.category}:${field}`]: event.target.value }))} />
+      onChange={event => {
+        onEdit(); setMessage('')
+        setDraft(current => ({ ...current, [`${role.category}:${field}`]: event.target.value }))
+      }} />
   }
 
   return <Card className="rules-card">
@@ -208,8 +211,8 @@ export default function RulesPage() {
         </div>
       </form>
       {saved && <p role="status">Rules saved. New trips will use these values.</p>}
-      <p className="rules-audit">Last changed by {rules.changedBy} at <time dateTime={rules.changedAt}>{new Date(rules.changedAt).toLocaleString('en-GB')}</time>.</p>
+      <p className="rules-audit">Last changed by {rules.changedByName} at <time dateTime={rules.changedAt}>{new Date(rules.changedAt).toLocaleString('en-GB')}</time>.</p>
     </Card>}
-    <RoleRules />
+    <RoleRules onEdit={() => setSaved(false)} />
   </section>
 }

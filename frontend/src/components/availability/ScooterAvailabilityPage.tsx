@@ -135,9 +135,9 @@ function ScooterAvailabilityPage() {
           )}
         </>
       )}
-      <p className="ride-panel-note">
-        Only scooters with at least 10% battery are shown.
-      </p>
+      {ride.terms && <p className="ride-panel-note">
+        Only scooters with at least {ride.terms.minimumBattery}% battery are shown.
+      </p>}
     </aside>
   )
 
