@@ -20,10 +20,12 @@ public class TripService {
     private final MaintenanceTicketService tickets;
     private final Clock clock;
     private final PaymentGateway deposits;
+    private final BusinessEvents events;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle,
-            SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits) {
+            SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits,
+            BusinessEvents events) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
@@ -33,6 +35,7 @@ public class TripService {
         this.tickets = tickets;
         this.clock = clock;
         this.deposits = deposits;
+        this.events = events;
     }
 
     @Transactional
@@ -88,6 +91,7 @@ public class TripService {
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);
         AfterCommit.run(() -> sse.publish(scooter, state));
+        events.count(BusinessEvents.Event.TRIP_ENDED);
         return saved;
     }
 }
