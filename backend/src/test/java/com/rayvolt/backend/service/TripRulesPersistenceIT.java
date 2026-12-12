@@ -48,10 +48,17 @@ class TripRulesPersistenceIT {
         assertThat(values.graceMinutes()).isEqualTo(5);
         assertThat(values.overtimeRate()).isEqualByComparingTo("0.50");
         assertThat(values.noHubFee()).isEqualByComparingTo("5");
-        assertThat(values.damageFee()).isEqualByComparingTo("0");
+        assertThat(values.damageFee()).isEqualByComparingTo("50");
         assertThat(values.speedingFee()).isEqualByComparingTo("2");
         assertThat(values.depositAmount()).isEqualByComparingTo("20");
         assertThat(rules.current().getChangedBy()).isEqualTo("system");
+    }
+
+    @Test void theDefaultDamageFeeIsANewRevisionSoTheFirstOneKeepsItsZero() {
+        var damageFees = jdbc.sql("SELECT damage_fee FROM trip_rules ORDER BY id").query(BigDecimal.class).list();
+        assertThat(damageFees).hasSize(2);
+        assertThat(damageFees.get(0)).isEqualByComparingTo("0");
+        assertThat(damageFees.get(1)).isEqualByComparingTo("50");
     }
 
     @Test void categoryPoliciesHaveNoGlobalRuleColumns() {
@@ -86,7 +93,7 @@ class TripRulesPersistenceIT {
         assertThat(recent.getNoHubCharge()).isEqualByComparingTo("8");
         assertThat(holds.findByTripIdForUpdate(oldId).orElseThrow().getAmount()).isEqualByComparingTo("20");
         assertThat(holds.findByTripIdForUpdate(newId).orElseThrow().getAmount()).isEqualByComparingTo("25");
-        assertThat(revisions.findAllByOrderByIdDesc()).extracting(TripRules::getId).containsExactly(changed.getId(), original.getId());
+        assertThat(revisions.findAllByOrderByIdDesc()).extracting(TripRules::getId).startsWith(changed.getId(), original.getId());
         var audit = revisions.findById(changed.getId()).orElseThrow();
         assertThat(audit.getChangedBy()).isEqualTo("synthetic-manager");
         assertThat(audit.getChangedAt()).isEqualTo(NOW);
