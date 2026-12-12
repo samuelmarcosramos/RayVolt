@@ -40,60 +40,78 @@ class RulesPageIT {
         E2eLogin.submit(page, port, email, E2eLogin.PASSWORD);
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Rules").setExact(true)).click();
-        assertThat(page.getByLabel("Minimum battery (%)")).hasValue("10");
+        assertThat(rule(page, "Minimum battery")).containsText("10%");
     }
 
-    @Test void managerSavesAllValuesAndTheySurviveReload(Page page) {
+    private Locator rule(Page page, String name) {
+        return page.getByRole(AriaRole.LIST, new Page.GetByRoleOptions().setName("Rules for everyone"))
+                .getByRole(AriaRole.LISTITEM).filter(new Locator.FilterOptions().setHasText(name));
+    }
+
+    private void edit(Page page, String name) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Edit " + name.toLowerCase())).click();
+        assertThat(page.getByRole(AriaRole.DIALOG)).isVisible();
+    }
+
+    private void save(Page page) {
+        page.getByRole(AriaRole.DIALOG).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save")
+                .setExact(true)).click();
+    }
+
+    @Test void managerEditsOneRuleInItsDialogAndItSurvivesReload(Page page) {
         open(page);
+        edit(page, "Minimum battery");
         page.getByLabel("Minimum battery (%)").fill("30");
-        page.getByLabel("Grace period (minutes)").fill("8");
-        page.getByLabel("Overtime fee per minute (EUR)").fill("1.25");
-        page.getByLabel("No-hub fee (EUR)").fill("7");
-        page.getByLabel("Damage fee (EUR)").fill("15");
-        page.getByLabel("Speeding fee (EUR)").fill("3");
-        page.getByLabel("Deposit (EUR)").fill("25");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Rules saved. New trips will use these values.");
+        save(page);
+        assertThat(page.getByRole(AriaRole.DIALOG)).isHidden();
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Minimum battery saved. New trips will use it.");
+        assertThat(rule(page, "Minimum battery")).containsText("30%");
         assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false)))
                 .containsText("Last changed by " + users.findByEmail("manager@e2e.valdren.example").orElseThrow().getId());
+
+        edit(page, "Deposit");
+        page.getByLabel("Deposit (EUR)").fill("25");
+        save(page);
+        assertThat(rule(page, "Deposit")).containsText("€25.00");
+
         page.reload();
-        assertThat(page.getByLabel("Minimum battery (%)")).hasValue("30");
-        assertThat(page.getByLabel("Grace period (minutes)")).hasValue("8");
-        assertThat(page.getByLabel("Overtime fee per minute (EUR)")).hasValue("1.25");
-        assertThat(page.getByLabel("No-hub fee (EUR)")).hasValue("7");
-        assertThat(page.getByLabel("Damage fee (EUR)")).hasValue("15");
-        assertThat(page.getByLabel("Speeding fee (EUR)")).hasValue("3");
-        assertThat(page.getByLabel("Deposit (EUR)")).hasValue("25");
+        assertThat(rule(page, "Minimum battery")).containsText("30%");
+        assertThat(rule(page, "Deposit")).containsText("€25.00");
+        assertThat(rule(page, "Grace period")).containsText("5 minutes");
         var revisions = rules.findAllByOrderByIdDesc();
-        org.assertj.core.api.Assertions.assertThat(revisions).hasSize(2);
+        org.assertj.core.api.Assertions.assertThat(revisions).hasSize(3);
         org.assertj.core.api.Assertions.assertThat(revisions.getFirst().getChangedAt()).isEqualTo(clock.instant());
+        org.assertj.core.api.Assertions.assertThat(revisions.getFirst().getValues().minimumBattery()).isEqualTo(30);
         org.assertj.core.api.Assertions.assertThat(revisions.getLast().getValues().minimumBattery()).isEqualTo(10);
     }
 
-    @Test void invalidBatteryCannotBeSavedAndDraftCanBeDiscarded(Page page) {
+    @Test void invalidBatteryCannotBeSavedAndTheDialogCanBeCancelled(Page page) {
         open(page);
+        edit(page, "Minimum battery");
         page.getByLabel("Minimum battery (%)").fill("101");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
+        save(page);
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("The minimum battery must be between 0 and 100.");
         assertThat(page.getByLabel("Minimum battery (%)")).isFocused();
-        org.assertj.core.api.Assertions.assertThat(page.locator("form").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Trip settings"))
+        org.assertj.core.api.Assertions.assertThat(page.getByRole(AriaRole.DIALOG).locator("form")
                         .evaluate("form => form.noValidate"))
-                .as("Rules validation uses the form error area instead of native popups").isEqualTo(true);
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Discard changes")).click();
-        assertThat(page.getByLabel("Minimum battery (%)")).hasValue("10");
+                .as("Rules validation uses the dialog error area instead of native popups").isEqualTo(true);
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Cancel")).click();
+        assertThat(page.getByRole(AriaRole.DIALOG)).isHidden();
+        assertThat(rule(page, "Minimum battery")).containsText("10%");
         org.assertj.core.api.Assertions.assertThat(rules.count()).isEqualTo(1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({
-            "Grace period (minutes),1.5,The grace period must be a whole number.",
-            "No-hub fee (EUR),-0.01,The no-hub fee must be between 0 and 9999999999.99.",
-            "Deposit (EUR),'',Fill in the deposit."
+            "Grace period,Grace period (minutes),1.5,The grace period must be a whole number.",
+            "No-hub fee,No-hub fee (EUR),-0.01,The no-hub fee must be between 0 and 9999999999.99.",
+            "Deposit,Deposit (EUR),'',Fill in the deposit."
     })
-    void invalidFieldsShowOneMessageWithoutSaving(String label, String value, String message, Page page) {
+    void invalidFieldsShowOneMessageWithoutSaving(String name, String label, String value, String message, Page page) {
         open(page);
+        edit(page, name);
         page.getByLabel(label).fill(value);
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
+        save(page);
         assertThat(page.getByRole(AriaRole.ALERT)).hasText(message);
         assertThat(page.getByLabel(label)).isFocused();
         org.assertj.core.api.Assertions.assertThat(rules.count()).as("Invalid rules do not create a revision").isEqualTo(1);
@@ -106,12 +124,14 @@ class RulesPageIT {
                     .setStatus(503).setContentType("application/problem+json").setBody("{\"detail\":\"Rules service unavailable\"}"));
             else route.resume();
         });
+        edit(page, "Deposit");
         page.getByLabel("Deposit (EUR)").fill("0");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
+        save(page);
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Rules service unavailable");
         assertThat(page.getByLabel("Deposit (EUR)")).hasValue("0");
         page.unroute("**/api/rules");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save rules")).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).containsText("Rules saved");
+        save(page);
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Deposit saved. New trips will use it.");
+        assertThat(rule(page, "Deposit")).containsText("€0.00");
     }
 }

@@ -45,11 +45,18 @@ class ScooterTypesPageIT {
     private void openRules(Page page) {
         E2eLogin.as(page, port, Role.CLIENT_MANAGER, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Rules").setExact(true)).click();
+        edit(page, "scooter types");
         assertThat(page.getByLabel("Cargo scooters for Security guard")).isChecked();
     }
 
-    private Locator saveTypes(Page page, String role) {
-        return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save scooter types for " + role));
+    private void edit(Page page, String rule) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Edit " + rule)).click();
+        assertThat(page.getByRole(AriaRole.DIALOG)).isVisible();
+    }
+
+    private void save(Page page) {
+        page.getByRole(AriaRole.DIALOG).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save")
+                .setExact(true)).click();
     }
 
     private void onlyTypes(RiderCategory category, String... types) {
@@ -79,15 +86,18 @@ class ScooterTypesPageIT {
         openRules(page);
 
         page.getByLabel("Cargo scooters for Security guard").uncheck();
-        saveTypes(page, "Security guard").click();
+        save(page);
 
-        assertThat(page.getByRole(AriaRole.STATUS))
-                .hasText("Scooter types for Security guard saved. Bookings and new trips will use them.");
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Scooter types saved. It applies to bookings and new trips.");
+        assertThat(page.getByRole(AriaRole.LIST, new Page.GetByRoleOptions().setName("Rules per role"))
+                .getByRole(AriaRole.LISTITEM).filter(new Locator.FilterOptions().setHasText("Scooter types")))
+                .containsText("Security guardStandard, Patrol");
         assertThat(policies.findById(RiderCategory.SECURITY_GUARD).orElseThrow().getAllowedTypes())
                 .containsExactly("standard", "patrol");
         assertThat(policies.findById(RiderCategory.WORKER).orElseThrow().getAllowedTypes())
                 .as("Other roles unchanged").containsExactly("standard", "cargo", "patrol");
         page.reload();
+        edit(page, "scooter types");
         assertThat(page.getByLabel("Cargo scooters for Security guard")).not().isChecked();
         assertThat(page.getByLabel("Patrol scooters for Security guard")).isChecked();
         assertThat(page.getByLabel("Cargo scooters for Worker")).isChecked();
@@ -100,7 +110,7 @@ class ScooterTypesPageIT {
         page.getByLabel("Standard scooters for Visitor").uncheck();
         page.getByLabel("Cargo scooters for Visitor").uncheck();
         page.getByLabel("Patrol scooters for Visitor").uncheck();
-        saveTypes(page, "Visitor").click();
+        save(page);
 
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Choose at least one scooter type for Visitor.");
         assertThat(policies.findById(RiderCategory.VISITOR).orElseThrow().getAllowedTypes())
