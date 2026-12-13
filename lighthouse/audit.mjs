@@ -136,6 +136,7 @@ const flows = [
     { click: 'Map', ready: '.site-map-leaflet', name: 'Fleet map view' },
     { path: '/hubs', name: 'Hubs' },
     { click: 'Add hub', ready: '#hub-form-title', name: 'Add hub form' },
+    { path: '/revenue', name: 'Revenue' },
   ] },
   { name: 'technician', role: 'TECHNICIAN', steps: [
     { path: '/technician/tickets', name: 'Technician tickets' },
