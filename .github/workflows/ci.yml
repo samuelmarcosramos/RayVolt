@@ -22,6 +22,8 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      - name: PT-1649 controlled negative check (temporary)
+        run: exit 1
       - name: Build, test and SonarCloud quality gate
         if: github.actor != 'dependabot[bot]'
         env:
@@ -167,6 +169,20 @@ jobs:
           if-no-files-found: error
       - if: always()
         run: docker compose down -v
+
+  repository-policy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verify required CI and approval protections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/repository_policy.py --repo "$GITHUB_REPOSITORY"
 
   xray-tools:
     runs-on: ubuntu-latest
