@@ -1,4 +1,4 @@
-import type { MaintenanceTicketPriority, MaintenanceTicketType } from '../api/maintenanceTicketService'
+import type { DamageStatus, MaintenanceTicketPriority, MaintenanceTicketType } from '../api/maintenanceTicketService'
 
 export const TYPE_LABELS: Record<MaintenanceTicketType, string> = {
   REPAIR: 'Repair',
@@ -17,6 +17,12 @@ export const STATUS_LABELS = {
   CLOSED: 'Closed',
 } as const
 
+export const DAMAGE_LABELS: Record<DamageStatus, string> = {
+  PENDING: 'Reported by the rider, to check',
+  CONFIRMED: 'Confirmed, rider charged',
+  REJECTED: 'Not confirmed, no charge',
+}
+
 const deadlineFormat = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 })
@@ -25,16 +31,27 @@ export function formatDeadline(iso: string): string {
   return deadlineFormat.format(new Date(iso))
 }
 
+function roundedMinutes(ms: number): number {
+  return Math.round(Math.abs(ms) / 60000)
+}
+
 function span(ms: number): string {
-  const minutes = Math.round(Math.abs(ms) / 60000)
+  const minutes = roundedMinutes(ms)
   if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
   if (hours < 48) return `${hours} h ${minutes % 60} min`
   return `${Math.floor(hours / 24)} days`
 }
 
+const AT_RISK_MS = 60 * 60000
+
 export function isLate(iso: string, now: number): boolean {
   return Date.parse(iso) < now
+}
+
+export function isAtRisk(iso: string, now: number): boolean {
+  const left = Date.parse(iso) - now
+  return left >= 0 && left < AT_RISK_MS
 }
 
 export function dueText(iso: string, now: number): string {

@@ -69,7 +69,8 @@ public class SecurityConfig {
                         .hasRole(Role.TECHNICIAN.name())
                 .requestMatchers(HttpMethod.PATCH, "/api/maintenance-tickets/*/start")
                         .hasRole(Role.TECHNICIAN.name())
-                .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets/*/close")
+                .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets/*/close",
+                        "/api/maintenance-tickets/*/damage/confirm", "/api/maintenance-tickets/*/damage/reject")
                         .hasRole(Role.TECHNICIAN.name())
                 .requestMatchers("/api/rules", "/api/rules/**").hasRole(Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/metrics/**").hasRole(Role.ADMIN.name())

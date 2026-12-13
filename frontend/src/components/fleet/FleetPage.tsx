@@ -32,6 +32,7 @@ import {
   where,
 } from '../../utils/fleet'
 import { formProblem } from '../../utils/formCheck'
+import { isLate } from '../../utils/tickets'
 import './Fleet.css'
 
 type Connection = 'connecting' | 'live' | 'reconnecting'
@@ -177,6 +178,7 @@ function FleetPage() {
   )
   const mapScooters = useMemo(() => scooters.flatMap(scooterDot), [scooters])
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
+  const lateTickets = openTickets.filter((ticket) => isLate(ticket.slaDeadline, now)).length
 
   async function submitMaintenanceTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -324,6 +326,9 @@ function FleetPage() {
             <h2 id="open-tickets-title" className="tickets-heading">
               Open tickets <span className="filter-count">{openTickets.length}</span>
             </h2>
+            <dl className="summary">
+              <StatCard label="Late" value={lateTickets} />
+            </dl>
             {assignmentLoadError && <p className="error-message" role="alert">{assignmentLoadError}</p>}
             {assignmentError && <p className="error-message" role="alert">{assignmentError}</p>}
             {!assignmentLoadError && technicians.length === 0 && (
@@ -338,24 +343,26 @@ function FleetPage() {
                   <TicketCard key={ticket.id} ticket={ticket} now={now}
                     scooter={scooter ? `#${scooter.scooterId} · ${scooter.type}` : `#${ticket.scooterId}`}
                     hub={scooter?.hubName ?? null} assignee={assigned?.displayName ?? null}>
-                    <form className="ticket-assign" onSubmit={(event) => assignTicket(event, ticket.id)}>
-                      <Select
-                        label={`Technician for ticket #${ticket.id}`}
-                        placeholder="Choose a technician"
-                        value={ticketAssignees[ticket.id] ?? ''}
-                        onChange={(value) => setTicketAssignees((current) => ({ ...current, [ticket.id]: value }))}
-                        options={technicians.map((technician) => ({
-                          value: String(technician.id),
-                          label: technician.displayName,
-                        }))}
-                        disabled={technicians.length === 0}
-                      />
-                      <ActionButton type="submit" emphasis="primary" aria-label={`Assign ticket #${ticket.id}`}
-                        pending={assigningTicketId === ticket.id}
-                        disabled={technicians.length === 0 || !ticketAssignees[ticket.id]}>
-                        {assigningTicketId === ticket.id ? 'Saving…' : assigned ? 'Reassign' : 'Assign'}
-                      </ActionButton>
-                    </form>
+                    {ticket.status === 'OPEN' && (
+                      <form className="ticket-assign" onSubmit={(event) => assignTicket(event, ticket.id)}>
+                        <Select
+                          label={`Technician for ticket #${ticket.id}`}
+                          placeholder="Choose a technician"
+                          value={ticketAssignees[ticket.id] ?? ''}
+                          onChange={(value) => setTicketAssignees((current) => ({ ...current, [ticket.id]: value }))}
+                          options={technicians.map((technician) => ({
+                            value: String(technician.id),
+                            label: technician.displayName,
+                          }))}
+                          disabled={technicians.length === 0}
+                        />
+                        <ActionButton type="submit" emphasis="primary" aria-label={`Assign ticket #${ticket.id}`}
+                          pending={assigningTicketId === ticket.id}
+                          disabled={technicians.length === 0 || !ticketAssignees[ticket.id]}>
+                          {assigningTicketId === ticket.id ? 'Saving…' : assigned ? 'Reassign' : 'Assign'}
+                        </ActionButton>
+                      </form>
+                    )}
                   </TicketCard>
                 )
               })}

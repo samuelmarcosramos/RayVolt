@@ -11,10 +11,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +39,8 @@ public class MaintenanceTicketController {
     private static final String OPERATORS_ONLY = "Only operators can create, list and assign tickets.";
     private static final String NOT_ASSIGNED = "Ticket is not assigned to this technician";
     private static final String NOT_FOUND = "Maintenance ticket not found";
+    private static final String DAMAGE_DECIDED = "The damage on this ticket has already been decided, the ticket is "
+            + "closed, or it did not come from a rider's damage report";
     private final MaintenanceTicketService service;
 
     public MaintenanceTicketController(MaintenanceTicketService service) {
@@ -60,7 +64,7 @@ public class MaintenanceTicketController {
 
     @GetMapping("/open")
     @Operation(summary = "List open maintenance tickets", description = "Operators only. Returns the tickets that are "
-            + "not closed, ordered by SLA deadline.")
+            + "not closed (OPEN and IN_PROGRESS), ordered by SLA deadline.")
     @ApiResponse(responseCode = "200", description = "Open tickets, earliest deadline first")
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     public List<MaintenanceTicket> openTickets() {
@@ -111,6 +115,36 @@ public class MaintenanceTicketController {
         return service.close(ticketId, UserIdentity.requireId(principal), request.note());
     }
 
+    @PostMapping("/{ticketId}/damage/confirm")
+    @Operation(summary = "Confirm the damage a rider reported",
+            description = "Technicians only. On a ticket opened from a rider's damage report, charges the fee to that "
+                    + "rider's trip. The fee must be more than 0 and at most the client manager's damage fee. "
+                    + "A ticket decides its damage only once (409). Returns 403 for a ticket assigned to someone else.")
+    @ApiResponse(responseCode = "200", description = "The ticket with the damage confirmed")
+    @ApiResponse(responseCode = "400", description = "The fee is missing, not more than 0, has more than 2 decimal "
+            + "places or is above the damage fee.")
+    @ApiResponse(responseCode = "403", description = NOT_ASSIGNED)
+    @ApiResponse(responseCode = "404", description = NOT_FOUND)
+    @ApiResponse(responseCode = "409", description = DAMAGE_DECIDED)
+    public MaintenanceTicket confirmDamage(
+            @Parameter(description = TICKET_ID, example = "31") @PathVariable Long ticketId, Principal principal,
+            @Valid @RequestBody ConfirmDamageRequest request) {
+        return service.confirmDamage(ticketId, UserIdentity.requireId(principal), request.fee());
+    }
+
+    @PostMapping("/{ticketId}/damage/reject")
+    @Operation(summary = "Reject the damage a rider reported",
+            description = "Technicians only. Marks the reported damage as not confirmed, so the rider is not "
+                    + "charged. Returns 403 for a ticket assigned to someone else.")
+    @ApiResponse(responseCode = "200", description = "The ticket with the damage rejected")
+    @ApiResponse(responseCode = "403", description = NOT_ASSIGNED)
+    @ApiResponse(responseCode = "404", description = NOT_FOUND)
+    @ApiResponse(responseCode = "409", description = DAMAGE_DECIDED)
+    public MaintenanceTicket rejectDamage(
+            @Parameter(description = TICKET_ID, example = "31") @PathVariable Long ticketId, Principal principal) {
+        return service.rejectDamage(ticketId, UserIdentity.requireId(principal));
+    }
+
     @PatchMapping("/{ticketId}/assignee")
     @Operation(summary = "Assign an open ticket", description = "Operators only. Assigns or reassigns an open ticket "
             + "to a technician. Returns 404 for an unknown ticket or technician and 409 for a ticket that is not open.")
@@ -137,6 +171,12 @@ public class MaintenanceTicketController {
     @Schema(description = "Id of the technician account that gets the ticket", example = """
             {"technicianId": 6}""")
     public record AssignMaintenanceTicketRequest(@NotNull @Positive Long technicianId) {
+    }
+
+    @Schema(description = "The damage fee to charge in EUR, more than 0 and at most the client manager's damage fee",
+            example = """
+            {"fee": 25.00}""")
+    public record ConfirmDamageRequest(@NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal fee) {
     }
 
     @Schema(description = "What was done, at most 500 characters", example = """

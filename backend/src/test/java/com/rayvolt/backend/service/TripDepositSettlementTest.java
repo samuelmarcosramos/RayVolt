@@ -73,6 +73,6 @@ class TripDepositSettlementTest {
         service.endForRider(3L, 1L, new DamageReport("Synthetic brake damage"));
         assertThat(trip.getDepositSettlement()).isNull();
         verifyNoInteractions(deposits);
-        verify(tickets).create(7L, MaintenanceTicketType.REPAIR, "Synthetic brake damage", MaintenanceTicketPriority.MEDIUM);
+        verify(tickets).createFromDamageReport(3L, 7L, "Synthetic brake damage");
     }
 }

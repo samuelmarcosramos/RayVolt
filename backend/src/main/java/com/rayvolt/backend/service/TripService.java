@@ -45,7 +45,7 @@ public class TripService {
     public Trip endForRider(Long id, Long riderId, DamageReport damage) {
         requireRider(id, riderId);
         Long scooterId = trips.findScooterIdById(id).orElseThrow(() -> new NotFoundException("Trip not found"));
-        tickets.create(scooterId, MaintenanceTicketType.REPAIR, damage.description(), MaintenanceTicketPriority.MEDIUM);
+        tickets.createFromDamageReport(id, scooterId, damage.description());
         return end(id, false);
     }
 
