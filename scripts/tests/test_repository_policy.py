@@ -23,6 +23,17 @@ class RepositoryPolicyTest(unittest.TestCase):
         self.actual['rules'][2]['parameters']['required_reviewers'] = []
         policy.verify(self.config, self.actual, self.effective)
 
+    def test_public_mode_is_explicit_and_never_ignores_a_visible_bypass(self):
+        hidden = copy.deepcopy(self.actual)
+        hidden.pop('bypass_actors')
+        with self.assertRaises(ValueError):
+            policy.verify(self.config, hidden, self.effective)
+        policy.verify(self.config, hidden, self.effective, public=True)
+        changed = copy.deepcopy(self.actual)
+        changed['bypass_actors'] = [{'actor_type': 'RepositoryRole', 'actor_id': 5}]
+        with self.assertRaises(ValueError):
+            policy.verify(self.config, changed, self.effective, public=True)
+
     def test_missing_check_wrong_provider_and_weak_approvals_fail(self):
         mutations = [lambda x: x['rules'][3]['parameters']['required_status_checks'].pop(),
                      lambda x: x['rules'][3]['parameters']['required_status_checks'][0].update(integration_id=999),

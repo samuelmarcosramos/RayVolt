@@ -1,0 +1,58 @@
+{
+  "board_id": 2,
+  "board_name": "PT board",
+  "checked_at": "2026-12-13T15:18:13.541204+00:00",
+  "reports": [
+    {
+      "kind": "burndown",
+      "sprint_id": 1,
+      "sprint": "Iteration 1",
+      "state": "closed",
+      "screenshot": null,
+      "source_url": null,
+      "captured_at": null
+    },
+    {
+      "kind": "burndown",
+      "sprint_id": 2,
+      "sprint": "Iteration 2",
+      "state": "closed",
+      "screenshot": null,
+      "source_url": null,
+      "captured_at": null
+    },
+    {
+      "kind": "burndown",
+      "sprint_id": 3,
+      "sprint": "Iteration 3",
+      "state": "closed",
+      "screenshot": null,
+      "source_url": null,
+      "captured_at": null
+    },
+    {
+      "kind": "burndown",
+      "sprint_id": 4,
+      "sprint": "Iteration 4",
+      "state": "closed",
+      "screenshot": null,
+      "source_url": null,
+      "captured_at": null
+    },
+    {
+      "kind": "burndown",
+      "sprint_id": 37,
+      "sprint": "Iteration 5",
+      "state": "active",
+      "screenshot": null,
+      "source_url": null,
+      "captured_at": null
+    },
+    {
+      "kind": "velocity",
+      "screenshot": null,
+      "source_url": null,
+      "captured_at": null
+    }
+  ]
+}

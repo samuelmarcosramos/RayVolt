@@ -28,8 +28,11 @@ def matches(expected, actual):
     return expected == actual
 
 
-def verify(config, actual, effective):
-    if not matches(config, actual):
+def verify(config, actual, effective, public=False):
+    expected = dict(config)
+    if public and 'bypass_actors' not in actual:
+        expected.pop('bypass_actors')
+    if not matches(expected, actual):
         raise ValueError('Live ruleset differs from the version-controlled policy')
     for branch in ('dev', 'main'):
         rules = [rule for rule in effective[branch] if rule.get('ruleset_id') == actual['id']]
@@ -37,7 +40,7 @@ def verify(config, actual, effective):
             raise ValueError(f'The required policy is not effective on {branch}')
 
 
-def run(repo, config, apply=False, evidence=None):
+def run(repo, config, apply=False, evidence=None, public=False):
     base = f'repos/{repo}'
     rulesets = github(f'{base}/rulesets?per_page=100')
     if len(rulesets) == 100:
@@ -53,7 +56,7 @@ def run(repo, config, apply=False, evidence=None):
     else:
         raise ValueError('Required ruleset is missing')
     effective = {branch: github(f'{base}/rules/branches/{branch}') for branch in ('dev', 'main')}
-    verify(config, actual, effective)
+    verify(config, actual, effective, public)
     if evidence:
         evidence.mkdir(parents=True, exist_ok=True)
         for name, value in [('ruleset.json', actual), ('effective-dev.json', effective['dev']),
@@ -62,7 +65,10 @@ def run(repo, config, apply=False, evidence=None):
         (evidence / 'verification.json').write_text(json.dumps({
             'repository': repo, 'ruleset_id': actual['id'], 'verified_at': datetime.now(timezone.utc).isoformat(),
             'branches': ['dev', 'main'], 'result': 'pass',
+            'bypass_list_verified': 'bypass_actors' in actual,
         }, indent=2) + '\n')
+    if 'bypass_actors' not in actual:
+        print('PT-1649: public rules verified; the hidden bypass list requires administrative verification')
     print(f"PT-1649: required CI and one approval enforced on dev/main (ruleset {actual['id']})")
 
 
@@ -70,11 +76,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', default='samuelmarcosramos/RayVolt')
     parser.add_argument('--config', type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument('--public', action='store_true', help='Allow GitHub to omit its private bypass list; verify all visible rules')
     parser.add_argument('--apply', action='store_true', help='Create/update only this named ruleset; requires repository administration')
     parser.add_argument('--evidence', type=Path)
     args = parser.parse_args()
     try:
-        run(args.repo, json.loads(args.config.read_text()), args.apply, args.evidence)
+        run(args.repo, json.loads(args.config.read_text()), args.apply, args.evidence, args.public)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f'PT-1649: {error}', file=sys.stderr)
         if isinstance(error, subprocess.CalledProcessError):

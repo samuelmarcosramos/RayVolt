@@ -1,10 +1,11 @@
 {
   "repository": "samuelmarcosramos/RayVolt",
   "ruleset_id": 29416818,
-  "verified_at": "2026-12-13T15:12:48.288943+00:00",
+  "verified_at": "2026-12-13T15:16:59.961551+00:00",
   "branches": [
     "dev",
     "main"
   ],
-  "result": "pass"
+  "result": "pass",
+  "bypass_list_verified": true
 }

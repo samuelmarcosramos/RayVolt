@@ -1,0 +1,11 @@
+{
+  "captured_at": "2026-12-13T15:15:35.328516+00:00",
+  "pull_request": "https://github.com/samuelmarcosramos/RayVolt/pull/129",
+  "head_sha": "a1cb6a7b447e9368209d78d6acbc6d9303bc1f53",
+  "is_draft": false,
+  "merge_state": "BLOCKED",
+  "failed_required_check": "backend",
+  "ruleset_id": 29416818,
+  "no_merge_attempted": true,
+  "image_source": "Rendered report of stored GitHub API responses; not an authenticated GitHub UI capture."
+}
