@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /** Steps for the speed limit of each zone (PT-68). */
 public class SpeedZoneSteps {
-    /** Limits seeded by V19, restored around each scenario. */
+    /** Limits seeded by V21, restored around each scenario. */
     static final Map<String, Integer> SEEDED = Map.of("Gate plaza", 10, "Production yard", 10,
             "Loading docks", 15, "Office square", 15);
 
