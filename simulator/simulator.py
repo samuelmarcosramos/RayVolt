@@ -261,8 +261,9 @@ def handle_traced_command(client, fleet, msg):
         incoming = {}
     if not isinstance(incoming, dict):
         incoming = {}
+    carrier = {key: incoming[key] for key in ("traceparent", "tracestate") if isinstance(incoming.get(key), str)}
     name = f"handle {incoming.get('command')}"
-    with TRACER.start_as_current_span(name, context=propagate.extract(incoming), kind=SpanKind.CONSUMER) as span:
+    with TRACER.start_as_current_span(name, context=propagate.extract(carrier), kind=SpanKind.CONSUMER) as span:
         scooter_id = scooter_id_from_topic(msg.topic)
         if scooter_id is not None:
             span.set_attribute("scooter.id", scooter_id)

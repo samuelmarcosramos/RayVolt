@@ -107,3 +107,15 @@ def test_an_invalid_command_publishes_nothing():
         topic="rayvolt/scooters/7/commands", payload=b"not json"))
 
     assert client.published == []
+
+
+def test_an_invalid_trace_header_is_ignored_and_the_next_command_still_works():
+    client = FakeClient()
+    fleet = fleet_with_scooter()
+
+    handle_traced_command(client, fleet, command(
+        {"command": "UNLOCK", "commandId": "c-4", "traceparent": 123, "tracestate": ["x"]}))
+    handle_traced_command(client, fleet, command({"command": "LOCK", "commandId": "c-5"}))
+
+    replies = [message for topic, message in client.published if topic.endswith("/responses")]
+    assert [(reply["commandId"], reply["status"]) for reply in replies] == [("c-4", "COMPLETED"), ("c-5", "COMPLETED")]
