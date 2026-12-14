@@ -71,6 +71,10 @@ public class SseService {
         return emitter;
     }
 
+    public void publish(Long scooterId) {
+        scooters.findById(scooterId).ifPresent(scooter -> publish(scooter, states.findById(scooterId).orElse(null)));
+    }
+
     public void publish(Scooter scooter, ScooterState state) {
         ScooterLive live = live(scooter, state);
         for (SseEmitter emitter : listeners) {
