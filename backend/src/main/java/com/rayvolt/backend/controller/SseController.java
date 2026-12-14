@@ -1,6 +1,7 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.model.ScooterLive;
+import io.swagger.v3.oas.annotations.Operation;
 import com.rayvolt.backend.service.SseService;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +30,9 @@ public class SseController {
         return service.get(id);
     }
 
+    @Operation(summary = "Follow live fleet changes", description = "Streams telemetry and committed scooter additions, "
+            + "edits, state changes and retirement. A RETIRED event removes a scooter from active fleet views. "
+            + "Fleet readers only. Reconnect and load /api/scooters/state to recover a current snapshot.")
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
         return service.subscribe();

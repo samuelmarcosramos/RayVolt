@@ -11,7 +11,7 @@ import {
   type MaintenanceTicketType,
   type TechnicianOption,
 } from '../../api/maintenanceTicketService'
-import { getScooterStates, subscribeToScooters } from '../../api/scooterService'
+import { getScooterStates, subscribeToScooters, type ScooterRecord } from '../../api/scooterService'
 import ActionButton from '../reusable/ActionButton'
 import Card from '../reusable/Card'
 import Select from '../reusable/Select'
@@ -19,6 +19,7 @@ import SiteMap, { type MapHub, type MapScooter } from '../reusable/SiteMap'
 import StatCard from '../reusable/StatCard'
 import TicketCard from '../reusable/TicketCard'
 import HubCards from './HubCards'
+import ScooterManagementDialog, { type ScooterAction } from './ScooterManagementDialog'
 import {
   batteryColor,
   mergeSnapshot,
@@ -37,7 +38,7 @@ import './Fleet.css'
 
 type Connection = 'connecting' | 'live' | 'reconnecting'
 
-type Filter = 'ALL' | ScooterStatus
+type Filter = 'ALL' | Exclude<ScooterStatus, 'RETIRED'>
 
 const FILTERS: Filter[] = ['ALL', 'AVAILABLE', 'IN_USE', 'RESERVED', 'MAINTENANCE']
 
@@ -69,7 +70,12 @@ function scooterDot(scooter: ScooterLive): MapScooter[] {
 function FleetPage() {
   const { user } = useAuth()
   const isOperator = user?.role === 'OPERATOR'
-  const [scooters, setScooters] = useState<ScooterLive[]>([])
+  const [fleet, setScooters] = useState<ScooterLive[]>([])
+  const scooters = fleet.filter(scooter => scooter.status !== 'RETIRED')
+  const [scooterAction, setScooterAction] = useState<ScooterAction | null>(null)
+  const [managementMessage, setManagementMessage] = useState('')
+  const [lastManagedId, setLastManagedId] = useState<number | null>(null)
+  const retiredScooter = fleet.find(scooter => scooter.scooterId === lastManagedId && scooter.status === 'RETIRED')
   const [loadError, setLoadError] = useState(false)
   const [connection, setConnection] = useState<Connection>('connecting')
   const [now, setNow] = useState(() => Date.now())
@@ -180,6 +186,25 @@ function FleetPage() {
   const shown = filter === 'ALL' ? inHub : inHub.filter((scooter) => scooter.status === filter)
   const lateTickets = openTickets.filter((ticket) => isLate(ticket.slaDeadline, now)).length
 
+  function savedScooter(saved: ScooterRecord) {
+    setLastManagedId(saved.id)
+    setScooters(current => {
+      const existing = current.find(item => item.scooterId === saved.id)
+      return upsert(current, {
+        scooterId: saved.id, battery: null, lat: null, lon: null, positionStatus: null,
+        fault: false, lastSeen: null, lowBattery: false, ...existing,
+        type: saved.type, status: saved.status, hubId: saved.hubId,
+        hubName: hubs.find(hub => hub.id === saved.hubId)?.name ?? null,
+      })
+    })
+    setManagementMessage(`Scooter #${saved.id} saved. Status: ${STATUS_LABELS[saved.status]}.`)
+  }
+
+  function manage(action: ScooterAction) {
+    if (action.kind !== 'history') setManagementMessage('')
+    setScooterAction(action)
+  }
+
   async function submitMaintenanceTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setTicketError(null)
@@ -251,6 +276,17 @@ function FleetPage() {
           ))}
         </div>
       </div>
+
+      {isOperator && view !== 'tickets' && <div className="fleet-management-toolbar">
+        <ActionButton emphasis="primary" onClick={() => manage({ kind: 'add' })}>Add scooter</ActionButton>
+        {hubs.length === 0 && <p className="muted">A hub must be available before adding a scooter.</p>}
+      </div>}
+      {managementMessage && <p className="success-message" role="status">{managementMessage}</p>}
+      {managementMessage && retiredScooter && <ActionButton
+        aria-label={`State history for retired scooter #${retiredScooter.scooterId}`}
+        onClick={() => manage({ kind: 'history', scooter: retiredScooter })}>View retired scooter history</ActionButton>}
+      {scooterAction && <ScooterManagementDialog key={`${scooterAction.kind}-${'scooter' in scooterAction ? scooterAction.scooter.scooterId : 'new'}`}
+        action={scooterAction} hubs={hubs} onClose={() => setScooterAction(null)} onSaved={savedScooter} />}
 
       {loadError && (
         <p className="error-message" role="alert">
@@ -424,6 +460,7 @@ function FleetPage() {
                 <th scope="col">Where</th>
                 <th scope="col">Position</th>
                 <th scope="col">Last seen</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -460,6 +497,20 @@ function FleetPage() {
                       : `${scooter.lat.toFixed(4)}, ${scooter.lon.toFixed(4)}`}
                   </td>
                   <td className="muted">{timeAgo(scooter.lastSeen, now)}</td>
+                  <td><div className="scooter-actions">
+                    <ActionButton aria-label={`State history for scooter #${scooter.scooterId}`}
+                      onClick={() => manage({ kind: 'history', scooter })}>State history</ActionButton>
+                    {isOperator && <>
+                      <ActionButton aria-label={`Edit scooter #${scooter.scooterId}`}
+                        onClick={() => manage({ kind: 'edit', scooter })}>Edit</ActionButton>
+                      <ActionButton aria-label={`${scooter.status === 'MAINTENANCE' ? 'Return to available' : 'Send to maintenance'} scooter #${scooter.scooterId}`}
+                        onClick={() => manage({ kind: scooter.status === 'MAINTENANCE' ? 'available' : 'maintenance', scooter })}>
+                        {scooter.status === 'MAINTENANCE' ? 'Return to available' : 'Send to maintenance'}
+                      </ActionButton>
+                      <ActionButton aria-label={`Retire scooter #${scooter.scooterId}`}
+                        onClick={() => manage({ kind: 'retire', scooter })}>Retire</ActionButton>
+                    </>}
+                  </div></td>
                 </tr>
               ))}
             </tbody>

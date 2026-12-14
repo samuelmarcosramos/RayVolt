@@ -32,6 +32,8 @@ class TemporaryAccountsPageIT {
 
     @BeforeEach
     void removeTheVisitor() {
+        jdbc.sql("DELETE FROM deposit_accounts WHERE rider_id IN (SELECT id FROM users WHERE email = :email)")
+                .param("email", EMAIL).update();
         jdbc.sql("DELETE FROM trip_riders WHERE id IN (SELECT id FROM users WHERE email = :email)")
                 .param("email", EMAIL).update();
         jdbc.sql("DELETE FROM users WHERE email = :email").param("email", EMAIL).update();
