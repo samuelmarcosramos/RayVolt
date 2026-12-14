@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-17")
 class TripServiceTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TripRepository trips = mock(TripRepository.class);
     private final ScooterRepository scooters = mock(ScooterRepository.class);
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
@@ -21,7 +23,7 @@ class TripServiceTest {
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final ClientPricingService pricing = mock(ClientPricingService.class);
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class), pricing);
+            sse, mock(MaintenanceTicketService.class), Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class), pricing, new BusinessEvents(meters));
     private Trip trip;
     private Scooter scooter;
 
@@ -54,6 +56,7 @@ class TripServiceTest {
         verify(scooters, never()).save(any());
         verify(lifecycle).changeStatus(7L, ScooterStatus.AVAILABLE, StateChangeCause.USER);
         verify(sse).publish(scooter, state);
+        assertThat(counted("trip_ended")).isEqualTo(1);
     }
 
     @Test
@@ -103,6 +106,7 @@ class TripServiceTest {
         service.end(3L);
         assertThatThrownBy(() -> service.end(3L)).isInstanceOf(ConflictException.class);
         verify(trips, times(1)).save(trip);
+        assertThat(counted("trip_ended")).isEqualTo(1);
     }
 
 
@@ -136,5 +140,9 @@ class TripServiceTest {
         when(trips.findRiderIdById(3L)).thenReturn(Optional.of(2L));
         assertThatThrownBy(() -> service.endForRider(3L, 1L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(lifecycle, sse);
+    }
+
+    private double counted(String event) {
+        return meters.get("rayvolt.business.events").tag("event", event).counter().count();
     }
 }

@@ -22,10 +22,12 @@ public class BookingService {
     private final SseService sse;
     private final Clock clock;
     private final TripRulesService rules;
+    private final BusinessEvents events;
 
     public BookingService(TripBookingRepository bookings, TripRepository trips, TripRiderRepository riders,
             TripPolicyRepository policies, ScooterRepository scooters, ScooterStateRepository states,
-            ScooterLifecycleService lifecycle, SseService sse, Clock clock, TripRulesService rules) {
+            ScooterLifecycleService lifecycle, SseService sse, Clock clock, TripRulesService rules,
+            BusinessEvents events) {
         this.bookings = bookings;
         this.trips = trips;
         this.riders = riders;
@@ -36,6 +38,7 @@ public class BookingService {
         this.sse = sse;
         this.clock = clock;
         this.rules = rules;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -68,6 +71,7 @@ public class BookingService {
         TripBooking booking = bookings.save(TripBooking.reserve(scooterId, riderId, now));
         lifecycle.changeStatus(scooterId, ScooterStatus.RESERVED, StateChangeCause.USER);
         AfterCommit.run(() -> sse.publish(scooter, state));
+        events.count(BusinessEvents.Event.BOOKING_CREATED);
         return booking;
     }
 
