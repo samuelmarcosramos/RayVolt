@@ -27,7 +27,8 @@ class CategoryRulesServiceTest {
     }
 
     private static CategoryRules allDay(RiderCategory category, int maxMinutes) {
-        return new CategoryRules(category, maxMinutes, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon");
+        return new CategoryRules(category, maxMinutes, LocalTime.MIN, LocalTime.MIN, "Europe/Lisbon",
+                List.of("standard"));
     }
 
     @Test
