@@ -5,6 +5,7 @@ import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import jakarta.persistence.*;
 import java.time.*;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -14,6 +15,8 @@ import java.util.stream.Collectors;
 public class TripPolicy {
     public static final String MAX_MINUTES_POSITIVE = "Max trip time must be greater than 0 minutes";
     public static final String HOURS_REQUIRED = "Start and end hour are required";
+    public static final String TYPES_REQUIRED = "Choose at least one scooter type";
+    public static final String UNKNOWN_TYPE = "Unknown scooter type";
 
     @Id @Enumerated(EnumType.STRING) private RiderCategory category;
     private LocalTime allowedFrom;
@@ -62,6 +65,25 @@ public class TripPolicy {
         }
         this.allowedFrom = from;
         this.allowedUntil = until;
+    }
+
+    /** A booking or trip start on a removed type is refused; trips already running are not stopped. */
+    public void changeTypes(Set<String> types) {
+        if (types == null || types.isEmpty()) {
+            throw new BadRequestException(TYPES_REQUIRED);
+        }
+        Set<String> normalized = types.stream()
+                .map(type -> type == null ? "" : type.strip().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        if (!Scooter.TYPES.containsAll(normalized)) {
+            throw new BadRequestException(UNKNOWN_TYPE);
+        }
+        allowedTypes.clear();
+        allowedTypes.addAll(normalized);
+    }
+
+    public List<String> getAllowedTypes() {
+        return Scooter.TYPES.stream().filter(allowedTypes::contains).toList();
     }
 
     public void requireAllowed(Instant now, String type, int battery, int minimumBattery) {

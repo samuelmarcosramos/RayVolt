@@ -1,6 +1,6 @@
 import type { Hub } from '../api/hubService'
 
-export type ScooterStatus = 'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'MAINTENANCE'
+export type ScooterStatus = 'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'MAINTENANCE' | 'RETIRED'
 
 export type PositionStatus = 'AT_HUB' | 'MOVING' | 'OUTSIDE_HUB'
 
@@ -24,6 +24,7 @@ export const STATUS_LABELS: Record<ScooterStatus, string> = {
   RESERVED: 'Reserved',
   IN_USE: 'In use',
   MAINTENANCE: 'Maintenance',
+  RETIRED: 'Retired',
 }
 
 export const POSITION_LABELS: Record<PositionStatus, string> = {
@@ -65,7 +66,7 @@ export function mergeSnapshot(current: ScooterLive[], initial: ScooterLive[]): S
 
 export function upsert(scooters: ScooterLive[], update: ScooterLive): ScooterLive[] {
   const existing = scooters.find((scooter) => scooter.scooterId === update.scooterId)
-  if (existing !== undefined && seenBefore(update, existing)) {
+  if (existing?.status === 'RETIRED' || (existing !== undefined && seenBefore(update, existing))) {
     return scooters
   }
   const others = scooters.filter((scooter) => scooter.scooterId !== update.scooterId)
