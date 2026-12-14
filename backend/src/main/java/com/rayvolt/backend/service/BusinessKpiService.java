@@ -87,10 +87,11 @@ public class BusinessKpiService {
     }
 
     private List<HubTripCount> buildTripsPerHub(List<Trip> completedTrips) {
-        Map<Long, String> hubNames = hubs.findAll().stream()
-                .collect(Collectors.toMap(Hub::getId, Hub::getName));
-        Map<Long, Long> countsByHub = new HashMap<>();
+        List<Hub> allHubs = hubs.findAll();
+        Map<Long, String> hubNames = new HashMap<>(allHubs.size());
+        Map<Long, Long> countsByHub = new HashMap<>(allHubs.size());
         for (Hub hub : hubs.findAll()) {
+            hubNames.put(hub.getId(), hub.getName());
             countsByHub.put(hub.getId(), 0L);
         }
         for (Trip trip : completedTrips) {
