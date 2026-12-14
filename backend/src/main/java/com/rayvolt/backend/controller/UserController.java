@@ -47,7 +47,8 @@ public class UserController {
             + "(8 to 72 characters), one role (USER, OPERATOR, TECHNICIAN, CLIENT_MANAGER, ADMIN) and an optional "
             + "end date (last day the account can log in). A USER also needs a rider category (WORKER, SECURITY_GUARD, "
             + "CONTRACTOR, VISITOR) and gets the rider account with the same id; CONTRACTOR and VISITOR need an end "
-            + "date and are marked as paying a deposit. Returns 400 for a missing or misplaced rider category or an end "
+            + "date, receive EUR 40 of fictitious sandbox credit once for deposit holds, and are marked as paying "
+            + "a deposit. Returns 400 for a missing or misplaced rider category or an end "
             + "date before today, and 409 when the email already exists, ignoring case.")
     public UserSummary create(@Valid @RequestBody CreateUserRequest request) {
         return UserSummary.from(service.create(request.name(), request.email(), request.password(),
