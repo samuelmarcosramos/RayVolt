@@ -4,7 +4,7 @@
 
 Historical verification, captured on 2026-12-13: ruleset [29416818](https://github.com/samuelmarcosramos/RayVolt/rules/29416818) applies to both `dev` and `main`. It requires one non-author approval and successful `backend`, `frontend`, `compose` and `SonarCloud Code Analysis` checks. Check providers are bound to GitHub Actions (15368) and SonarQube Cloud (12526). The source must be current with the target branch. There are no bypass actors; deletion and force pushes are blocked.
 
-The initial standalone SonarCloud requirement blocks Dependabot because its workflow intentionally has no Sonar secret. The [prepared Dependabot correction](dependabot-fix/README.md) removes that redundant required result while preserving SonarCloud enforcement through the required backend job for non-Dependabot runs. That live update is awaiting explicit permission. The initial snapshots below remain historical evidence, not the proposed configuration.
+The initial standalone SonarCloud requirement blocks Dependabot because its workflow intentionally has no Sonar secret. The [applied Dependabot correction](dependabot-fix/README.md) removes that redundant required result while preserving SonarCloud enforcement through the required backend job for non-Dependabot runs. The owner authorized that live update on 2026-12-14 and verification passed on both branches. The initial snapshots below remain historical evidence; current read-back responses are in dependabot-fix/applied/.
 
 Read-back records:
 

@@ -1,10 +1,10 @@
 # Dependabot required-check correction
 
-Status: prepared and tested, awaiting explicit approval to update the live ruleset. The automatic permission review rejected applying this change because it removes a required check from the shared dev/main security setting. No live protection was changed by the rejected command.
+Status: applied on 2026-12-14 after explicit owner authorization. Administrative and public read-back verification passed for dev and main. The earlier rejected attempt made no changes; its before snapshot remains historical evidence.
 
 ## Exact change
 
-The proposed policy removes only the standalone `SonarCloud Code Analysis` entry from the required status checks in ruleset 29416818, which applies to both `dev` and `main`.
+The applied policy removes only the standalone `SonarCloud Code Analysis` entry from the required status checks in ruleset 29416818, which applies to both `dev` and `main`.
 
 Still required:
 
@@ -21,7 +21,7 @@ No token was exposed to Dependabot, no elevated workflow was added, and no succe
 
 - [Live configuration before the proposed change](before-ruleset.json)
 - [Dependabot PR #114 before the proposed change](dependabot-before.json)
-- [Proposed configuration](../../../../.github/rulesets/required-ci.json)
+- [Applied configuration](../../../../.github/rulesets/required-ci.json)
 
 The real Dependabot snapshot has successful backend/frontend/compose checks and no SonarCloud analysis result. The initial four-check rule cannot be satisfied by that workflow.
 
@@ -31,4 +31,6 @@ All 16 Python tests passed, including three regressions in `RepositoryPolicyTest
 - `test_backend_still_waits_for_sonar_quality_gate_on_non_dependabot_runs`
 - `test_dependabot_backend_still_runs_tests_without_secrets`
 
-After explicit authorization, apply with `python3 scripts/repository_policy.py --apply --evidence docs/evidence/pt1649/dependabot-fix/applied`, then verify the effective rules on both branches and re-read PR #114. Approval and other failing or stale checks must still block merging. Preserve the before snapshot and record the actual post-change result rather than assuming it.
+Applied with `python3 scripts/repository_policy.py --apply --evidence docs/evidence/pt1649/dependabot-fix/applied`. Both administrative verification (including the empty bypass list) and `--public` verification passed. See [verification](applied/verification.json), [ruleset](applied/ruleset.json) and effective rules for [dev](applied/effective-dev.json) and [main](applied/effective-main.json).
+
+[Dependabot PR #114 after the change](applied/dependabot-after.json) still requires human approval and an up-to-date branch. No merge was attempted. The sprint screenshots remain pending.
