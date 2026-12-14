@@ -1,0 +1,51 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 19
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 230
+skinparam shadowing false
+skinparam ArrowThickness 2
+skinparam ArrowColor #42566A
+skinparam ClassBorderThickness 2
+skinparam ComponentBorderThickness 2
+skinparam RectangleBorderThickness 2
+skinparam StateBorderThickness 2
+skinparam ClassBackgroundColor #F4F7FA
+skinparam ComponentBackgroundColor #F4F7FA
+hide footbox
+autonumber
+actor "Rider" as Rider
+participant "Web frontend" as UI
+participant "Backend\nservices + MQTT adapter" as API
+queue "MQTT broker" as Broker
+participant "Simulator" as Sim
+participant "PaymentGateway\nDepositService (local)" as Pay
+database "Application\ndatabase" as DB
+note over API,DB
+  Preconditions: own active trip with confirmed unlock.
+  Example: a deposit-required rider, no damage report.
+end note
+Sim -> Broker : telemetry(timestamp, position, battery, lock)
+Broker -> API : TelemetryService.record(reading)
+API -> DB : save newer state / odometer / hub; commit
+API --> UI : SSE fleet update after commit
+Rider -> UI : End trip
+UI -> API : POST /api/trips/{id}/end
+API -> Broker : LOCK(commandId, optional traceparent)
+Broker -> Sim : deliver LOCK
+Sim -> Broker : correlated command reply + locked telemetry
+Broker -> API : CommandReply; update locked state
+API -> DB : wait/read stationary locked state
+API -> DB : lock scooter and trip; calculate fees; save end
+API -> Pay : settle(trip, totalCharges)
+Pay -> DB : lock hold/account; capture min(charges, hold); release remainder
+API -> DB : lifecycle + audit; COMMIT
+API --> UI : trip receipt and DepositSettlement
+UI --> Rider : distance, charges and released funds
+note over API,Pay
+  Payment joins the trip-end transaction.
+  On a damage report, retain the hold until the
+  technician confirms or rejects the damage.
+end note
+@enduml

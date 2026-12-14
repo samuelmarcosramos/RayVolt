@@ -1,0 +1,52 @@
+@startuml
+top to bottom direction
+skinparam backgroundColor white
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 20
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam ArrowThickness 2
+skinparam ArrowColor #42566A
+skinparam ClassBorderThickness 2
+skinparam ComponentBorderThickness 2
+skinparam RectangleBorderThickness 2
+skinparam StateBorderThickness 2
+skinparam ClassBackgroundColor #F4F7FA
+skinparam ComponentBackgroundColor #F4F7FA
+component "Web frontend\nand HTTP gateway" as Frontend
+rectangle "Backend application - one process" {
+ component "REST / SSE controllers\nApplication services\nDomain model / repositories" as Backend
+ component "MQTT adapter\nMqttScooterAdapter" as Mqtt
+ component "Payment sandbox\nDepositService" as Payment
+ component "Technical-metrics adapter\nPrometheusMetricsAdapter" as Metrics
+}
+database "Application database\nFleet, trips, tickets, rules,\nsandbox accounts and holds" as DB
+queue "MQTT broker" as Broker
+component "Telemetry simulator\nScooter state and command replies" as Simulator
+rectangle "Observability" {
+ component "Prometheus\nMetrics and SLI queries" as Prometheus
+ component "Grafana\nDashboards and alerts" as Grafana
+ component "Jaeger\nRequest, JDBC and MQTT traces" as Jaeger
+ component "Node exporter / cAdvisor\nShared VM and containers\n(production stack)" as Exporters
+}
+Frontend <--> Backend : REST + JWT\nSSE live fleet updates
+Backend --> DB : transactional persistence
+Backend --> Mqtt : ScooterGateway calls
+Mqtt <--> Broker : MQTT JSON\ncommands, fleet sync, telemetry, replies
+Simulator <--> Broker : MQTT JSON
+Backend --> Payment : PaymentGateway calls\n(in process)
+Payment --> DB : hold / capture / release\n(shared transaction)
+Backend --> Metrics : MetricsGateway
+Metrics --> Prometheus : HTTP / PromQL
+Prometheus --> Backend : scrape /actuator/prometheus
+Prometheus --> Exporters : scrape host/container metrics
+Grafana --> Prometheus : dashboard / alert queries
+Backend --> Jaeger : OTLP/HTTP request and JDBC spans
+Simulator --> Jaeger : OTLP/HTTP command spans
+Frontend --> Grafana : /grafana/ reverse proxy
+Frontend --> Jaeger : /jaeger/ reverse proxy
+legend bottom
+  Logical responsibilities and interfaces; deployment ports belong in section 4.4.
+  The payment sandbox is local to the backend, not an external payment provider.
+endlegend
+@enduml

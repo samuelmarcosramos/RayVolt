@@ -1,0 +1,40 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 20
+skinparam shadowing false
+skinparam ArrowThickness 2
+skinparam ArrowColor #42566A
+skinparam ClassBorderThickness 2
+skinparam ComponentBorderThickness 2
+skinparam RectangleBorderThickness 2
+skinparam StateBorderThickness 2
+skinparam ClassBackgroundColor #F4F7FA
+skinparam ComponentBackgroundColor #F4F7FA
+state "Available" as AVAILABLE
+state "Reserved" as RESERVED
+state "In use" as IN_USE
+state "Maintenance" as MAINTENANCE
+state "Retired" as RETIRED
+[*] --> AVAILABLE : registered
+AVAILABLE --> RESERVED : booking accepted
+AVAILABLE --> IN_USE : direct start prepared
+AVAILABLE --> MAINTENANCE : fault / repair ticket / operator
+AVAILABLE --> RETIRED : operator retirement
+RESERVED --> AVAILABLE : cancel / expiry
+RESERVED --> IN_USE : owner starts trip
+RESERVED --> MAINTENANCE : fault / repair ticket
+IN_USE --> AVAILABLE : trip ends / unlock rejected\n[no fault or open repair ticket]
+IN_USE --> MAINTENANCE : trip ends with fault or open ticket\n/ unlock rejected with fault
+MAINTENANCE --> AVAILABLE : last ticket closed / operator release
+MAINTENANCE --> RETIRED : operator retirement
+note bottom of RETIRED
+  Terminal business state; the record
+  and lifecycle history are retained.
+end note
+legend bottom
+  Every accepted state change records time and cause.
+  A transition allowed by the model still needs the service's guards.
+  Registration starts Available; no self-transition is accepted.
+endlegend
+@enduml

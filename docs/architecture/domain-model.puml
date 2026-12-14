@@ -1,0 +1,148 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 18
+skinparam classFontSize 20
+skinparam classAttributeFontSize 18
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam ArrowThickness 2
+skinparam ArrowColor #42566A
+skinparam ClassBorderThickness 2
+skinparam ComponentBorderThickness 2
+skinparam RectangleBorderThickness 2
+skinparam StateBorderThickness 2
+skinparam ClassBackgroundColor #F4F7FA
+skinparam ComponentBackgroundColor #F4F7FA
+skinparam linetype polyline
+hide circle
+hide methods
+class UserAccount {
+ name : Text
+ email : Text
+ role : Role
+ /active : Boolean
+ endDate : Date [0..1]
+}
+class RiderProfile {
+ category : RiderCategory
+ enabled : Boolean
+ validUntil : Date [0..1]
+}
+class CategoryPolicy {
+ allowedFrom / allowedUntil : Time
+ timeZone : Zone
+ maxMinutes : Minutes
+ allowedTypes : ScooterType [1..*]
+}
+class TripRuleRevision {
+ minimumBattery : Percent
+ graceMinutes : Minutes
+ overtimeRate / noHubFee : EUR
+ damageFee / speedingFee : EUR
+ depositAmount : EUR
+ changedBy : Text
+ changedAt : Instant
+}
+class Hub {
+ name : Text
+ capacity : Count
+ latitude / longitude : Position
+}
+class Scooter {
+ number : VehicleNumber
+ type : ScooterType
+ status : ScooterStatus
+}
+class TelemetrySnapshot {
+ readingAt / receivedAt : Instant
+ battery : Percent
+ locked / fault : Boolean
+ speed : KmPerHour
+ position / odometer : Position, Km
+}
+class Reservation {
+ createdAt : Instant
+ expiresAt : Instant
+}
+class Trip {
+ startedAt : Instant
+ endedAt / cancelledAt : Instant [0..1]
+ cancellationReason : Text [0..1]
+ unlockConfirmed : Boolean
+ startOdometer / kmRidden : Km
+ overtime / noHub / damage : EUR
+}
+class MaintenanceTicket {
+ type / priority / status : Classification
+ description / closeNote : Text
+ slaDeadline / closedAt : Instant
+ closedLate : Boolean
+ damageStatus : DamageDecision [0..1]
+}
+class SandboxAccount {
+ availableBalance : EUR
+}
+class DepositHold {
+ amount / capturedAmount : EUR
+ heldAt : Instant
+ status : Held | Captured | Released
+}
+class DepositSettlement <<value object>> {
+ heldAmount : EUR
+ capturedAmount : EUR
+ releasedAmount : EUR
+}
+class StateChangeEvent {
+ from / to : ScooterStatus
+ changedAt : Instant
+ cause : StateChangeCause
+}
+UserAccount "1" -- "0..1" RiderProfile : riding identity
+RiderProfile "0..*" --> "1" CategoryPolicy : governed by
+RiderProfile "1" -- "0..*" Trip : rider
+RiderProfile "1" -- "0..1" Reservation : active booking
+Hub "1" -- "0..*" Scooter : assigned fleet
+Scooter "1" *-- "0..1" TelemetrySnapshot : latest reading
+Scooter "1" -- "0..1" Reservation : active booking
+Scooter "1" -- "0..*" Trip : rides
+Scooter "1" *-- "0..*" StateChangeEvent : audit trail
+Scooter "1" -- "0..*" MaintenanceTicket : repairs
+Trip "0..*" --> "0..1" TripRuleRevision : captured at start
+Trip "0..1" -- "0..1" MaintenanceTicket : rider damage report
+UserAccount "0..1" -- "0..*" MaintenanceTicket : assigned technician
+RiderProfile "1" -- "0..1" SandboxAccount : external rider funds
+Trip "0..1" -- "0..1" DepositHold : attached after prepare
+SandboxAccount "1" -- "0..*" DepositHold : reserved funds
+Trip "1" *-- "0..1" DepositSettlement : saved outcome
+UserAccount -[hidden]right-> RiderProfile
+RiderProfile -[hidden]right-> CategoryPolicy
+CategoryPolicy -[hidden]right-> TripRuleRevision
+UserAccount -[hidden]down-> Hub
+RiderProfile -[hidden]down-> Scooter
+CategoryPolicy -[hidden]down-> Reservation
+TripRuleRevision -[hidden]down-> Trip
+Hub -[hidden]right-> Scooter
+Scooter -[hidden]right-> Reservation
+Reservation -[hidden]right-> Trip
+Hub -[hidden]down-> TelemetrySnapshot
+Scooter -[hidden]down-> StateChangeEvent
+Reservation -[hidden]down-> MaintenanceTicket
+Trip -[hidden]down-> DepositHold
+TelemetrySnapshot -[hidden]right-> StateChangeEvent
+StateChangeEvent -[hidden]right-> MaintenanceTicket
+MaintenanceTicket -[hidden]right-> DepositHold
+TelemetrySnapshot -[hidden]down-> SandboxAccount
+DepositHold -[hidden]down-> DepositSettlement
+SandboxAccount -[hidden]right-> DepositSettlement
+note bottom of Trip
+  Each ride starts at one hub and ends
+  at zero or one hub. Its rules revision
+  is retained after configuration changes.
+end note
+legend bottom
+  Conceptual UML: attributes express domain values, not SQL columns.
+  Booking multiplicities refer to active reservations.
+  Historic trips may have no revision; legacy fee fields remain as fallback.
+endlegend
+@enduml
