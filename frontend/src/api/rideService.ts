@@ -10,7 +10,7 @@ export type Trip = {
 }
 export type RideTerms = {
   depositRequired: boolean; depositAmount: number; maxMinutes: number; graceMinutes: number;
-  overtimeRate: number; noHubFee: number; minimumBattery: number;
+  overtimeRate: number; noHubFee: number; minimumBattery: number; allowedTypes: string[];
 }
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -37,6 +37,7 @@ function isTerms(value: unknown): value is RideTerms {
     && ['depositAmount', 'maxMinutes', 'graceMinutes', 'overtimeRate', 'noHubFee', 'minimumBattery']
       .every(key => typeof value[key] === 'number' && Number.isFinite(value[key]) && (value[key] as number) >= 0)
     && Number.isInteger(value.minimumBattery) && (value.minimumBattery as number) <= 100
+    && Array.isArray(value.allowedTypes) && value.allowedTypes.every(type => typeof type === 'string')
 }
 export const getCurrentBooking = (signal: AbortSignal) => requestJson('/api/bookings/current',
   (v): v is Booking | null => v === null || isBooking(v), { signal })
