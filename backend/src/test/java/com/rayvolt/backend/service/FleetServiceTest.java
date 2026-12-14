@@ -42,8 +42,9 @@ class FleetServiceTest {
     private final ScooterGateway gateway = mock(ScooterGateway.class);
     private static final Instant NOW = Instant.parse("2026-11-25T10:00:00Z");
     private final ScooterStateHistoryRepository history = mock(ScooterStateHistoryRepository.class);
+    private final SseService sse = mock(SseService.class);
     private final FleetService service = new FleetService(scooters, hubs, gateway,
-            new ScooterLifecycleService(scooters, hubs, tickets, history, Clock.fixed(NOW, ZoneOffset.UTC)));
+            new ScooterLifecycleService(scooters, hubs, tickets, history, Clock.fixed(NOW, ZoneOffset.UTC)), sse);
 
     @Test
     @Tag("PT-34")
@@ -216,6 +217,22 @@ class FleetServiceTest {
         assertThatThrownBy(() -> service.retire(999L)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.add(" ", hub)).isInstanceOf(BadRequestException.class);
         verify(scooters, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"add", "edit", "retire", "state"})
+    void managementPublishesLiveChangesOnlyAfterCommit(String operation) {
+        stored(ScooterStatus.AVAILABLE);
+        switch (operation) {
+            case "add" -> service.add("Standard", hub);
+            case "edit" -> service.edit(7L, "Cargo", destination);
+            case "retire" -> service.retire(7L);
+            case "state" -> service.changeOperatorStatus(7L, ScooterStatus.MAINTENANCE);
+            default -> throw new IllegalArgumentException(operation);
+        }
+        verifyNoInteractions(sse);
+        commit();
+        verify(sse).publish(7L);
     }
 
     @Test

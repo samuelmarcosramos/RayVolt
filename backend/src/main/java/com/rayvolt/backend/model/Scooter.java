@@ -9,11 +9,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.List;
 import java.util.Objects;
 
 @Entity
 @Table(name = "scooters")
 public class Scooter {
+    public static final List<String> TYPES = List.of("standard", "cargo", "patrol");
+
     public static final int MINIMUM_BATTERY_PERCENT = 10;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -42,7 +42,18 @@ class AllowedHoursPageIT {
     private void openRules(Page page) {
         E2eLogin.as(page, port, Role.CLIENT_MANAGER, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Rules").setExact(true)).click();
-        assertThat(page.getByLabel("Max trip time for Visitor (minutes)")).hasValue("30");
+        edit(page, "allowed hours");
+        assertThat(page.getByLabel("Start hour for Visitor")).hasValue("00:00");
+    }
+
+    private void edit(Page page, String rule) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Edit " + rule)).click();
+        assertThat(page.getByRole(AriaRole.DIALOG)).isVisible();
+    }
+
+    private void save(Page page) {
+        page.getByRole(AriaRole.DIALOG).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save")
+                .setExact(true)).click();
     }
 
     private TripPolicy stored(RiderCategory category) {
@@ -55,13 +66,14 @@ class AllowedHoursPageIT {
         assertThat(page.getByLabel("Start hour for Worker")).hasValue("00:00");
         page.getByLabel("Start hour for Worker").fill("08:00");
         page.getByLabel("End hour for Worker").fill("18:00");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save allowed hours for Worker")).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Allowed hours for Worker saved.");
+        save(page);
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Allowed hours saved. It applies to bookings and new trips.");
         assertThat(stored(RiderCategory.WORKER).getAllowedFrom()).isEqualTo(LocalTime.of(8, 0));
         assertThat(stored(RiderCategory.WORKER).getAllowedUntil()).isEqualTo(LocalTime.of(18, 0));
         assertThat(stored(RiderCategory.VISITOR).getAllowedFrom()).as("Other roles unchanged").isEqualTo(LocalTime.MIN);
 
         page.reload();
+        edit(page, "allowed hours");
         assertThat(page.getByLabel("Start hour for Worker")).hasValue("08:00");
         assertThat(page.getByLabel("End hour for Worker")).hasValue("18:00");
         assertThat(page.getByLabel("Start hour for Visitor")).hasValue("00:00");
@@ -73,7 +85,7 @@ class AllowedHoursPageIT {
         Locator end = page.getByLabel("End hour for Worker");
         page.getByLabel("Start hour for Worker").fill("08:00");
         end.fill("");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save allowed hours for Worker")).click();
+        save(page);
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Fill in the end hour.");
         assertThat(end).isFocused();
         assertThat(stored(RiderCategory.WORKER).getAllowedFrom()).as("Hours unchanged").isEqualTo(LocalTime.MIN);

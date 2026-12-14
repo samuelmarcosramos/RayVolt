@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import { rolesFor } from './auth/access'
+import { useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { pageTitle, rolesFor } from './auth/access'
 import RequireAuth from './auth/RequireAuth'
 import RequireRole from './auth/RequireRole'
 import ScooterAvailabilityPage from './components/availability/ScooterAvailabilityPage'
@@ -17,6 +18,8 @@ import BusinessKpisPage from './components/kpis/BusinessKpisPage'
 import './App.css'
 
 function App() {
+  const { pathname } = useLocation()
+  useEffect(() => { document.title = pageTitle(pathname) }, [pathname])
   return (
     <div className="app">
       <Navbar />
