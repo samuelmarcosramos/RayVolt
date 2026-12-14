@@ -303,3 +303,5 @@
     grid-column: auto;
   }
 }
+
+.ticket-description-count { justify-self: end; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
