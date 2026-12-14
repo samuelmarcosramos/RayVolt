@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.*;
 abstract class FleetRepositoryContract {
     @Autowired private FleetService service;
     @Autowired private ScooterRepository scooters;
+    @Autowired private TripRepository trips;
+    @Autowired private ScooterStateRepository states;
     @Autowired private MaintenanceTicketRepository tickets;
     @Autowired private MaintenanceTicketService maintenanceTickets;
     @Autowired private HubRepository hubs;
@@ -51,6 +53,25 @@ abstract class FleetRepositoryContract {
         assertThat(scooters.findById(first.getId()).orElseThrow().getStatus()).isEqualTo(ScooterStatus.RETIRED);
         assertThat(service.add("Standard", hub)).as("Retirement releases capacity").isNotNull();
         assertThat(jdbc.sql("SELECT count(*) FROM scooters").query(Long.class).single()).isEqualTo(3);
+    }
+
+    @Test
+    void retirementPreservesPastTripsAndRemovesAnOtherwiseAvailableScooter() {
+        var now = java.time.Instant.parse("2026-11-25T10:00:00Z");
+        Scooter scooter = service.add("Standard", hub);
+        ScooterState state = new ScooterState(new TelemetryReading(scooter.getId(), now, 80, true, 0,
+                hub, 40.61, -8.71, PositionStatus.AT_HUB, false), now);
+        states.save(state);
+        Trip trip = new Trip(scooter.getId(), now.minusSeconds(600), hub, 0, 30, new java.math.BigDecimal("0.50"));
+        trip.end(now, state, hub);
+        Long tripId = trips.save(trip).getId();
+        assertThat(service.findAvailable(hub, null)).extracting(AvailableScooter::id).containsExactly(scooter.getId());
+
+        service.retire(scooter.getId());
+
+        assertThat(service.findAvailable(hub, null)).isEmpty();
+        assertThat(trips.findById(tripId)).get().extracting(Trip::getScooterId).isEqualTo(scooter.getId());
+        assertThat(trips.findById(tripId)).get().extracting(Trip::getEndedAt).isEqualTo(now);
     }
 
     @Test

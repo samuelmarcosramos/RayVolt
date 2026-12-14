@@ -53,12 +53,38 @@ async function seedFleetIfEmpty(operatorToken) {
   }
 }
 
-async function createAccount(adminToken, role, riderCategory) {
-  const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const email = `lighthouse-${role.toLowerCase()}-${run}@rayvolt.test`;
-  const password = `lh-${run}`;
-  const endDate = new Date().toISOString().slice(0, 10);
-  await api('/api/users', { name: `Lighthouse ${role.toLowerCase()}`, email, password, role, endDate, riderCategory }, adminToken);
+async function canLogIn(email, password) {
+  const res = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  if (res.ok) {
+    return true;
+  }
+  if (res.status === 401) {
+    return false;
+  }
+  throw new Error(`POST /api/auth/login failed with ${res.status}`);
+}
+
+async function fixedAccount(adminToken, role, riderCategory) {
+  const email = `lighthouse-${role.toLowerCase()}@rayvolt.test`;
+  const password = `${admin.password}-lighthouse`;
+  if (await canLogIn(email, password)) {
+    return { email, password };
+  }
+  const res = await fetch(`${BASE}/api/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ name: `Lighthouse ${role.toLowerCase()}`, email, password, role, riderCategory }),
+  });
+  if (res.status === 409) {
+    throw new Error(`${email} exists with another password (the admin password changed). Delete that account in the database and run the audit again.`);
+  }
+  if (!res.ok) {
+    throw new Error(`POST /api/users failed with ${res.status}`);
+  }
   return { email, password };
 }
 
@@ -164,7 +190,7 @@ if (missing.length > 0) {
 const { token } = await api('/api/auth/login', admin);
 for (const flow of flows) {
   if (flow.role) {
-    flow.account = await createAccount(token, flow.role, flow.riderCategory ?? null);
+    flow.account = await fixedAccount(token, flow.role, flow.riderCategory ?? null);
   }
 }
 await seedFleetIfEmpty((await api('/api/auth/login', flows.find((flow) => flow.role === 'OPERATOR').account)).token);

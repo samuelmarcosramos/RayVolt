@@ -6,6 +6,12 @@ import com.rayvolt.backend.model.ScooterCommand;
 import com.rayvolt.backend.model.TelemetryReading;
 import com.rayvolt.backend.service.ScooterGateway;
 import com.rayvolt.backend.service.TelemetryService;
+import io.micrometer.common.KeyValues;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.transport.Kind;
+import io.micrometer.observation.transport.ReceiverContext;
+import io.micrometer.observation.transport.SenderContext;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +31,7 @@ import org.springframework.integration.mqtt.support.MqttHeaders;
 import org.springframework.integration.support.MessageBuilder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -51,10 +58,12 @@ public class MqttScooterAdapter implements ScooterGateway, DisposableBean {
             .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .build();
     private final TelemetryService telemetry;
+    private final ObservationRegistry observations;
 
     public MqttScooterAdapter(@Value("${rayvolt.mqtt.url}") String url, BeanFactory beanFactory,
-            ApplicationEventPublisher events, TelemetryService telemetry) {
+            ApplicationEventPublisher events, TelemetryService telemetry, ObservationRegistry observations) {
         this.telemetry = telemetry;
+        this.observations = observations;
         MqttConnectOptions options = new MqttConnectOptions();
         options.setServerURIs(new String[]{url});
         options.setAutomaticReconnect(true);
@@ -113,7 +122,7 @@ public class MqttScooterAdapter implements ScooterGateway, DisposableBean {
         try {
             if (topic.endsWith("/responses")) {
                 CommandReply reply = parseReply(topic, payload);
-                replyListeners.forEach(listener -> listener.accept(reply));
+                receiveReply(reply, JSON.readTree(payload));
             } else if (topic.endsWith("/events")) {
                 telemetry.recordFault(parseFault(topic, payload));
             } else {
@@ -122,6 +131,23 @@ public class MqttScooterAdapter implements ScooterGateway, DisposableBean {
         } catch (RuntimeException exception) {
             LOG.warn("Ignored message on {}: {}", topic, exception.getMessage());
         }
+    }
+
+    private void receiveReply(CommandReply reply, JsonNode message) {
+        Runnable notify = () -> replyListeners.forEach(listener -> listener.accept(reply));
+        if (!message.hasNonNull("traceparent")) {
+            notify.run();
+            return;
+        }
+        ReceiverContext<JsonNode> context = new ReceiverContext<>(
+                (carrier, key) -> carrier.hasNonNull(key) ? carrier.get(key).asString() : null, Kind.CONSUMER);
+        context.setCarrier(message);
+        context.setRemoteServiceName("rayvolt-simulator");
+        Observation.createNotStarted("mqtt.reply", () -> context, observations)
+                .contextualName("mqtt reply " + reply.command())
+                .highCardinalityKeyValues(KeyValues.of("scooter.id", String.valueOf(reply.scooterId()),
+                        "reply.status", String.valueOf(reply.status())))
+                .observe(notify);
     }
 
     static TelemetryReading parseTelemetry(String topic, String payload) {
@@ -182,7 +208,13 @@ public class MqttScooterAdapter implements ScooterGateway, DisposableBean {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("command", command.name());
         body.put("commandId", commandId);
-        publish("rayvolt/scooters/" + scooterId + "/commands", body, false);
+        SenderContext<Map<String, Object>> context = new SenderContext<>(Map::put, Kind.PRODUCER);
+        context.setCarrier(body);
+        context.setRemoteServiceName("rayvolt-simulator");
+        Observation.createNotStarted("mqtt.command", () -> context, observations)
+                .contextualName("mqtt publish " + command.name())
+                .highCardinalityKeyValues(KeyValues.of("scooter.id", String.valueOf(scooterId)))
+                .observe(() -> publish("rayvolt/scooters/" + scooterId + "/commands", body, false));
     }
 
     private void publishRetained(String topic, Object body) {
