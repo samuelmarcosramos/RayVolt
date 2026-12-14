@@ -43,6 +43,11 @@ Reply:
 `status` is `COMPLETED` or `REJECTED`, `reason` is `null` when completed. Other reasons: `UNKNOWN_SCOOTER`, `UNKNOWN_COMMAND`.
 Sending `UNLOCK` to an unlocked scooter, or `LOCK` to a locked one, is `COMPLETED` and changes nothing, so the backend can retry.
 
+Tracing (optional): a command can carry a W3C `traceparent` field. The simulator then traces the command as part of
+the same request (span `handle <command>`, service `rayvolt-simulator`) and puts its own `traceparent` in the reply,
+so the backend links the reply to that request in Jaeger. Without the field everything works as before.
+Spans are only sent when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (compose sets it to `http://jaeger:4318`).
+
 ## Behaviour
 
 - The simulator reads the hubs first, then the fleet.
