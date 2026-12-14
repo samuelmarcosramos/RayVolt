@@ -257,6 +257,9 @@ jobs:
           else
             docker push "$IMAGE"
           fi
+      - name: Tag the image with the commit SHA too
+        if: github.event_name != 'pull_request'
+        run: docker buildx imagetools create -t "${IMAGE%:*}:${{ github.sha }}" "$IMAGE"
 
   deploy-staging:
     needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools, images]
