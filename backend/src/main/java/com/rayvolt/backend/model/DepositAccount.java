@@ -20,6 +20,10 @@ public class DepositAccount {
         this.availableBalance = availableBalance;
     }
 
+    public static DepositAccount fundedSandbox(Long riderId) {
+        return new DepositAccount(riderId, new BigDecimal("40.00"));
+    }
+
     public void hold(BigDecimal amount) {
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("Deposit amount must be positive");
