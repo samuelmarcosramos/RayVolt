@@ -43,7 +43,7 @@ load-test/  see load-test/README.md      # k6 SLO test, CI runs it on staging af
 - One branch per Jira item: `<type>/PT-<n>-short-name`, type = `feature`, `fix` or `chore`.
 - Commit messages start with the key: `PT-<n>: what changed`.
 - Pull requests go into `dev`, with `PT-<n>` in the title. Never push directly to `dev` or `main`.
-- `dev` and `main` enforce one non-author approval and the `backend`, `frontend`, `compose` and `SonarCloud Code Analysis` checks, without bypass actors. Sources must be current with their target. The policy is in `.github/rulesets/required-ci.json`; verify it with `python3 scripts/repository_policy.py` (PT-1649).
+- `dev` and `main` enforce one non-author approval and the `backend`, `frontend` and `compose` checks, without bypass actors. For non-Dependabot runs, `backend` also waits for the SonarCloud quality gate. Dependabot runs Maven verification without secrets, so its absent standalone SonarCloud check is not required. Sources must be current with their target. The policy is in `.github/rulesets/required-ci.json`; verify it with `python3 scripts/repository_policy.py` (PT-1649).
 - `dev` is merged into `main` at the end of each iteration and tagged (`iter1` … `iter5`, `final_v1`).
 - Every Jira item has a short description (what and why).
 

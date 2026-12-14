@@ -2,9 +2,9 @@
 
 ## Required checks and approval
 
-Ruleset [29416818](https://github.com/samuelmarcosramos/RayVolt/rules/29416818) applies to both `dev` and `main`. It requires one non-author approval and successful `backend`, `frontend`, `compose` and `SonarCloud Code Analysis` checks. Check providers are bound to GitHub Actions (15368) and SonarQube Cloud (12526). The source must be current with the target branch. There are no bypass actors; deletion and force pushes are blocked.
+Historical verification, captured on 2026-12-13: ruleset [29416818](https://github.com/samuelmarcosramos/RayVolt/rules/29416818) applies to both `dev` and `main`. It requires one non-author approval and successful `backend`, `frontend`, `compose` and `SonarCloud Code Analysis` checks. Check providers are bound to GitHub Actions (15368) and SonarQube Cloud (12526). The source must be current with the target branch. There are no bypass actors; deletion and force pushes are blocked.
 
-The `SonarCloud` check from GitHub Advanced Security is a separate check; the quality gate is `SonarCloud Code Analysis`. A missing required check also blocks merging. Dependabot currently skips the secret-backed Sonar scan in CI: its PRs remain blocked until a trusted SonarCloud analysis supplies the required check. No bypass was added for bots.
+The initial standalone SonarCloud requirement blocks Dependabot because its workflow intentionally has no Sonar secret. The [prepared Dependabot correction](dependabot-fix/README.md) removes that redundant required result while preserving SonarCloud enforcement through the required backend job for non-Dependabot runs. That live update is awaiting explicit permission. The initial snapshots below remain historical evidence, not the proposed configuration.
 
 Read-back records:
 

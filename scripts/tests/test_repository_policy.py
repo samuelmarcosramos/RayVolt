@@ -19,6 +19,33 @@ class RepositoryPolicyTest(unittest.TestCase):
         self.effective = {branch: [dict(copy.deepcopy(rule), ruleset_id=42) for rule in self.config['rules']]
                           for branch in ('dev', 'main')}
 
+    def test_dependabot_can_satisfy_all_required_checks_without_a_sonar_secret(self):
+        required = next(rule for rule in self.config['rules'] if rule['type'] == 'required_status_checks')
+        names = {check['context'] for check in required['parameters']['required_status_checks']}
+        self.assertEqual(names, {'backend', 'frontend', 'compose'})
+        self.assertNotIn('SonarCloud Code Analysis', names,
+                         'Dependabot cannot emit the secret-backed SonarCloud check')
+        self.assertEqual(self.config['bypass_actors'], [], 'Dependabot must not bypass tests or review')
+        review = next(rule for rule in self.config['rules'] if rule['type'] == 'pull_request')
+        self.assertEqual(review['parameters']['required_approving_review_count'], 1)
+
+    def test_backend_still_waits_for_sonar_quality_gate_on_non_dependabot_runs(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        sonar = workflow.split('      - name: Build, test and SonarCloud quality gate', 1)[1].split('      - name:', 1)[0]
+        self.assertIn("if: github.actor != 'dependabot[bot]'", sonar)
+        self.assertIn('./mvnw -B verify', sonar)
+        self.assertIn('-Dsonar.qualitygate.wait=true', sonar)
+        self.assertNotIn('continue-on-error', sonar)
+        self.assertNotIn('|| true', sonar)
+
+    def test_dependabot_backend_still_runs_tests_without_secrets(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        step = workflow.split('      - name: Build and test (Dependabot, no secrets)', 1)[1].split('      - name:', 1)[0]
+        self.assertIn("if: github.actor == 'dependabot[bot]'", step)
+        self.assertIn('run: ./mvnw -B verify', step)
+        self.assertNotIn('secrets.', step)
+        self.assertNotIn('continue-on-error', step)
+
     def test_exact_live_policy_and_additional_github_metadata_are_accepted(self):
         self.actual['rules'][2]['parameters']['required_reviewers'] = []
         policy.verify(self.config, self.actual, self.effective)
