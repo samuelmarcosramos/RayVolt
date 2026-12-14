@@ -248,11 +248,18 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy"
           -v "$PWD:/src:ro" -w /src aquasec/trivy:0.77.0
           image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$IMAGE"
-      - name: Push the image to GHCR
+      - name: Push the image to GHCR (an image already pushed for this code is never replaced)
         if: github.event_name != 'pull_request'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE"
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "$IMAGE is already in GHCR, kept as it is"
+          else
+            docker push "$IMAGE"
+          fi
+      - name: Tag the image with the commit SHA too
+        if: github.event_name != 'pull_request'
+        run: docker buildx imagetools create -t "${IMAGE%:*}:${{ github.sha }}" "$IMAGE"
 
   deploy-staging:
     needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools, images]
@@ -329,6 +336,24 @@ jobs:
           path: lighthouse/reports/
           if-no-files-found: error
 
+  promote-staging:
+    needs: [deploy-staging, load-test-staging, lighthouse-staging]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag the images that passed staging as staged-<tree hash>
+        run: |
+          TREE="$(git rev-parse 'HEAD^{tree}')"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for service in backend frontend simulator; do
+            image="ghcr.io/samuelmarcosramos/rayvolt-$service"
+            docker buildx imagetools create -t "$image:staged-$TREE" "$image:$TREE"
+          done
+
   deploy-production:
     needs: [backend, e2e, frontend, simulator, compose, lighthouse, xray-tools]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -339,13 +364,13 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@v7
-      - name: Deploy production with the images that went through staging
+      - name: Deploy production with the images that passed staging
         run: |
-          export IMAGE_TAG="$(git rev-parse 'HEAD^{tree}')"
+          export IMAGE_TAG="staged-$(git rev-parse 'HEAD^{tree}')"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           for service in backend frontend simulator; do
             docker manifest inspect "ghcr.io/samuelmarcosramos/rayvolt-$service:$IMAGE_TAG" > /dev/null \
-              || { echo "::error::No $service image for this code. Production only takes code that was pushed to dev and deployed to staging."; exit 1; }
+              || { echo "::error::No $service image passed staging for this code. Production only takes code that was deployed to staging and passed its smoke, k6 and Lighthouse checks."; exit 1; }
           done
           docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml -f compose.prod.yaml --env-file "$HOME/rayvolt/production/.env" pull
           docker compose -p rayvolt-production -f compose.yaml -f compose.vm.yaml -f compose.prod.yaml --env-file "$HOME/rayvolt/production/.env" up -d --remove-orphans
