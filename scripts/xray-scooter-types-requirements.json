@@ -1,0 +1,6 @@
+{
+  "com.rayvolt.backend.acceptance.ScooterTypesAcceptanceIT": ["PT-51"],
+  "com.rayvolt.backend.e2e.ScooterTypesPageIT": ["PT-51"],
+  "com.rayvolt.backend.model.TripPolicyTypesTest": ["PT-51"],
+  "com.rayvolt.backend.controller.ScooterTypesControllerTest": ["PT-51"]
+}
