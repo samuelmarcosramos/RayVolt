@@ -17,6 +17,12 @@ export const PAGES: Page[] = [
   { path: '/users', label: 'Accounts', roles: ['ADMIN'] },
 ]
 
+/** Browser tab title for a path, from the same page names as the menu. */
+export function pageTitle(path: string): string {
+  const label = path === '/login' ? 'Log in' : PAGES.find(page => page.path === path)?.label
+  return label ? `${label} | RayVolt` : 'RayVolt'
+}
+
 export function pagesFor(role: Role): Page[] {
   return PAGES.filter(page => page.roles.includes(role))
 }
