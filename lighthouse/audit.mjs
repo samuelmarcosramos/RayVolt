@@ -59,14 +59,31 @@ async function canLogIn(email, password) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  return res.ok;
+  if (res.ok) {
+    return true;
+  }
+  if (res.status === 401) {
+    return false;
+  }
+  throw new Error(`POST /api/auth/login failed with ${res.status}`);
 }
 
 async function fixedAccount(adminToken, role, riderCategory) {
   const email = `lighthouse-${role.toLowerCase()}@rayvolt.test`;
   const password = `${admin.password}-lighthouse`;
-  if (!(await canLogIn(email, password))) {
-    await api('/api/users', { name: `Lighthouse ${role.toLowerCase()}`, email, password, role, riderCategory }, adminToken);
+  if (await canLogIn(email, password)) {
+    return { email, password };
+  }
+  const res = await fetch(`${BASE}/api/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ name: `Lighthouse ${role.toLowerCase()}`, email, password, role, riderCategory }),
+  });
+  if (res.status === 409) {
+    throw new Error(`${email} exists with another password (the admin password changed). Delete that account in the database and run the audit again.`);
+  }
+  if (!res.ok) {
+    throw new Error(`POST /api/users failed with ${res.status}`);
   }
   return { email, password };
 }
