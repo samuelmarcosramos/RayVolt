@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-15")
 class BookingServiceTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TripBookingRepository bookings = mock(TripBookingRepository.class);
     private final TripRepository trips = mock(TripRepository.class);
     private final TripRiderRepository riders = mock(TripRiderRepository.class);
@@ -22,7 +24,7 @@ class BookingServiceTest {
     private final TripRulesService rules = mock(TripRulesService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
     private final BookingService service = new BookingService(bookings, trips, riders, policies, scooters,
-            states, lifecycle, sse, Clock.fixed(now, ZoneOffset.UTC), rules);
+            states, lifecycle, sse, Clock.fixed(now, ZoneOffset.UTC), rules, new BusinessEvents(meters));
     private Scooter scooter;
 
     @BeforeEach
@@ -50,6 +52,7 @@ class BookingServiceTest {
         assertThat(booking.getExpiresAt()).isEqualTo(now.plusSeconds(600));
         assertThat(scooter.getStatus()).isEqualTo(ScooterStatus.RESERVED);
         verify(lifecycle).changeStatus(7L, ScooterStatus.RESERVED, StateChangeCause.USER);
+        assertThat(counted("booking_created")).isEqualTo(1);
     }
 
     @Test
@@ -61,6 +64,7 @@ class BookingServiceTest {
                 .thenReturn(List.of(new TripBooking(8L, 1L, now.plusSeconds(1))));
         assertThatThrownBy(() -> service.book(1L, 7L)).isInstanceOf(ConflictException.class);
         verify(bookings, never()).save(any());
+        assertThat(counted("booking_created")).isZero();
     }
 
     @Test
@@ -187,5 +191,9 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.cancel(1L, 7L)).isInstanceOf(NotFoundException.class);
         service.expire(99L);
         verify(bookings, never()).delete(any());
+    }
+
+    private double counted(String event) {
+        return meters.get("rayvolt.business.events").tag("event", event).counter().count();
     }
 }

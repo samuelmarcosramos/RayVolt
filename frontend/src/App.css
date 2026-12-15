@@ -218,6 +218,39 @@ h1 {
   outline-offset: 2px;
 }
 
+.app input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.app input[type='checkbox']::after {
+  content: "";
+  width: 0.3rem;
+  height: 0.6rem;
+  margin-top: -0.15rem;
+  border: solid var(--on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.15s;
+}
+
+.app input[type='checkbox']:hover:not(:disabled) { border-color: var(--primary); }
+.app input[type='checkbox']:checked { background: var(--primary); border-color: var(--primary); }
+.app input[type='checkbox']:checked::after { transform: rotate(45deg) scale(1); }
+.app input[type='checkbox']:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.app input[type='checkbox']:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .success-message {
   padding: 0.85rem 1rem;
   border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
