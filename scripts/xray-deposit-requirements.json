@@ -10,5 +10,11 @@
   ],
   "com.rayvolt.backend.service.TripDepositSettlementTest": [
     "PT-55"
+  ],
+  "com.rayvolt.backend.service.SandboxAccountIT": [
+    "PT-55"
+  ],
+  "com.rayvolt.backend.repository.SandboxAccountMigrationIT": [
+    "PT-55"
   ]
 }

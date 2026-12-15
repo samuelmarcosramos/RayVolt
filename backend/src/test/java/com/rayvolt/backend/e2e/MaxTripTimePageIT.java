@@ -42,7 +42,18 @@ class MaxTripTimePageIT {
     private void openRules(Page page) {
         E2eLogin.as(page, port, Role.CLIENT_MANAGER, users, passwords);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Rules").setExact(true)).click();
+        edit(page, "max trip time");
         assertThat(page.getByLabel("Max trip time for Visitor (minutes)")).hasValue("30");
+    }
+
+    private void edit(Page page, String rule) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Edit " + rule)).click();
+        assertThat(page.getByRole(AriaRole.DIALOG)).isVisible();
+    }
+
+    private void save(Page page) {
+        page.getByRole(AriaRole.DIALOG).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save")
+                .setExact(true)).click();
     }
 
     private int storedMax(RiderCategory category) {
@@ -53,12 +64,13 @@ class MaxTripTimePageIT {
     void clientManagerSetsTheMaxTripTimeOfOneRoleOnTheRulesPage(Page page) {
         openRules(page);
         page.getByLabel("Max trip time for Visitor (minutes)").fill("45");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save max trip time for Visitor")).click();
-        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Max trip time for Visitor saved. New trips will use it.");
+        save(page);
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Max trip time saved. It applies to bookings and new trips.");
         assertThat(storedMax(RiderCategory.VISITOR)).as("Saved max time").isEqualTo(45);
         assertThat(storedMax(RiderCategory.WORKER)).as("Other roles unchanged").isEqualTo(30);
 
         page.reload();
+        edit(page, "max trip time");
         assertThat(page.getByLabel("Max trip time for Visitor (minutes)")).hasValue("45");
         assertThat(page.getByLabel("Max trip time for Worker (minutes)")).hasValue("30");
     }
@@ -68,7 +80,7 @@ class MaxTripTimePageIT {
         openRules(page);
         Locator visitor = page.getByLabel("Max trip time for Visitor (minutes)");
         visitor.fill("0");
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save max trip time for Visitor")).click();
+        save(page);
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Max trip time must be at least 1 minute.");
         assertThat(visitor).isFocused();
         assertThat(storedMax(RiderCategory.VISITOR)).as("Max time unchanged").isEqualTo(30);
