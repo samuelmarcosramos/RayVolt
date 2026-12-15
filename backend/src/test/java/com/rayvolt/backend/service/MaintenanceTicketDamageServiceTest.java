@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.model.DamageStatus;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-59")
 class MaintenanceTicketDamageServiceTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
     private static final long TECHNICIAN = 31L;
     private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
@@ -49,7 +51,7 @@ class MaintenanceTicketDamageServiceTest {
     private final PaymentGateway payments = mock(PaymentGateway.class);
     private final MaintenanceTicketService service = new MaintenanceTicketService(tickets, users, scooters, hubs,
             states, mock(BookingService.class), mock(FleetService.class), mock(SseService.class),
-            mock(CommandService.class), trips, payments, Clock.fixed(NOW, ZoneOffset.UTC));
+            mock(CommandService.class), trips, payments, Clock.fixed(NOW, ZoneOffset.UTC), new BusinessEvents(meters));
 
     @BeforeEach
     void technicianAccount() {
@@ -105,6 +107,7 @@ class MaintenanceTicketDamageServiceTest {
         verify(trips).findByIdForUpdate(21L);
         verifyNoMoreInteractions(trips);
         assertThat(ticket.getDamageStatus()).isEqualTo(DamageStatus.CONFIRMED);
+        assertThat(counted("damage_confirmed")).isEqualTo(1);
     }
 
     @Test
@@ -123,6 +126,7 @@ class MaintenanceTicketDamageServiceTest {
         verify(trip, never()).chargeDamage(any());
         verify(trip).settleDeposit(settlement);
         verify(trips).save(trip);
+        assertThat(counted("damage_confirmed")).isZero();
     }
 
     @Test
@@ -179,5 +183,9 @@ class MaintenanceTicketDamageServiceTest {
             assertThat(row.damageStatus()).isEqualTo(DamageStatus.REJECTED);
             assertThat(row.maxDamageFee()).isNull();
         });
+    }
+
+    private double counted(String event) {
+        return meters.get("rayvolt.business.events").tag("event", event).counter().count();
     }
 }
