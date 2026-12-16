@@ -54,6 +54,7 @@ class AccessRulesTest {
     @MockitoBean TripReadService tripReads;
     @MockitoBean MaintenanceTicketService tickets;
     @MockitoBean TechMetricsService techMetrics;
+    @MockitoBean WorkerWalletService wallet;
 
     record Endpoint(HttpMethod method, String path, Set<Role> roles) {
         @Override public String toString() { return method + " " + path; }
