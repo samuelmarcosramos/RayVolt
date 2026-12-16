@@ -31,6 +31,18 @@ class MaintenanceTicketTest {
         assertThatThrownBy(() -> new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR, " ",
                 MaintenanceTicketPriority.HIGH, CREATED_AT)).isInstanceOf(BadRequestException.class);
     }
+    
+    @Test
+    void descriptionMustBeBetween1And500Characters() {
+        MaintenanceTicket maxLengthTicket = new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR,
+                "x".repeat(500), MaintenanceTicketPriority.HIGH, CREATED_AT);
+        assertThat(maxLengthTicket.getDescription()).hasSize(500);
+
+        assertThatThrownBy(() -> new MaintenanceTicket(null, 7L, MaintenanceTicketType.REPAIR,
+                "x".repeat(501), MaintenanceTicketPriority.HIGH, CREATED_AT))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Ticket description must contain 1 to 500 characters");
+    }
 
     @Test
     @Tag("PT-41")

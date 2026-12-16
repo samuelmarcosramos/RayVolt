@@ -345,10 +345,12 @@ function FleetPage() {
                 Description
                 <textarea
                   required
+                  maxLength={500}
                   value={ticketDescription}
                   onChange={(event) => setTicketDescription(event.target.value)}
                   rows={3}
                 />
+                <span className="ticket-description-count">{ticketDescription.length}/500</span>
               </label>
               <ActionButton type="submit" emphasis="primary" pending={ticketSubmitting} disabled={scooters.length === 0}>
                 {ticketSubmitting ? 'Creating…' : 'Create ticket'}

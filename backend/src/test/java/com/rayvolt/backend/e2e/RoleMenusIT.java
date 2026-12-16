@@ -27,10 +27,10 @@ class RoleMenusIT {
     @ParameterizedTest(name = "{0} sees {1}")
     @CsvSource(delimiter = ';', value = {
             "USER;           Home,Trips,Find a scooter;  /fleet",
-            "OPERATOR;       Home,Fleet,Hubs;      /availability",
+            "OPERATOR;       Home,Fleet,Hubs,Revenue;      /availability",
             "TECHNICIAN;     Home,Fleet,Technician tickets; /hubs",
             "CLIENT_MANAGER; Home,Fleet,Metrics,Rules; /hubs",
-            "ADMIN;          Home,Metrics,Accounts; /fleet"})
+            "ADMIN;          Home,Metrics,Accounts,Pricing; /fleet"})
     void eachRoleSeesOnlyItsOwnMenuAndPages(Role role, String menu, String forbiddenPage, Page page) {
         E2eLogin.as(page, port, role, users, passwords);
         assertThat(page.getByRole(AriaRole.NAVIGATION, new Page.GetByRoleOptions().setName("Main"))
