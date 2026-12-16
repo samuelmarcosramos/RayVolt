@@ -156,6 +156,7 @@ const flows = [
     { path: '/', name: 'Home' },
     { path: '/availability', name: 'Find a scooter' },
     { path: '/trips', name: 'Trips' },
+    { path: '/wallet', name: 'Company card' },
   ] },
   { name: 'operator', role: 'OPERATOR', steps: [
     { path: '/fleet', name: 'Fleet dashboard' },
