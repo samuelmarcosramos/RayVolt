@@ -90,7 +90,7 @@ public class BusinessKpiService {
         List<Hub> allHubs = hubs.findAll();
         Map<Long, String> hubNames = new HashMap<>(allHubs.size());
         Map<Long, Long> countsByHub = new HashMap<>(allHubs.size());
-        for (Hub hub : hubs.findAll()) {
+        for (Hub hub : allHubs) {
             hubNames.put(hub.getId(), hub.getName());
             countsByHub.put(hub.getId(), 0L);
         }
