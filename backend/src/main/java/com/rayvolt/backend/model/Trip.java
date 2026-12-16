@@ -3,6 +3,7 @@ package com.rayvolt.backend.model;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -45,6 +46,9 @@ public class Trip {
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @JoinColumn(name = "trip_id", nullable = false)
     @OrderBy("recordedAt, id")
+    // EAGER because open-in-view is off and trips are serialized after the transaction; BatchSize loads the
+    // charges of up to 50 trips in one query instead of one query per trip (trip history, KPIs).
+    @BatchSize(size = 50)
     private List<SpeedingCharge> speedingCharges = new ArrayList<>();
 
     protected Trip() { }
