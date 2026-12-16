@@ -7,6 +7,7 @@ import { SCOOTER_TYPES, typeLabel } from '../../utils/scooterTypes'
 import Card from '../reusable/Card'
 import ActionButton from '../reusable/ActionButton'
 import Dialog from '../reusable/Dialog'
+import SpeedLimits from './SpeedLimits'
 import './RulesPage.css'
 
 type GlobalField = { key: keyof RuleValues; label: string; unit: string; max: number; step: number }
@@ -230,7 +231,7 @@ export default function RulesPage() {
           </Card>
         </li>)}
       </ul>
-      <p className="rules-audit">Last changed by {rules.changedBy} at <time dateTime={rules.changedAt}>
+      <p className="rules-audit">Last changed by {rules.changedByName} at <time dateTime={rules.changedAt}>
         {new Date(rules.changedAt).toLocaleString('en-GB')}</time>.</p>
 
       <h2 className="rules-section">Per role</h2>
@@ -252,6 +253,8 @@ export default function RulesPage() {
         </li>)}
       </ul>
     </>}
+
+    <SpeedLimits />
 
     <Dialog open={editing !== null} busy={pending} onClose={close}
       title={editing ? `Edit ${editing.kind === 'global' ? editing.field.label.toLowerCase() : editing.title.toLowerCase()}` : 'Edit rule'}>

@@ -16,3 +16,5 @@
   font: inherit;
 }
 .damage-form input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.close-ticket-form, .damage-form { display: grid; gap: 0.9rem; margin-top: 0.75rem; min-width: 0; }
+.close-ticket-form p, .damage-form p { margin: 0; overflow-wrap: anywhere; word-break: break-word; }

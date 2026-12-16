@@ -1,0 +1,7 @@
+.pricing-page > p { color: var(--text-muted); }
+.pricing-page > .error-message { color: var(--danger); }
+.pricing-page .card h2 { margin-top: 0; }
+.pricing-form { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-top: 1.5rem; }
+.pricing-form label { display: grid; gap: 0.4rem; color: var(--text-muted); font-weight: 700; }
+.pricing-form input { padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--bg); color: var(--text); font: inherit; }
+.pricing-form input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }

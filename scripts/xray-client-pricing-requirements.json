@@ -1,0 +1,20 @@
+{
+  "com.rayvolt.backend.model.ClientPricingTest": [
+    "PT-101"
+  ],
+  "com.rayvolt.backend.service.ClientPricingServiceTest": [
+    "PT-101"
+  ],
+  "com.rayvolt.backend.controller.ClientPricingControllerTest": [
+    "PT-101"
+  ],
+  "com.rayvolt.backend.service.ClientPricingPersistenceIT": [
+    "PT-101"
+  ],
+  "com.rayvolt.backend.repository.ClientPricingMigrationIT": [
+    "PT-101"
+  ],
+  "com.rayvolt.backend.e2e.PricingPageIT": [
+    "PT-101"
+  ]
+}

@@ -20,6 +20,8 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     Optional<Trip> findByRiderIdAndEndedAtIsNullAndCancelledAtIsNull(Long riderId);
 
+    Optional<Trip> findByScooterIdAndEndedAtIsNullAndCancelledAtIsNull(Long scooterId);
+
     @Query("SELECT t.riderId FROM Trip t WHERE t.id = :id")
     Optional<Long> findRiderIdById(Long id);
 

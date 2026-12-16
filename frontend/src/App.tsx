@@ -15,6 +15,8 @@ import UsersPage from './components/users/UsersPage'
 import TripsPage from './components/trips/TripsPage'
 import RulesPage from './components/rules/RulesPage'
 import BusinessKpisPage from './components/kpis/BusinessKpisPage'
+import RevenuePage from './components/revenue/RevenuePage'
+import PricingPage from './components/pricing/PricingPage'
 import './App.css'
 
 function App() {
@@ -34,6 +36,8 @@ function App() {
             <Route path="/technician/tickets" element={<RequireRole roles={rolesFor('/technician/tickets')}><TechnicianTicketsPage /></RequireRole>} />
             <Route path="/hubs" element={<RequireRole roles={rolesFor('/hubs')}><HubsPage /></RequireRole>} />
             <Route path="/metrics" element={<RequireRole roles={rolesFor('/metrics')}><TechMetricsPage /></RequireRole>} />
+            <Route path="/revenue" element={<RequireRole roles={rolesFor('/revenue')}><RevenuePage /></RequireRole>} />
+            <Route path="/pricing" element={<RequireRole roles={rolesFor('/pricing')}><PricingPage /></RequireRole>} />
             <Route path="/rules" element={<RequireRole roles={rolesFor('/rules')}><RulesPage /></RequireRole>} />
             <Route path="/kpis" element={<RequireRole roles={rolesFor('/kpis')}><BusinessKpisPage /></RequireRole>} />
             <Route path="/users" element={<RequireRole roles={rolesFor('/users')}><UsersPage /></RequireRole>} />
