@@ -7,7 +7,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.microsoft.playwright.junit.UsePlaywright;
 import com.microsoft.playwright.options.AriaRole;
 import com.rayvolt.backend.service.FleetService;
+import com.rayvolt.backend.model.HubDetails;
 import com.rayvolt.backend.service.HubService;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,4 +62,44 @@ class HubPageIT {
         assertThat(page.getByText("Updated browser gate", new Page.GetByTextOptions().setExact(true))).isVisible();
         assertThat(page.getByText("Logistics · Capacity: 2")).isVisible();
     }
+
+    /** Bug 9: a double click on Save hub sends one request and creates one hub. */
+    @Test
+    void aDoubleClickOnSaveHubSendsOneRequest(Page page) {
+        E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
+        page.navigate("http://localhost:" + port + "/hubs");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add hub")).click();
+        page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill("Double click gate");
+        page.getByLabel("Department").fill("Security");
+        page.getByLabel("Capacity").fill("3");
+        page.getByLabel("Latitude").fill("40.6");
+        page.getByLabel("Longitude").fill("-8.7");
+        AtomicInteger posts = new AtomicInteger();
+        page.onRequest(request -> {
+            if (request.method().equals("POST") && request.url().endsWith("/api/hubs")) posts.incrementAndGet();
+        });
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save hub")).dblclick();
+        assertThat(page.getByRole(AriaRole.STATUS)).hasText("Hub saved.");
+        org.assertj.core.api.Assertions.assertThat(posts.get()).as("POST /api/hubs requests").isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(hubs.list().stream()
+                .filter(hub -> hub.getName().equals("Double click gate"))).hasSize(1);
+    }
+
+    /** Bug 10: a long department and a big capacity wrap in the hub card instead of being cut off. */
+    @Test
+    void theHubCardShowsTheWholeCapacity(Page page) {
+        hubs.add(new HubDetails("Wide gate", "Logistics, maintenance and external contractors of the north yard",
+                2147483647, 40.61, -8.71));
+        E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
+        page.navigate("http://localhost:" + port + "/hubs");
+        var card = page.locator(".hub-tile").filter(new com.microsoft.playwright.Locator.FilterOptions().setHasText("Wide gate"));
+        var meta = card.locator(".hub-tile-meta");
+        assertThat(meta).containsText("Capacity: 2147483647");
+        org.assertj.core.api.Assertions.assertThat((Boolean) meta.evaluate("el => el.scrollWidth <= el.clientWidth"))
+                .as("the capacity line is not cut off").isTrue();
+        var load = card.locator(".hub-load-text");
+        org.assertj.core.api.Assertions.assertThat((Boolean) load.evaluate("el => el.scrollWidth <= el.clientWidth"))
+                .as("the load text is not cut off").isTrue();
+    }
 }
+
