@@ -7,7 +7,7 @@ Puppeteer drives Chrome: it logs in through the login form and clicks to the scr
 |---|---|
 | `logged-out` | Login |
 | `rider` | Home, Find a scooter, Trips |
-| `operator` | Fleet dashboard, Fleet map view (click Map), Hubs, Add hub form (click Add hub) |
+| `operator` | Fleet dashboard, Fleet map view (click Map), Hubs, Add hub form (click Add hub), Revenue |
 | `technician` | Technician tickets |
 | `client-manager` | Rules |
 | `admin` | Metrics, Accounts, Pricing |
