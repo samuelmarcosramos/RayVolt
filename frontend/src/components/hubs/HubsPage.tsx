@@ -117,7 +117,7 @@ export default function HubsPage() {
         <div className="hub-tile-head">
           <div>
             <strong className="hub-tile-name" title={hub.name}>{hub.name}</strong>
-            <p className="hub-tile-meta">{hub.department} · Capacity: {hub.capacity}</p>
+            <p className="hub-tile-meta">{hub.department} · <span className="hub-tile-capacity">Capacity: {hub.capacity}</span></p>
           </div>
           <button type="button" className="hub-edit" disabled={saving} aria-label={`Edit ${hub.name}`} onClick={() => openForm(hub)}>Edit</button>
         </div>

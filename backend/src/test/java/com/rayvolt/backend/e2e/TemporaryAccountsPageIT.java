@@ -81,4 +81,17 @@ class TemporaryAccountsPageIT {
         assertThat(worker).containsText("Worker");
         assertThat(worker).not().containsText("Pays deposit");
     }
+
+    /** Bug 6: a contractor without an end date is told what is missing and stays a contractor. */
+    @Test
+    void aContractorWithoutAnEndDateIsToldToFillItAndStaysAContractor(Page page) {
+        E2eLogin.as(page, port, Role.ADMIN, users, passwords);
+        fillVisitor(page);
+        E2eSelect.choose(page, "Rider category", "Contractor");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create account")).click();
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Fill in the end date.");
+        assertThat(E2eSelect.dropdown(page, "Rider category")).containsText("Contractor");
+        assertThat(users.findByEmail(EMAIL)).as("Nothing is sent without an end date").isEmpty();
+    }
 }
+
