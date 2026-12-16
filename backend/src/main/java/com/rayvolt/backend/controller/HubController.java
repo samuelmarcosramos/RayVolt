@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.SecurityConfig;
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.model.Hub;
 import com.rayvolt.backend.model.HubDetails;
 import com.rayvolt.backend.service.HubService;
@@ -17,10 +19,13 @@ import java.util.List;
 @RequestMapping("/api/hubs")
 @SecurityRequirement(name = "bearer")
 @Tag(name = "hubs")
-@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
 public class HubController {
     private static final String NOT_FOUND = "Hub not found";
-    private static final String OPERATORS_ONLY = "Only operators can add or edit hubs.";
+    private static final String HUB_INVALID = "Hub name and department must contain 1 to 120 characters\n"
+            + "Hub capacity must be greater than 0\n"
+            + "Hub latitude must be between -90 and 90 and longitude between -180 and 180";
+    private static final String OPERATORS_ONLY = SecurityConfig.ACCESS_DENIED;
     private final HubService service;
 
     public HubController(HubService service) { this.service = service; }
@@ -42,7 +47,7 @@ public class HubController {
     @Operation(summary = "Add a hub", description = "Operators only. Names are trimmed and case-sensitive unique. "
             + "Capacity must be positive; both coordinates are required.")
     @ApiResponse(responseCode = "201", description = "Hub created; Location header identifies the resource")
-    @ApiResponse(responseCode = "400", description = "Hub capacity must be at least 1.")
+    @ApiResponse(responseCode = "400", description = HUB_INVALID)
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     @ApiResponse(responseCode = "409", description = "Hub name must be unique")
     @PostMapping
@@ -58,7 +63,7 @@ public class HubController {
     @ApiResponse(responseCode = "400", description = "Hub capacity must be at least 1.")
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     @ApiResponse(responseCode = "404", description = NOT_FOUND)
-    @ApiResponse(responseCode = "409", description = "Hub capacity cannot be below its current scooter count (12)")
+    @ApiResponse(responseCode = "409", description = "Hub name must be unique\n" + "Hub capacity cannot be below its current scooter count (12)")
     @PutMapping("/{id}")
     public Hub edit(@Parameter(description = "Id of the hub", example = "1") @PathVariable Long id,
             @RequestBody HubDetails request) {

@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.SecurityConfig;
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.model.Scooter;
 import com.rayvolt.backend.model.AvailableScooter;
@@ -23,13 +25,15 @@ import java.util.List;
 @RequestMapping("/api/scooters")
 @SecurityRequirement(name = "bearer")
 @Tag(name = "scooters")
-@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
 public class FleetController {
     static final String SCOOTER_ID = "Id of the scooter";
-    static final String FLEET_READERS = "Only operators, technicians and client managers can read the fleet.";
-    static final String OPERATORS_ONLY = "Only operators can change the fleet.";
+    static final String FLEET_READERS = SecurityConfig.ACCESS_DENIED;
+    static final String OPERATORS_ONLY = SecurityConfig.ACCESS_DENIED;
     private static final String NOT_FOUND = "Scooter not found";
     private static final String TYPE_AND_HUB_REQUIRED = "Scooter type and hub ID are required";
+    private static final String SCOOTER_INVALID = TYPE_AND_HUB_REQUIRED + "\nScooter type must not be blank\n"
+            + "Unsupported scooter type\nHub ID must be positive";
     private final FleetService service;
     private final RiderPolicyService policies;
     private final TripRulesService rules;
@@ -56,7 +60,7 @@ public class FleetController {
                     + "Only types the rider's category may use are listed. Hub and type are optional.")
     @ApiResponse(responseCode = "200", description = "Scooters the rider can book or start now")
     @ApiResponse(responseCode = "400", description = "Unsupported scooter type")
-    @ApiResponse(responseCode = "403", description = "Rider account not found")
+    @ApiResponse(responseCode = "403", description = SecurityConfig.ACCESS_DENIED + "\n" + "Rider account not found\n" + "No trip policy configured for this rider category")
     public List<AvailableScooter> findAvailable(
             @Parameter(description = "Optional positive ID of the selected hub, all hubs when left out", example = "1")
             @RequestParam(required = false) Long hubId,
@@ -82,7 +86,7 @@ public class FleetController {
     @Operation(summary = "Add a scooter", description = "Operators only. The scooter starts AVAILABLE at the given "
             + "hub. Returns 404 for an unknown hub and 409 when the hub is full.")
     @ApiResponse(responseCode = "201", description = "Scooter added; Location header identifies the resource")
-    @ApiResponse(responseCode = "400", description = TYPE_AND_HUB_REQUIRED)
+    @ApiResponse(responseCode = "400", description = SCOOTER_INVALID)
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     @ApiResponse(responseCode = "404", description = "Hub not found")
     @ApiResponse(responseCode = "409", description = "Destination hub is full")
@@ -95,10 +99,10 @@ public class FleetController {
     @Operation(summary = "Edit a scooter", description = "Operators only. Changes the type and home hub. A scooter "
             + "that is in use, reserved or retired cannot be changed, and the new hub must have space (409).")
     @ApiResponse(responseCode = "200", description = "The edited scooter")
-    @ApiResponse(responseCode = "400", description = TYPE_AND_HUB_REQUIRED)
+    @ApiResponse(responseCode = "400", description = SCOOTER_INVALID)
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
-    @ApiResponse(responseCode = "404", description = NOT_FOUND)
-    @ApiResponse(responseCode = "409", description = "An in-use, reserved or retired scooter cannot be changed")
+    @ApiResponse(responseCode = "404", description = NOT_FOUND + "\nHub not found")
+    @ApiResponse(responseCode = "409", description = "An in-use, reserved or retired scooter cannot be changed\n" + "Destination hub is full")
     public Scooter edit(@Parameter(description = SCOOTER_ID, example = "12") @PathVariable Long id,
             @RequestBody ScooterRequest request) {
         return service.edit(id, request.type(), request.hubId());

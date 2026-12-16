@@ -1,5 +1,6 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.service.TripStartService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,11 +33,11 @@ public class TripStartController {
             + "Returns 401 without authentication, 403 for account or policy restrictions, 404 for an "
             + "unknown scooter and 409 for unavailable scooters, low battery or a failed deposit.")
     @ApiResponse(responseCode = "201", description = "Trip started and the scooter unlocked")
-    @ApiResponse(responseCode = "400", description = "The scooter ID is missing or not positive.")
-    @ApiResponse(responseCode = "401", description = "Log in to continue.")
-    @ApiResponse(responseCode = "403", description = "Scooters can only be used between 07:00 and 20:00.")
+    @ApiResponse(responseCode = "400", description = BookingController.SCOOTER_ID_INVALID)
+    @ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
+    @ApiResponse(responseCode = "403", description = BookingController.RIDE_FORBIDDEN)
     @ApiResponse(responseCode = "404", description = "Scooter not found")
-    @ApiResponse(responseCode = "409", description = "Battery is below the minimum of 20%.")
+    @ApiResponse(responseCode = "409", description = "Rider already has an active trip\n" + "Scooter must be available or reserved by this rider\n" + "Booking belongs to another rider or has expired\n" + "Rider has a booking for another scooter\n" + "Current scooter telemetry is required\n" + BookingController.READY_AT_HUB + "\n" + BookingController.LOW_BATTERY + "\n" + "Scooter already has an active trip\n" + "Deposit hold failed: insufficient sandbox balance\n" + "Unlock confirmation is delayed. Check your active trip before trying again.\n" + "Unlock confirmation did not match this scooter. Check your active trip.\n" + "Scooter rejected the unlock: NO_BATTERY")
     public Trip start(Principal principal, @Valid @RequestBody StartRequest request) {
         return service.start(UserIdentity.requireId(principal), request.scooterId());
     }

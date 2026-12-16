@@ -3,6 +3,7 @@ package com.rayvolt.backend.config;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.examples.Example;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
@@ -44,6 +45,7 @@ public class OpenApiConfig {
                         tag("tickets", "Maintenance tickets of operators and technicians"),
                         tag("rules", "Trip rules and rider category rules, for client managers"),
                         tag("metrics", "Tech metrics against the SLOs, for admins"),
+                        tag("billing", "Monthly revenue and the client price per km"),
                         tag("health", "Liveness check")))
                 .components(new Components()
                         .addSecuritySchemes("bearer",
@@ -53,7 +55,9 @@ public class OpenApiConfig {
     /**
      * Error responses are documented on each endpoint with a code and a description only; this gives them all the
      * problem detail body that ApiExceptionHandler and SecurityConfig return, with an example built from the
-     * description. A 204 has no body, and a request body without its own description takes the one of its schema.
+     * description. The description is the detail the API really returns; when one code has several causes, each
+     * goes on its own line and becomes its own example. A 204 has no body, and a request body without its own
+     * description takes the one of its schema.
      */
     @Bean
     public OpenApiCustomizer problemResponses() {
@@ -64,14 +68,25 @@ public class OpenApiConfig {
             operation.getResponses().forEach((code, response) -> {
                 if ("204".equals(code)) response.setContent(null);
                 if (code.startsWith("2")) return;
-                response.setContent(new Content().addMediaType(PROBLEM_JSON, new MediaType()
-                        .schema(new Schema<>().$ref("#/components/schemas/" + PROBLEM_SCHEMA))
-                        .example(problemExample(Integer.parseInt(code), response.getDescription(), path))));
+                MediaType media = new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + PROBLEM_SCHEMA));
+                List<String> cases = cases(response.getDescription());
+                if (cases.size() == 1) media.example(problemExample(Integer.parseInt(code), cases.getFirst(), path));
+                else for (String detail : cases) {
+                    media.addExamples(detail, new Example().summary(detail)
+                            .value(problemExample(Integer.parseInt(code), detail, path)));
+                }
+                response.setContent(new Content().addMediaType(PROBLEM_JSON, media));
             });
             RequestBody body = operation.getRequestBody();
             if (body != null && body.getDescription() == null) body.setDescription(schemaDescription(openApi, body));
             }));
         };
+    }
+
+    /** The details of one error response: one per line of its description. */
+    static List<String> cases(String description) {
+        return description == null ? List.of("") : description.lines().map(String::strip).filter(line -> !line.isEmpty())
+                .toList();
     }
 
     private static Tag tag(String name, String description) {

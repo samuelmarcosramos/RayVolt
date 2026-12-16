@@ -12,10 +12,18 @@ export const PAGES: Page[] = [
   { path: '/fleet', label: 'Fleet', roles: ['OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER'] },
   { path: '/technician/tickets', label: 'Technician tickets', roles: ['TECHNICIAN'] },
   { path: '/hubs', label: 'Hubs', roles: ['OPERATOR'] },
-  { path: '/metrics', label: 'Metrics', roles: ['ADMIN'] },
+  { path: '/metrics', label: 'Metrics', roles: ['CLIENT_MANAGER', 'ADMIN'] },
   { path: '/rules', label: 'Rules', roles: ['CLIENT_MANAGER'] },
   { path: '/users', label: 'Accounts', roles: ['ADMIN'] },
+  { path: '/revenue', label: 'Revenue', roles: ['OPERATOR'] },
+  { path: '/pricing', label: 'Pricing', roles: ['ADMIN'] },
 ]
+
+/** Browser tab title for a path, from the same page names as the menu. */
+export function pageTitle(path: string): string {
+  const label = path === '/login' ? 'Log in' : PAGES.find(page => page.path === path)?.label
+  return label ? `${label} | RayVolt` : 'RayVolt'
+}
 
 export function pagesFor(role: Role): Page[] {
   return PAGES.filter(page => page.roles.includes(role))

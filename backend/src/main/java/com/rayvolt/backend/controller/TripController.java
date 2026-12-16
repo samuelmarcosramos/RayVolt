@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.SecurityConfig;
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.model.DamageReport;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.service.TripEndService;
@@ -41,11 +43,14 @@ public class TripController {
             + "or no locked, stationary telemetry after the lock. "
             + "No trip end, charge or ticket is saved in those cases.")
     @ApiResponse(responseCode = "200", description = "The ended trip with its charges")
-    @ApiResponse(responseCode = "400", description = "Describe the damage in at most 500 characters.")
-    @ApiResponse(responseCode = "401", description = "Log in to continue.")
-    @ApiResponse(responseCode = "403", description = "Only the rider can end this trip")
+    @ApiResponse(responseCode = "400", description = "Describe the damage to report it\n" + "Damage description must have at most 500 characters")
+    @ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
+    @ApiResponse(responseCode = "403", description = SecurityConfig.ACCESS_DENIED + "\n" + "Only the rider can end this trip")
     @ApiResponse(responseCode = "404", description = "Trip not found")
-    @ApiResponse(responseCode = "409", description = "Trip has already ended")
+    @ApiResponse(responseCode = "409", description = "Trip has already ended\n" + "Wait for the scooter to confirm the unlock before ending the trip\n" + "The scooter did not confirm the lock\n" + "The scooter refused the lock: SCOOTER_FAULT\n" + "Wait for locked, stationary telemetry before ending the trip\n" + "Trip requires telemetry from the current ride. The scooter is locked, press End trip again.\n"
+            + "Wait for stationary telemetry before ending the trip. The scooter is locked, press End trip again.\n"
+            + "Telemetry references an unknown hub. The scooter is locked, press End trip again.\n"
+            + "Deposit hold is already settled. The scooter is locked, press End trip again.")
     public Trip end(@Parameter(description = "Id of the trip", example = "57") @PathVariable Long id,
             Principal principal, @RequestBody(required = false) EndRequest request) {
         Long riderId = UserIdentity.requireId(principal);

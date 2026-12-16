@@ -83,8 +83,8 @@ public class MaintenanceTicket {
         if (scooterId == null || scooterId <= 0) {
             throw new BadRequestException("Scooter ID must be a positive number");
         }
-        if (description == null || description.isBlank()) {
-            throw new BadRequestException("Ticket description is required");
+        if (description == null || description.isBlank() || description.strip().length() > 500) {
+            throw new BadRequestException("Ticket description must contain 1 to 500 characters");
         }
         this.id = id;
         this.scooterId = scooterId;

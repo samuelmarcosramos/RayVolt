@@ -4,6 +4,7 @@ import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +40,7 @@ public class Trip {
     private BigDecimal overtimeCharge;
     private BigDecimal noHubCharge;
     private BigDecimal damageCharge;
+    private BigDecimal clientPricePerKm;
     @Embedded private DepositSettlement depositSettlement;
 
     protected Trip() { }
@@ -75,6 +77,9 @@ public class Trip {
 
     public TripRules getRules() { return rules; }
 
+    @JsonIgnore
+    public BigDecimal getClientPricePerKm() { return clientPricePerKm; }
+
     public Long getRiderId() { return riderId; }
 
     public void requireActive() {
@@ -84,7 +89,12 @@ public class Trip {
     }
 
     public void end(Instant now, ScooterState state, Long hubId) {
+        end(now, state, hubId, ClientPricing.DEFAULT_PRICE);
+    }
+
+    public void end(Instant now, ScooterState state, Long hubId, BigDecimal clientPrice) {
         requireActive();
+        BigDecimal rate = ClientPricing.requirePrice(clientPrice);
         if (now.isBefore(startedAt) || state.getOdometerKm() < startOdometerKm) {
             throw new ConflictException("Trip time or telemetry distance is inconsistent");
         }
@@ -93,6 +103,7 @@ public class Trip {
                 : extra.toMinutes() + (extra.minusMinutes(extra.toMinutes()).isZero() ? 0 : 1);
         overtimeCharge = overtimeRate.multiply(BigDecimal.valueOf(overtimeMinutes));
         noHubCharge = hubId == null ? (rules == null ? NO_HUB_FEE : rules.getValues().noHubFee()) : new BigDecimal("0.00");
+        clientPricePerKm = rate;
         endedAt = now;
         endHubId = hubId;
         endLat = state.getLat();

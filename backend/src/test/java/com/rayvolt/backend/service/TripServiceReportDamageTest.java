@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-37")
 class TripServiceReportDamageTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final TripRepository trips = mock(TripRepository.class);
     private final ScooterRepository scooters = mock(ScooterRepository.class);
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
@@ -21,13 +23,15 @@ class TripServiceReportDamageTest {
     private final SseService sse = mock(SseService.class);
     private final MaintenanceTicketService tickets = mock(MaintenanceTicketService.class);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
+    private final ClientPricingService pricing = mock(ClientPricingService.class);
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, tickets, Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class));
+            sse, tickets, Clock.fixed(now, ZoneOffset.UTC), mock(PaymentGateway.class), pricing, new BusinessEvents(meters));
     private final DamageReport damage = new DamageReport("Front brake does not work");
     private Trip trip;
 
     @BeforeEach
     void setup() {
+        when(pricing.lockedRate()).thenReturn(new BigDecimal("0.10"));
         trip = new Trip(1L, 7L, now.minusSeconds(600), 1L, 0, 30, BigDecimal.ONE);
         when(trips.findRiderIdById(3L)).thenReturn(Optional.of(1L));
         when(trips.findScooterIdById(3L)).thenReturn(Optional.of(7L));

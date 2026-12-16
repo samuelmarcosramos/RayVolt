@@ -1,6 +1,8 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.model.ScooterLive;
+import io.swagger.v3.oas.annotations.Operation;
 import com.rayvolt.backend.service.SseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,7 +24,7 @@ import java.util.List;
 @RequestMapping("/api/scooters")
 @SecurityRequirement(name = "bearer")
 @Tag(name = "scooters")
-@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
 @ApiResponse(responseCode = "403", description = FleetController.FLEET_READERS)
 public class SseController {
     private final SseService service;
@@ -50,8 +52,10 @@ public class SseController {
 
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Stream live scooter updates", description = "Operators, technicians and client managers. "
-            + "Server-sent events: a \"connected\" comment first, then one event per telemetry update whose data is "
-            + "the scooter's live state as JSON. The stream stays open until the client closes it.")
+            + "Server-sent events: a \"connected\" comment first, then one event per telemetry update and per "
+            + "committed scooter addition, edit, state change or retirement, whose data is the scooter's live state "
+            + "as JSON. A RETIRED event removes a scooter from active fleet views. The stream stays open until the "
+            + "client closes it; after a reconnect, load /api/scooters/state to recover a current snapshot.")
     @ApiResponse(responseCode = "200", description = "Event stream of live scooter states",
             content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
                     schema = @Schema(implementation = ScooterLive.class),

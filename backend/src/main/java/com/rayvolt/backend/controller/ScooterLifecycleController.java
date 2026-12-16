@@ -1,5 +1,6 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.service.AuthService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import com.rayvolt.backend.model.Scooter;
@@ -19,7 +20,7 @@ import java.util.List;
 @RequestMapping("/api/scooters/{id}")
 @SecurityRequirement(name = "bearer")
 @Tag(name = "scooters")
-@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
 @ApiResponse(responseCode = "404", description = "Scooter not found")
 public class ScooterLifecycleController {
     private final FleetService service;
@@ -33,9 +34,9 @@ public class ScooterLifecycleController {
             + "the operator cause. RESERVED and IN_USE are set only by the booking and trip flows. Returns 409 for a "
             + "change that is not allowed.")
     @ApiResponse(responseCode = "200", description = "The scooter in its new state")
-    @ApiResponse(responseCode = "400", description = "Target state is required")
+    @ApiResponse(responseCode = "400", description = "status: must not be null")
     @ApiResponse(responseCode = "403", description = FleetController.OPERATORS_ONLY)
-    @ApiResponse(responseCode = "409", description = "Reservations and rides must use the booking and trip flows")
+    @ApiResponse(responseCode = "409", description = "Reservations and rides must use the booking and trip flows\n" + "Cannot change scooter state from RETIRED to AVAILABLE\n" + "Destination hub is full")
     public Scooter changeStatus(@Parameter(description = FleetController.SCOOTER_ID, example = "12") @PathVariable Long id,
             @Valid @RequestBody StateChangeRequest request) {
         return service.changeOperatorStatus(id, request.status());

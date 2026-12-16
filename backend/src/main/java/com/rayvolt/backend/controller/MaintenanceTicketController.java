@@ -1,5 +1,7 @@
 package com.rayvolt.backend.controller;
 
+import com.rayvolt.backend.config.SecurityConfig;
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.model.MaintenanceTicket;
 import com.rayvolt.backend.model.MaintenanceTicketPriority;
 import com.rayvolt.backend.model.MaintenanceTicketType;
@@ -33,14 +35,14 @@ import java.security.Principal;
 @RequestMapping("/api/maintenance-tickets")
 @SecurityRequirement(name = "bearer")
 @Tag(name = "tickets")
-@ApiResponse(responseCode = "401", description = "Log in to continue.")
+@ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
 public class MaintenanceTicketController {
     private static final String TICKET_ID = "Id of the maintenance ticket";
-    private static final String OPERATORS_ONLY = "Only operators can create, list and assign tickets.";
-    private static final String NOT_ASSIGNED = "Ticket is not assigned to this technician";
+    private static final String OPERATORS_ONLY = SecurityConfig.ACCESS_DENIED;
+    private static final String NOT_ASSIGNED = SecurityConfig.ACCESS_DENIED + "\nTicket is not assigned to this technician";
     private static final String NOT_FOUND = "Maintenance ticket not found";
-    private static final String DAMAGE_DECIDED = "The damage on this ticket has already been decided, the ticket is "
-            + "closed, or it did not come from a rider's damage report";
+    private static final String DAMAGE_DECIDED = "Only a ticket from a rider's damage report can charge for damage\n"
+            + "The damage on this ticket has already been decided\nThe damage cannot be decided on a closed ticket";
     private final MaintenanceTicketService service;
 
     public MaintenanceTicketController(MaintenanceTicketService service) {
@@ -54,7 +56,7 @@ public class MaintenanceTicketController {
                     + "4 h for HIGH, 24 h for MEDIUM and 72 h for LOW. Returns 404 for an unknown scooter and 409 for "
                     + "a retired scooter.")
     @ApiResponse(responseCode = "201", description = "Ticket created")
-    @ApiResponse(responseCode = "400", description = "The description is required.")
+    @ApiResponse(responseCode = "400", description = "description: must not be blank\n" + "priority: must not be null\n" + "scooterId: must be greater than 0\n" + "type: must not be null\n" + "Ticket description must contain 1 to 500 characters")
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     @ApiResponse(responseCode = "404", description = "Scooter not found")
     @ApiResponse(responseCode = "409", description = "A ticket cannot be opened for a retired scooter")
@@ -84,7 +86,7 @@ public class MaintenanceTicketController {
     @Operation(summary = "List the authenticated technician's tickets",
             description = "Technicians only. Returns only this technician's non-closed tickets ordered by SLA deadline.")
     @ApiResponse(responseCode = "200", description = "The technician's tickets, earliest deadline first")
-    @ApiResponse(responseCode = "403", description = "Technician account is required")
+    @ApiResponse(responseCode = "403", description = SecurityConfig.ACCESS_DENIED + "\n" + "Technician account is required")
     public List<MaintenanceTicketService.TechnicianTicket> assignedTickets(Principal principal) {
         return service.assignedTickets(UserIdentity.requireId(principal));
     }
@@ -107,7 +109,7 @@ public class MaintenanceTicketController {
                     + "scooters, and sends CLEAR_FAULT for tickets created while telemetry reported a fault. Returns "
                     + "403 for a ticket assigned to someone else.")
     @ApiResponse(responseCode = "200", description = "The closed ticket")
-    @ApiResponse(responseCode = "400", description = "The close note is required and has at most 500 characters.")
+    @ApiResponse(responseCode = "400", description = "note: must not be blank\n" + "note: size must be between 0 and 500")
     @ApiResponse(responseCode = "403", description = NOT_ASSIGNED)
     @ApiResponse(responseCode = "404", description = NOT_FOUND)
     public MaintenanceTicket close(@Parameter(description = TICKET_ID, example = "31") @PathVariable Long ticketId,
@@ -149,7 +151,7 @@ public class MaintenanceTicketController {
     @Operation(summary = "Assign an open ticket", description = "Operators only. Assigns or reassigns an open ticket "
             + "to a technician. Returns 404 for an unknown ticket or technician and 409 for a ticket that is not open.")
     @ApiResponse(responseCode = "200", description = "The assigned ticket")
-    @ApiResponse(responseCode = "400", description = "The technician ID is missing or not positive.")
+    @ApiResponse(responseCode = "400", description = "technicianId: must not be null\n" + "technicianId: must be greater than 0")
     @ApiResponse(responseCode = "403", description = OPERATORS_ONLY)
     @ApiResponse(responseCode = "404", description = NOT_FOUND)
     @ApiResponse(responseCode = "409", description = "Only open tickets can be assigned")

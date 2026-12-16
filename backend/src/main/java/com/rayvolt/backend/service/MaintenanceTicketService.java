@@ -48,11 +48,13 @@ public class MaintenanceTicketService {
     private final TripRepository trips;
     private final PaymentGateway payments;
     private final Clock clock;
+    private final BusinessEvents events;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
             ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
-            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock) {
+            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock,
+            BusinessEvents events) {
         this.tickets = tickets;
         this.users = users;
         this.scooters = scooters;
@@ -65,6 +67,7 @@ public class MaintenanceTicketService {
         this.trips = trips;
         this.payments = payments;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -111,6 +114,7 @@ public class MaintenanceTicketService {
                 LOG.warn("Could not publish maintenance ticket scooter state: {}", exception.getMessage());
             }
         });
+        events.count(BusinessEvents.Event.TICKET_OPENED);
         return ticket;
     }
 
@@ -184,6 +188,7 @@ public class MaintenanceTicketService {
         if (ticket.isFaultRelated() || (state != null && state.isFault())) {
             AfterCommit.run(() -> clearFault(scooterId));
         }
+        events.count(BusinessEvents.Event.TICKET_CLOSED);
         return closed;
     }
 
@@ -193,6 +198,7 @@ public class MaintenanceTicketService {
         Trip trip = damagedTrip(ticket);
         trip.chargeDamage(fee);
         settle(trip);
+        events.count(BusinessEvents.Event.DAMAGE_CONFIRMED);
         return tickets.save(ticket);
     }
 

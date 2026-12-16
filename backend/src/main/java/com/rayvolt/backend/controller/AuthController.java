@@ -35,8 +35,8 @@ public class AuthController {
             + "\"This account has expired\" when the account end date has passed. Logging out is done by "
             + "discarding the token.")
     @ApiResponse(responseCode = "200", description = "Logged in")
-    @ApiResponse(responseCode = "400", description = "Email or password is missing.")
-    @ApiResponse(responseCode = "401", description = "Invalid email or password")
+    @ApiResponse(responseCode = "400", description = "email: must not be blank\n" + "password: must not be blank")
+    @ApiResponse(responseCode = "401", description = AuthService.INVALID_CREDENTIALS + "\n" + AuthService.ACCOUNT_EXPIRED)
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return service.login(request.email(), request.password());
     }
@@ -47,7 +47,7 @@ public class AuthController {
             + "token: a role changed by an admin shows from the next login. Returns 401 without a valid token or "
             + "when the account has expired.")
     @ApiResponse(responseCode = "200", description = "The logged-in account")
-    @ApiResponse(responseCode = "401", description = "Log in to continue.")
+    @ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED + "\n" + AuthService.ACCOUNT_EXPIRED)
     public CurrentUser me(@AuthenticationPrincipal Jwt jwt) {
         UserAccount user = service.current(Long.valueOf(jwt.getSubject()));
         Role tokenRole = Role.valueOf(jwt.getClaimAsString(TokenService.ROLE_CLAIM));

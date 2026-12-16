@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import com.rayvolt.backend.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ApiDocsCoverageTest {
     private static final Set<String> AREAS = Set.of("auth", "users", "hubs", "scooters", "bookings", "trips",
-            "tickets", "rules", "metrics", "health");
+            "tickets", "rules", "metrics", "billing", "health");
     /** Open to everyone in SecurityConfig.accessRules. */
     private static final Set<String> PUBLIC = Set.of("POST /api/auth/login", "GET /api/health");
     /** Any logged-in account may call these, so they never answer 403. */
@@ -81,6 +82,10 @@ class ApiDocsCoverageTest {
         List<String> found = gaps((name, op) -> {
             for (Map<String, Object> parameter : list(op.get("parameters"))) {
                 if (blank(parameter.get("description"))) gaps.add(name + ": parameter " + parameter.get("name"));
+                if (!parameter.containsKey("example") && !map(parameter.get("schema")).containsKey("example")
+                        && map(parameter.get("examples")).isEmpty()) {
+                    gaps.add(name + ": parameter " + parameter.get("name") + " has no example");
+                }
             }
             Map<String, Object> body = map(op.get("requestBody"));
             if (body.isEmpty()) return;
@@ -104,6 +109,22 @@ class ApiDocsCoverageTest {
                 map(map(response).get("content")).forEach((type, media) ->
                         checkExample(name + " " + code + " " + type, map(media)));
             });
+        });
+        assertThat(found).isEmpty();
+    }
+
+    /** The 401 and 403 examples are the details SecurityConfig really returns, not a sentence written for the docs. */
+    @Test
+    void theLoginAndRoleErrorsShowTheRealMessages() {
+        List<String> found = gaps((name, op) -> {
+            Map<String, Object> responses = map(op.get("responses"));
+            if (!PUBLIC.contains(name) && !details(responses.get("401")).contains(AuthService.LOGIN_REQUIRED)) {
+                gaps.add(name + " 401: " + details(responses.get("401")));
+            }
+            boolean roleChecked = !PUBLIC.contains(name) && !ANY_ROLE.contains(name);
+            if (roleChecked && !details(responses.get("403")).contains(SecurityConfig.ACCESS_DENIED)) {
+                gaps.add(name + " 403: " + details(responses.get("403")));
+            }
         });
         assertThat(found).isEmpty();
     }
@@ -150,6 +171,9 @@ class ApiDocsCoverageTest {
     private void checkExample(String where, Map<String, Object> media) {
         Map<String, Object> schema = resolve(map(media.get("schema")));
         Object example = media.containsKey("example") ? media.get("example") : schema.get("example");
+        if (example == null && !map(media.get("examples")).isEmpty()) {
+            example = map(map(media.get("examples")).values().iterator().next()).get("value");
+        }
         if (example == null && "array".equals(schema.get("type"))) {
             Object item = resolve(map(schema.get("items"))).get("example");
             example = item == null ? null : List.of(item);
@@ -170,6 +194,15 @@ class ApiDocsCoverageTest {
                 if (!properties.contains(field)) gaps.add(where + ": example field " + field + " is not in the schema");
             }
         }
+    }
+
+    /** The detail of every example of an error response. */
+    private static List<String> details(Object response) {
+        Map<String, Object> media = map(map(map(response).get("content")).get(PROBLEM));
+        List<Object> examples = new ArrayList<>();
+        if (media.containsKey("example")) examples.add(media.get("example"));
+        map(media.get("examples")).values().forEach(example -> examples.add(map(example).get("value")));
+        return examples.stream().map(example -> String.valueOf(map(example).get("detail"))).toList();
     }
 
     private Map<String, Object> resolve(Map<String, Object> schema) {
