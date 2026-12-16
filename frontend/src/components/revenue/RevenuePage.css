@@ -1,0 +1,8 @@
+.revenue-page > p { color: var(--text-muted); }
+.revenue-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.revenue-table-scroll { overflow-x: auto; }
+.revenue-page table { width: 100%; border-collapse: collapse; }
+.revenue-page caption { text-align: left; font-weight: 700; font-size: 1.15rem; padding-bottom: 1rem; }
+.revenue-page th, .revenue-page td { padding: 0.8rem; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+.revenue-page th:first-child { text-align: left; }
+.revenue-page thead th { color: var(--text-muted); }
