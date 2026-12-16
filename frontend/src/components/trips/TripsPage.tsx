@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react'
-import { getTripHistory, type TripHistory } from '../../api/rideService'
+import { getTripHistory, type Trip, type TripHistory } from '../../api/rideService'
 import ActionButton from '../reusable/ActionButton'
 import './TripsPage.css'
 
 const money = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' })
+const speed = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 })
+
+function speedingText(trip: Trip) {
+  if (trip.speedingCharges.length === 0) return 'None'
+  return trip.speedingCharges.map(charge => `${money.format(charge.amount)} in ${charge.zoneName}, `
+    + `${speed.format(charge.speedKmh)} km/h (limit ${charge.limitKmh} km/h)`).join('; ')
+}
 export default function TripsPage() {
   const [page, setPage] = useState(0)
   const [history, setHistory] = useState<TripHistory | null>(null)
@@ -29,10 +36,12 @@ export default function TripsPage() {
           <table><caption>Completed trips</caption><thead><tr>
             <th scope="col">Trip</th><th scope="col">Started</th><th scope="col">Ended</th>
             <th scope="col">Extra minutes</th><th scope="col">Overtime charge</th><th scope="col">Outside-hub charge</th>
+            <th scope="col">Speeding charges</th>
           </tr></thead><tbody>{history.trips.map(trip => <tr key={trip.id}>
             <th scope="row">#{trip.id}</th><td>{new Date(trip.startedAt).toLocaleString('en-GB')}</td>
             <td>{trip.endedAt && new Date(trip.endedAt).toLocaleString('en-GB')}</td>
             <td>{trip.overtimeMinutes} min</td><td>{money.format(trip.overtimeCharge ?? 0)}</td><td>{money.format(trip.noHubCharge ?? 0)}</td>
+            <td>{speedingText(trip)}</td>
           </tr>)}</tbody></table>
         </div>}
         <nav aria-label="Trip history pages">
