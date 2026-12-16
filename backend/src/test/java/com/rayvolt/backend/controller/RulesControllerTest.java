@@ -72,6 +72,26 @@ class RulesControllerTest {
                 .andExpect(jsonPath("$[0].changedAt").value("2026-11-25T10:00:00Z"));
     }
 
+    @Test void currentSavedAndHistoricalRulesKeepTheAuditIdAndExposeTheServerDisplayName() throws Exception {
+        var revision = new com.rayvolt.backend.model.TripRules(RulesFixture.defaults().getValues(), "42",
+                java.time.Instant.parse("2026-11-25T10:00:00Z"));
+        when(rules.current()).thenReturn(revision);
+        when(rules.history()).thenReturn(List.of(revision));
+        when(rules.update(any(), eq("synthetic-manager"))).thenReturn(revision);
+        when(rules.authorNames(List.of(revision))).thenReturn(java.util.Map.of("42", "Demo manager"));
+        mvc.perform(manager(get("/api/rules"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.changedBy").value("42"))
+                .andExpect(jsonPath("$.changedByName").value("Demo manager"));
+        mvc.perform(manager(put("/api/rules")).contentType("application/json")
+                .content(VALID.replace("20}", "20,\"changedByName\":\"Spoofed name\"}")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.changedBy").value("42"))
+                .andExpect(jsonPath("$.changedByName").value("Demo manager"));
+        mvc.perform(manager(get("/api/rules/history"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].changedBy").value("42"))
+                .andExpect(jsonPath("$[0].changedByName").value("Demo manager"))
+                .andExpect(jsonPath("$[0].changedAt").value("2026-11-25T10:00:00Z"));
+    }
+
     private MockHttpServletRequestBuilder manager(MockHttpServletRequestBuilder request) {
         return request.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
                 .jwt(token -> token.subject("synthetic-manager"))

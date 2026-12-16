@@ -28,7 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.web.resources.static-locations=file:../frontend/dist/")
 @UsePlaywright(ScooterAvailabilityIT.NoAnimations.class)
-@Tag("PT-14")
+@Tag("PT-14") @Tag("PT-84")
 class ScooterAvailabilityIT {
 
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");

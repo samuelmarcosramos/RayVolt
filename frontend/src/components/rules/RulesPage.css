@@ -38,3 +38,7 @@
 .rules-page input[type='number'] { appearance: textfield; }
 .rules-page input[type='number']::-webkit-inner-spin-button,
 .rules-page input[type='number']::-webkit-outer-spin-button { appearance: none; margin: 0; }
+
+
+.rules-zones-map { padding: 0; overflow: hidden; margin-bottom: 1rem; }
+.rules-zones-map .site-map { height: clamp(18rem, 45vw, 26rem); }

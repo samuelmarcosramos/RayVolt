@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/http'
 import * as api from '../../api/rideService'
 
+const ACTIVE_REFRESH_MS = 15000
+const UNLOCK_REFRESH_MS = 3000
+
 type Confirmation = { kind: 'start'; scooterId: number } | { kind: 'end' } | null
 
 export function useRide() {
@@ -19,43 +22,72 @@ export function useRide() {
   const generation = useRef(0)
   const busyRef = useRef(false)
   const loadFailed = useRef(false)
+  const cachedTerms = useRef<api.RideTerms | null>(null)
 
-  const refresh = useCallback(() => {
-    if (busyRef.current) return Promise.resolve()
+  const refresh = useCallback((includeTerms = true, skipIfPending = false) => {
+    if (busyRef.current || (skipIfPending && request.current)) return Promise.resolve(undefined)
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
     const version = ++generation.current
     return Promise.all([
-      api.getCurrentBooking(controller.signal), api.getCurrentTrip(controller.signal), api.getRideTerms(controller.signal),
+      api.getCurrentBooking(controller.signal), api.getCurrentTrip(controller.signal),
+      includeTerms || !cachedTerms.current ? api.getRideTerms(controller.signal) : Promise.resolve(cachedTerms.current),
     ]).then(([currentBooking, currentTrip, currentTerms]) => {
       if (controller.signal.aborted || version !== generation.current) return
+      cachedTerms.current = currentTerms
       setBooking(currentBooking); setTrip(currentTrip); setTerms(currentTerms); setSession('ready')
       if (loadFailed.current) { loadFailed.current = false; setError(''); setRevision(v => v + 1) }
+      return currentTerms
     }).catch((failure: unknown) => {
       if (controller.signal.aborted || version !== generation.current) return
       setConfirmation(null)
       if (failure instanceof ApiError && failure.status === 401) {
+        cachedTerms.current = null
         setSession('signed-out'); setTrip(null); setBooking(null); setSummary(null)
       } else {
         loadFailed.current = true; setSession('unavailable'); setError(failure instanceof Error ? failure.message : 'Could not load your ride.')
       }
+    }).finally(() => {
+      if (request.current === controller) request.current = null
     })
   }, [])
 
   useEffect(() => {
     void refresh()
-    const focus = () => { void refresh() }
-    window.addEventListener('focus', focus)
-    return () => { request.current?.abort(); window.removeEventListener('focus', focus) }
+    const resume = () => { if (document.visibilityState === 'visible' && navigator.onLine) void refresh() }
+    const visibility = () => {
+      if (document.visibilityState === 'hidden') request.current?.abort()
+      else resume()
+    }
+    const offline = () => {
+      request.current?.abort()
+      loadFailed.current = true
+      setConfirmation(null); setSession('unavailable')
+      setError('Connection lost. Your ride will be checked when you reconnect.')
+    }
+    window.addEventListener('focus', resume)
+    window.addEventListener('online', resume)
+    window.addEventListener('offline', offline)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      request.current?.abort()
+      window.removeEventListener('focus', resume)
+      window.removeEventListener('online', resume)
+      window.removeEventListener('offline', offline)
+      document.removeEventListener('visibilitychange', visibility)
+    }
   }, [refresh])
 
   const hasActiveRide = !!booking || !!trip
+  const refreshDelay = trip && !trip.unlockConfirmed ? UNLOCK_REFRESH_MS : ACTIVE_REFRESH_MS
   useEffect(() => {
     if (!hasActiveRide) return
-    const timer = window.setInterval(() => { void refresh() }, 3000)
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void refresh(false, true)
+    }, refreshDelay)
     return () => window.clearInterval(timer)
-  }, [hasActiveRide, refresh])
+  }, [hasActiveRide, refreshDelay, refresh])
 
   async function act(kind: string, operation: () => Promise<void>) {
     if (busyRef.current || session !== 'ready') return
@@ -98,8 +130,10 @@ export function useRide() {
     setSummary(completed); setTrip(null)
     setMessage(damageDescription === undefined ? 'Trip ended.' : 'Trip ended. Damage reported, the scooter goes to repair.')
   })
-  const requestStart = (id: number) => {
-    if (terms?.depositRequired) setConfirmation({ kind: 'start', scooterId: id })
+  const requestStart = async (id: number) => {
+    const currentTerms = await refresh()
+    if (!currentTerms) return
+    if (currentTerms.depositRequired) setConfirmation({ kind: 'start', scooterId: id })
     else void start(id)
   }
   const confirm = (damageDescription?: string) => {
@@ -108,7 +142,8 @@ export function useRide() {
   }
   const bookingExpired = useCallback(() => {
     setMessage('Your booking time has elapsed. Checking availability…')
-    setRevision(v => v + 1); void refresh()
+    setRevision(v => v + 1)
+    if (document.visibilityState === 'visible' && navigator.onLine) void refresh(false)
   }, [refresh])
 
   return { booking, trip, summary, terms, session, busy, error, message, revision, confirmation,

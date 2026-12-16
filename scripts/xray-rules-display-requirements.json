@@ -1,0 +1,4 @@
+{
+  "com.rayvolt.backend.e2e.RideRuleDisplayIT": ["PT-52"],
+  "com.rayvolt.backend.controller.RideTermsBatteryControllerTest": ["PT-52"]
+}
