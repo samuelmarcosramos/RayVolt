@@ -21,7 +21,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 @UsePlaywright(FleetDashboardIT.NoAnimations.class)
 @Tag("PT-68")
 class SpeedLimitsPageIT {
-    private static final String YARD_LIMIT = "Speed limit for Production yard (km/h)";
+    private static final String YARD_LIMIT = "Speed limit (km/h)";
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
     @Autowired TripRulesRepository rules;
@@ -46,13 +46,24 @@ class SpeedLimitsPageIT {
         E2eLogin.submit(page, port, email, E2eLogin.PASSWORD);
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out"))).isVisible();
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Rules").setExact(true)).click();
-        assertThat(page.getByLabel(YARD_LIMIT)).hasValue("10");
+        assertThat(yardCard(page)).containsText("10 km/h");
+    }
+
+    private Locator yardCard(Page page) {
+        return page.getByRole(AriaRole.LIST, new Page.GetByRoleOptions().setName("Speed limits per zone"))
+                .getByRole(AriaRole.LISTITEM).filter(new Locator.FilterOptions().setHasText("Production yard"));
+    }
+
+    private Locator dialog(Page page) {
+        return page.getByRole(AriaRole.DIALOG, new Page.GetByRoleOptions().setName("Edit speed limit for Production yard"));
     }
 
     private void saveYard(Page page, String value) {
-        page.getByLabel(YARD_LIMIT).fill(value);
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save speed limit for Production yard"))
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Edit speed limit for Production yard"))
                 .click();
+        assertThat(dialog(page).getByLabel(YARD_LIMIT)).hasValue("10");
+        dialog(page).getByLabel(YARD_LIMIT).fill(value);
+        dialog(page).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save")).click();
     }
 
     @Test void everyZoneAndItsLimitIsShownOnTheMap(Page page) {
@@ -68,8 +79,10 @@ class SpeedLimitsPageIT {
         saveYard(page, "25");
         assertThat(page.getByText("Speed limit of Production yard saved: 25 km/h.")).isVisible();
         assertThat(map(page).getByText("Production yard · 25 km/h")).isVisible();
+        assertThat(yardCard(page)).containsText("25 km/h");
+        assertThat(dialog(page)).not().isVisible();
         page.reload();
-        assertThat(page.getByLabel(YARD_LIMIT)).hasValue("25");
+        assertThat(yardCard(page)).containsText("25 km/h");
         assertThat(map(page).getByText("Production yard · 25 km/h")).isVisible();
         org.assertj.core.api.Assertions.assertThat(jdbc.sql(
                 "SELECT speed_limit_kmh FROM speed_zones WHERE name = 'Production yard'").query(Integer.class).single())
@@ -78,16 +91,17 @@ class SpeedLimitsPageIT {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({
-            "4,Speed limit must be between 5 and 25 km/h.",
-            "26,Speed limit must be between 5 and 25 km/h.",
-            "12.5,Speed limit must be a whole number of km/h.",
+            "4,The speed limit must be between 5 and 25.",
+            "26,The speed limit must be between 5 and 25.",
+            "12.5,The speed limit must be a whole number.",
             "'',Fill in the speed limit."
     })
     void anInvalidLimitShowsTheRuleWithoutSaving(String value, String message, Page page) {
         open(page);
         saveYard(page, value);
-        assertThat(page.getByText(message, new Page.GetByTextOptions().setExact(true))).isVisible();
-        assertThat(page.getByLabel(YARD_LIMIT)).isFocused();
+        assertThat(dialog(page).getByRole(AriaRole.ALERT)).hasText(message);
+        assertThat(dialog(page).getByLabel(YARD_LIMIT)).isFocused();
+        assertThat(yardCard(page)).containsText("10 km/h");
         assertThat(map(page).getByText("Production yard · 10 km/h")).isVisible();
         org.assertj.core.api.Assertions.assertThat(jdbc.sql(
                 "SELECT speed_limit_kmh FROM speed_zones WHERE name = 'Production yard'").query(Integer.class).single())
