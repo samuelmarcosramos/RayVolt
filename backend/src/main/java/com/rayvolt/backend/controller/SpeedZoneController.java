@@ -1,6 +1,8 @@
 package com.rayvolt.backend.controller;
 
 import com.rayvolt.backend.model.SpeedZone;
+import com.rayvolt.backend.config.SecurityConfig;
+import com.rayvolt.backend.service.AuthService;
 import com.rayvolt.backend.service.SpeedZoneService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,8 +17,8 @@ import java.util.List;
 @RequestMapping("/api/rules/zones")
 @SecurityRequirement(name = "bearer")
 @Tag(name = "rules")
-@ApiResponse(responseCode = "401", description = "Log in to continue.")
-@ApiResponse(responseCode = "403", description = "Only client managers can read or change the rules.")
+@ApiResponse(responseCode = "401", description = AuthService.LOGIN_REQUIRED)
+@ApiResponse(responseCode = "403", description = SecurityConfig.ACCESS_DENIED)
 public class SpeedZoneController {
     private final SpeedZoneService service;
 

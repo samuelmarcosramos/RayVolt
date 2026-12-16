@@ -39,13 +39,6 @@
 .rules-page input[type='number']::-webkit-inner-spin-button,
 .rules-page input[type='number']::-webkit-outer-spin-button { appearance: none; margin: 0; }
 
-.rules-zones { padding: 1.25rem; }
-.rules-zones .rules-hint { margin-bottom: 1rem; }
-.rules-zones .site-map { height: clamp(18rem, 45vw, 26rem); margin-bottom: 1.5rem; }
-.rules-zones-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
-.rules-zones-list li { display: grid; gap: 0.6rem; }
-.rules-zones-list h3 { margin: 0; font-size: 1rem; }
-.rules-zones-list form { display: flex; align-items: end; gap: 0.8rem; flex-wrap: wrap; }
-.rules-zones-list label { display: flex; flex-direction: column; gap: 0.5rem; font-weight: 600; }
-.rules-zones-list input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.7rem; width: 6rem; }
-.rules-zones-list input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.rules-zones-map { padding: 0; overflow: hidden; margin-bottom: 1rem; }
+.rules-zones-map .site-map { height: clamp(18rem, 45vw, 26rem); }

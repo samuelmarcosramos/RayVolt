@@ -29,9 +29,9 @@ public class RideTermsController {
         boolean required = policy.getCategory().requiresDeposit() && values.depositAmount().signum() > 0;
         return new RideTerms(required, required ? values.depositAmount() : BigDecimal.ZERO,
                 policy.getMaxMinutes(), values.graceMinutes(), values.overtimeRate(), values.noHubFee(),
-                policy.getAllowedTypes());
+                values.minimumBattery(), policy.getAllowedTypes());
     }
 
     public record RideTerms(boolean depositRequired, BigDecimal depositAmount, int maxMinutes,
-            int graceMinutes, BigDecimal overtimeRate, BigDecimal noHubFee, List<String> allowedTypes) { }
+            int graceMinutes, BigDecimal overtimeRate, BigDecimal noHubFee, int minimumBattery, List<String> allowedTypes) { }
 }
