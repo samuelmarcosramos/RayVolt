@@ -76,13 +76,13 @@ export default function RidePanel({ ride, startBlocked = false }: { ride: RideSt
         <div className="ride-clock"><span>Time left</span><strong aria-label="Time left on booking">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</strong></div></div>
       <div className="ride-actions">
         <ActionButton disabled={ride.session !== 'ready' || !!ride.busy || remaining === 0} onClick={() => { void ride.cancel() }} pending={ride.busy === 'cancel'}>Cancel booking</ActionButton>
-        <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || remaining === 0} onClick={() => ride.requestStart(ride.booking!.scooterId)} pending={ride.busy === 'start'}>Start booked scooter</ActionButton>
+        <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || remaining === 0|| startBlocked} onClick={() => ride.requestStart(ride.booking!.scooterId)} pending={ride.busy === 'start'}>Start booked scooter</ActionButton>
       </div>
     </section>}
     {ride.trip && <section className="ride-card" aria-labelledby="trip-title">
       <div className="ride-card-heading"><div><h2 id="trip-title" ref={tripHeading} tabIndex={-1}>Your trip</h2><p>Scooter #{ride.trip.scooterId}</p></div><div className="ride-clock"><span>Elapsed time</span><strong>{duration(elapsed)}</strong></div></div>
       {!ride.trip.unlockConfirmed && <p role="status">Waiting for the scooter to confirm the unlock…</p>}
-      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed || remaining === 0 || startBlocked} onClick={ride.requestEnd} pending={ride.busy === 'end'}>End trip</ActionButton>
+      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed } onClick={ride.requestEnd} pending={ride.busy === 'end'}>End trip</ActionButton>
     </section>}
     {ride.summary && <section className="ride-card" aria-labelledby="trip-summary-title">
       <h2 id="trip-summary-title" ref={summary} tabIndex={-1}>Trip complete</h2>

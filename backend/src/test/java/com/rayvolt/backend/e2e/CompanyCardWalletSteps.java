@@ -22,6 +22,7 @@ import com.rayvolt.backend.service.TripStartTransaction;
 import com.rayvolt.backend.service.UserService;
 import com.rayvolt.backend.service.WorkerWalletService;
 import io.cucumber.java.Before;
+import io.cucumber.java.After;
 import io.cucumber.java.en.And;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -71,6 +72,16 @@ public class CompanyCardWalletSteps {
         states.save(new ScooterState(new TelemetryReading(scooterId, now, 80, true, 0, hubId,
                 40, -8, PositionStatus.AT_HUB, false), now));
     }
+
+    @After("@PT-56")
+    public void tearDown() {
+        for (String table : List.of("deposit_holds", "deposit_accounts", "trip_bookings", "trips", "trip_riders",
+                "trip_policy_types", "trip_policies", "maintenance_tickets", "scooter_state_history",
+                "scooter_state", "scooters", "users")) {
+            jdbc.sql("DELETE FROM " + table).update();
+        }
+    }
+
 
     @Given("a worker account {string} exists with zero balance")
     public void workerExistsWithZeroBalance(String email) {
