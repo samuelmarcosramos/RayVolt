@@ -41,7 +41,6 @@ public class ScooterTypesSteps {
     @Autowired ScooterRepository scooters;
     @Autowired ScooterStateRepository states;
     @Autowired TripRepository trips;
-    private final List<Long> scooterIds = new ArrayList<>();
     private String managerToken;
     private Long hubId;
     private Long workerTrip;
@@ -52,17 +51,11 @@ public class ScooterTypesSteps {
     public void clean() {
         ((AdjustableClock) clock).set(NOW);
         RideTestData.clear(jdbc, commands);
-        for (String table : List.of("scooter_state_history", "scooter_state")) {
-            jdbc.sql("DELETE FROM " + table + " WHERE scooter_id IN (:ids)").param("ids", ids()).update();
+        for (String table : List.of("maintenance_tickets", "scooter_state_history", "scooter_state", "scooters")) {
+            jdbc.sql("DELETE FROM " + table).update();
         }
-        jdbc.sql("DELETE FROM scooters WHERE id IN (:ids)").param("ids", ids()).update();
         jdbc.sql("DELETE FROM users WHERE email = :email").param("email", MANAGER).update();
-        scooterIds.clear();
         workerTrip = null;
-    }
-
-    private List<Long> ids() {
-        return scooterIds.isEmpty() ? List.of(-1L) : scooterIds;
     }
 
     @Given("every rider role may use Standard, Cargo and Patrol scooters")
@@ -121,7 +114,6 @@ public class ScooterTypesSteps {
 
     private Long parkedScooter(String type) {
         Long scooterId = scooters.save(new Scooter(type, hubId)).getId();
-        scooterIds.add(scooterId);
         states.save(new ScooterState(new TelemetryReading(scooterId, clock.instant(), 80, true, 0, hubId,
                 40, -8, PositionStatus.AT_HUB, false), clock.instant()));
         return scooterId;
