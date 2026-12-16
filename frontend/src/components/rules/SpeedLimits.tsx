@@ -63,8 +63,9 @@ export default function SpeedLimits() {
     }
   }
 
-  return <Card className="rules-card">
-    <h2>Speed limits per zone</h2>
+  return <>
+    <h2 className="rules-section">Speed limits per zone</h2>
+    <Card className="rules-zones">
     <p className="rules-hint">Riders going faster than the limit inside a zone are charged the speeding fee,
       at most once per zone in each trip. Limits go from {MIN_SPEED_LIMIT} to {MAX_SPEED_LIMIT} km/h.</p>
     {error && <p role="alert">{error}</p>}
@@ -74,7 +75,7 @@ export default function SpeedLimits() {
         id: zone.id, name: zone.name, lat: zone.lat, lon: zone.lon, radiusMeters: zone.radiusMeters,
         label: `${zone.name} · ${zone.speedLimitKmh} km/h`,
       }))} />
-      <ul className="rules-roles rules-speed-zones" aria-label="Speed limits per zone">{zones.map(zone =>
+      <ul className="rules-zones-list" aria-label="Speed limits per zone">{zones.map(zone =>
         <li key={zone.id}>
           <h3>{zone.name}</h3>
           <form noValidate onSubmit={event => save(event, zone)}>
@@ -94,5 +95,6 @@ export default function SpeedLimits() {
       </ul>
     </>}
     {message && <p role="status">{message}</p>}
-  </Card>
+    </Card>
+  </>
 }

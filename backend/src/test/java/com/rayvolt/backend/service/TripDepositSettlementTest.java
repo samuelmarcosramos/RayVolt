@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.*;
 
 @Tag("PT-55")
 class TripDepositSettlementTest {
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private static final Instant NOW = Instant.parse("2026-11-25T10:00:00Z");
     private final TripRepository trips = mock(TripRepository.class);
     private final ScooterRepository scooters = mock(ScooterRepository.class);
@@ -22,7 +24,7 @@ class TripDepositSettlementTest {
     private final MaintenanceTicketService tickets = mock(MaintenanceTicketService.class);
     private final PaymentGateway deposits = mock(PaymentGateway.class);
     private final TripService service = new TripService(trips, scooters, states, hubs, lifecycle,
-            sse, tickets, Clock.fixed(NOW, ZoneOffset.UTC), deposits);
+            sse, tickets, Clock.fixed(NOW, ZoneOffset.UTC), deposits, new BusinessEvents(meters));
     private Trip trip;
 
     @BeforeEach void activeTrip() {
