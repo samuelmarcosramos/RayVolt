@@ -41,8 +41,9 @@ class TelemetryServiceTest {
     private final ScooterLifecycleService lifecycle = new ScooterLifecycleService(scooters, hubs, tickets, history,
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private final SpeedingService speeding = mock(SpeedingService.class);
     private final TelemetryService service = new TelemetryService(scooters, states, Clock.fixed(NOW, ZoneOffset.UTC),
-            sse, lifecycle, hubs, meters);
+            sse, lifecycle, hubs, speeding, meters);
 
     @BeforeEach
     void prepareLifecycle() {
@@ -76,6 +77,25 @@ class TelemetryServiceTest {
         assertThat(saved.getValue().getScooterId()).isEqualTo(7L);
         assertThat(saved.getValue().getReceivedAt()).isEqualTo(NOW);
         assertThat(saved.getValue().getBattery()).isEqualTo(80);
+    }
+
+    @Test
+    @Tag("PT-69")
+    void everyAcceptedReadingIsCheckedForSpeeding() {
+        Scooter scooter = scooterIs(ScooterStatus.IN_USE);
+        when(states.findById(7L)).thenReturn(Optional.empty());
+        TelemetryReading reading = reading(0, 40.612, PositionStatus.MOVING);
+        service.record(reading);
+        verify(speeding).check(scooter, reading);
+    }
+
+    @Test
+    @Tag("PT-69")
+    void anOldReadingIsNotCheckedForSpeeding() {
+        scooterIs(ScooterStatus.IN_USE);
+        when(states.findById(7L)).thenReturn(Optional.of(new ScooterState(reading(5, 40.612, PositionStatus.MOVING), NOW)));
+        service.record(reading(0, 40.612, PositionStatus.MOVING));
+        verifyNoInteractions(speeding);
     }
 
     @Test
