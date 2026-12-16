@@ -67,7 +67,7 @@ class RulesPageIT {
         assertThat(page.getByRole(AriaRole.STATUS)).hasText("Minimum battery saved. New trips will use it.");
         assertThat(rule(page, "Minimum battery")).containsText("30%");
         assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false)))
-                .containsText("Last changed by " + users.findByEmail("manager@e2e.valdren.example").orElseThrow().getId());
+                .containsText("Last changed by synthetic-manager");
 
         edit(page, "Deposit");
         page.getByLabel("Deposit (EUR)").fill("25");
@@ -78,11 +78,62 @@ class RulesPageIT {
         assertThat(rule(page, "Minimum battery")).containsText("30%");
         assertThat(rule(page, "Deposit")).containsText("€25.00");
         assertThat(rule(page, "Grace period")).containsText("5 minutes");
+        assertThat(page.getByText("Last changed by", new Page.GetByTextOptions().setExact(false)))
+                .containsText("Last changed by synthetic-manager");
         var revisions = rules.findAllByOrderByIdDesc();
+        org.assertj.core.api.Assertions.assertThat(revisions.getFirst().getChangedBy()).isEqualTo(
+                users.findByEmail("manager@e2e.valdren.example").orElseThrow().getId().toString());
         org.assertj.core.api.Assertions.assertThat(revisions).hasSize(3);
         org.assertj.core.api.Assertions.assertThat(revisions.getFirst().getChangedAt()).isEqualTo(clock.instant());
         org.assertj.core.api.Assertions.assertThat(revisions.getFirst().getValues().minimumBattery()).isEqualTo(30);
         org.assertj.core.api.Assertions.assertThat(revisions.getLast().getValues().minimumBattery()).isEqualTo(10);
+    }
+
+    @Test void successfulSaveThenInvalidDraftDoesNotShowOldSuccess(Page page) {
+        open(page);
+        saveBattery(page);
+        edit(page, "Minimum battery");
+        page.getByLabel("Minimum battery (%)").fill("101");
+        assertThat(page.getByText("Minimum battery saved. New trips will use it.", new Page.GetByTextOptions().setExact(true))).hasCount(0);
+        save(page);
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("The minimum battery must be between 0 and 100.");
+        assertThat(page.getByText("Minimum battery saved. New trips will use it.", new Page.GetByTextOptions().setExact(true))).hasCount(0);
+        org.assertj.core.api.Assertions.assertThat(rules.count()).isEqualTo(2);
+    }
+
+    @Test void successfulSaveThenServerFailureDoesNotShowOldSuccess(Page page) {
+        open(page);
+        saveBattery(page);
+        page.route("**/api/rules", route -> {
+            if (route.request().method().equals("PUT")) route.fulfill(new Route.FulfillOptions()
+                    .setStatus(503).setContentType("application/problem+json").setBody("{\"detail\":\"Rules service unavailable\"}"));
+            else route.resume();
+        });
+        edit(page, "Deposit");
+        page.getByLabel("Deposit (EUR)").fill("0");
+        save(page);
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Rules service unavailable");
+        assertThat(page.getByText("Minimum battery saved. New trips will use it.", new Page.GetByTextOptions().setExact(true))).hasCount(0);
+        assertThat(page.getByLabel("Deposit (EUR)")).hasValue("0");
+        org.assertj.core.api.Assertions.assertThat(rules.count()).isEqualTo(2);
+    }
+
+    @Test void successfulSaveThenInvalidRoleRuleDoesNotShowOldSuccess(Page page) {
+        open(page);
+        saveBattery(page);
+        edit(page, "Max trip time");
+        page.getByLabel("Max trip time for Worker (minutes)").fill("0");
+        save(page);
+        assertThat(page.getByRole(AriaRole.ALERT)).hasText("Max trip time must be at least 1 minute.");
+        assertThat(page.getByText("Minimum battery saved. New trips will use it.", new Page.GetByTextOptions().setExact(true))).hasCount(0);
+        org.assertj.core.api.Assertions.assertThat(rules.count()).isEqualTo(2);
+    }
+
+    private void saveBattery(Page page) {
+        edit(page, "Minimum battery");
+        page.getByLabel("Minimum battery (%)").fill("30");
+        save(page);
+        assertThat(page.getByText("Minimum battery saved. New trips will use it.", new Page.GetByTextOptions().setExact(true))).isVisible();
     }
 
     @Test void invalidBatteryCannotBeSavedAndTheDialogCanBeCancelled(Page page) {

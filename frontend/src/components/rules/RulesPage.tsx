@@ -230,7 +230,7 @@ export default function RulesPage() {
           </Card>
         </li>)}
       </ul>
-      <p className="rules-audit">Last changed by {rules.changedBy} at <time dateTime={rules.changedAt}>
+      <p className="rules-audit">Last changed by {rules.changedByName} at <time dateTime={rules.changedAt}>
         {new Date(rules.changedAt).toLocaleString('en-GB')}</time>.</p>
 
       <h2 className="rules-section">Per role</h2>
