@@ -15,6 +15,7 @@ export const PAGES: Page[] = [
   { path: '/metrics', label: 'Metrics', roles: ['CLIENT_MANAGER', 'ADMIN'] },
   { path: '/rules', label: 'Rules', roles: ['CLIENT_MANAGER'] },
   { path: '/users', label: 'Accounts', roles: ['ADMIN'] },
+  { path: '/pricing', label: 'Pricing', roles: ['ADMIN'] },
 ]
 
 /** Browser tab title for a path, from the same page names as the menu. */

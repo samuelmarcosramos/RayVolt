@@ -172,6 +172,7 @@ const flows = [
   { name: 'admin', account: admin, steps: [
     { path: '/metrics', name: 'Metrics' },
     { path: '/users', name: 'Accounts' },
+    { path: '/pricing', name: 'Pricing' },
   ] },
 ];
 
