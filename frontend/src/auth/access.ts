@@ -8,6 +8,7 @@ const ALL: Role[] = ['USER', 'OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER', 'ADMIN'
 export const PAGES: Page[] = [
   { path: '/', label: 'Home', roles: ALL },
   { path: '/trips', label: 'Trips', roles: ['USER'] },
+  { path: '/wallet', label: 'Company card', roles: ['USER'] },
   { path: '/availability', label: 'Find a scooter', roles: ['USER'] },
   { path: '/fleet', label: 'Fleet', roles: ['OPERATOR', 'TECHNICIAN', 'CLIENT_MANAGER'] },
   { path: '/technician/tickets', label: 'Technician tickets', roles: ['TECHNICIAN'] },

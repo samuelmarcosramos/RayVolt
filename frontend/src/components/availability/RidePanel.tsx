@@ -12,7 +12,7 @@ function duration(seconds: number) {
   return `${Math.floor(value / 60)} min ${value % 60} s`
 }
 
-export default function RidePanel({ ride }: { ride: RideState }) {
+export default function RidePanel({ ride, startBlocked = false }: { ride: RideState; startBlocked?: boolean }) {
   const { booking, bookingExpired } = ride
   const [now, setNow] = useState(Date.now)
   const expired = useRef('')
@@ -82,7 +82,7 @@ export default function RidePanel({ ride }: { ride: RideState }) {
     {ride.trip && <section className="ride-card" aria-labelledby="trip-title">
       <div className="ride-card-heading"><div><h2 id="trip-title" ref={tripHeading} tabIndex={-1}>Your trip</h2><p>Scooter #{ride.trip.scooterId}</p></div><div className="ride-clock"><span>Elapsed time</span><strong>{duration(elapsed)}</strong></div></div>
       {!ride.trip.unlockConfirmed && <p role="status">Waiting for the scooter to confirm the unlock…</p>}
-      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed} onClick={ride.requestEnd} pending={ride.busy === 'end'}>End trip</ActionButton>
+      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !ride.trip.unlockConfirmed || remaining === 0 || startBlocked} onClick={ride.requestEnd} pending={ride.busy === 'end'}>End trip</ActionButton>
     </section>}
     {ride.summary && <section className="ride-card" aria-labelledby="trip-summary-title">
       <h2 id="trip-summary-title" ref={summary} tabIndex={-1}>Trip complete</h2>
