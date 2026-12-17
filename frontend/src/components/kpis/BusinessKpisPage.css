@@ -1,0 +1,155 @@
+.kpis-page {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  margin-inline: calc(50% - min(50vw - 1rem, 48rem));
+}
+
+.kpis-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.kpis-header h1 {
+  margin: 0.25rem 0 0.35rem;
+  font-size: clamp(2rem, 4.5vw, 2.75rem);
+}
+
+.kpis-intro {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.kpis-periods {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.kpis-period-btn {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kpis-period-btn:hover {
+  border-color: var(--primary);
+}
+
+.kpis-period-btn[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--bg);
+}
+
+.kpis-period-btn:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kpis-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.kpi-card,
+.kpi-panel {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.kpi-card-label {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.kpi-card-value {
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.kpi-card-detail {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.kpis-panels-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.kpi-panel h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.kpis-chart {
+  height: 17rem;
+  min-width: 0;
+}
+
+.kpis-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.kpis-table th,
+.kpis-table td {
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.kpis-table th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kpis-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.kpis-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.kpis-empty-note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+@media (max-width: 860px) {
+  .kpis-summary-grid,
+  .kpis-panels-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

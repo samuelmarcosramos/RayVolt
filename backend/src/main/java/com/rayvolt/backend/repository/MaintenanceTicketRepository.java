@@ -26,4 +26,7 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
 
     List<MaintenanceTicket> findByAssignedTechnicianIdAndStatusNotOrderBySlaDeadlineAsc(
             Long assignedTechnicianId, MaintenanceTicketStatus status);
+
+    List<MaintenanceTicket> findByStatusAndClosedAtGreaterThanEqual(
+            MaintenanceTicketStatus status, java.time.Instant from);
 }
