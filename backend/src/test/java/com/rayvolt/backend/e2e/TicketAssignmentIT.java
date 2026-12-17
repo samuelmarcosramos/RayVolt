@@ -48,7 +48,7 @@ class TicketAssignmentIT {
         jdbc.sql("DELETE FROM trips").update();
         jdbc.sql("DELETE FROM scooter_state_history").update();
         jdbc.sql("DELETE FROM maintenance_tickets").update();
-        jdbc.sql("DELETE FROM users WHERE email LIKE '%@e2e.valdren.example'").update();
+        jdbc.sql("DELETE FROM users WHERE email LIKE 'pt39-%@e2e.valdren.example'").update();
         jdbc.sql("DELETE FROM scooters").update();
     }
 
