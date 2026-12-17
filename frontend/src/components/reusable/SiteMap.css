@@ -192,3 +192,19 @@
     transform: none;
   }
 }
+
+.speed-zone {
+  fill: var(--orange);
+  fill-opacity: 0.16;
+  stroke: var(--orange);
+  stroke-width: 2;
+}
+
+.site-map .leaflet-tooltip.speed-zone-label {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--orange);
+  border-radius: 0.5rem;
+  box-shadow: none;
+  font-weight: 600;
+}

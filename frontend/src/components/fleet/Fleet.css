@@ -303,3 +303,15 @@
     grid-column: auto;
   }
 }
+
+.ticket-description-count { justify-self: end; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.fleet-management-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.scooter-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; min-width: 14rem; }
+.scooter-management-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.scooter-management-form label { display: grid; gap: 0.375rem; color: var(--text-muted); font-weight: 700; }
+.scooter-history { display: grid; gap: 1rem; padding-left: 1.5rem; max-height: 55vh; overflow-y: auto; }
+.scooter-history li { padding-left: 0.25rem; }
+.scooter-history li > * { display: block; }
+.scooter-history time { color: var(--text-muted); font-size: 0.875rem; }
+
+.fleet .dialog .error-message { color: var(--danger); }

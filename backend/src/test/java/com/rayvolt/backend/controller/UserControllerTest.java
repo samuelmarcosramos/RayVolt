@@ -123,6 +123,26 @@ class UserControllerTest {
     }
 
     @Test
+    @Tag("PT-10")
+    void aNameWithOnlySpacesSaysTheNameIsWrong() throws Exception {
+        mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("\"   \"", "\"rui@valdren.example\"", "\"Initial-pass\"", "\"USER\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("name: must not be blank"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    @Tag("PT-10")
+    void everyWrongFieldIsNamedInTheDetail() throws Exception {
+        mvc.perform(post("/api/users").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("\" \"", "\"not-an-email\"", "\"Initial-pass\"", "\"USER\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("email: must be a well-formed email address; name: must not be blank"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void adminChangesARole() throws Exception {
         when(service.changeRole(7L, Role.OPERATOR)).thenReturn(account(Role.OPERATOR));
         mvc.perform(put("/api/users/7/role").with(as(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON)

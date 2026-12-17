@@ -1,0 +1,14 @@
+{
+  "com.rayvolt.backend.service.BillingServiceTest": [
+    "PT-102"
+  ],
+  "com.rayvolt.backend.controller.BillingControllerTest": [
+    "PT-102"
+  ],
+  "com.rayvolt.backend.repository.BillingRepositoryIT": [
+    "PT-102"
+  ],
+  "com.rayvolt.backend.e2e.RevenuePageIT": [
+    "PT-102"
+  ]
+}

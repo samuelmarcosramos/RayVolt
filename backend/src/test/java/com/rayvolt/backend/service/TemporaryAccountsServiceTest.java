@@ -5,6 +5,7 @@ import com.rayvolt.backend.model.RiderCategory;
 import com.rayvolt.backend.model.Role;
 import com.rayvolt.backend.model.TripRider;
 import com.rayvolt.backend.model.UserAccount;
+import com.rayvolt.backend.repository.DepositAccountRepository;
 import com.rayvolt.backend.repository.TripRiderRepository;
 import com.rayvolt.backend.repository.UserAccountRepository;
 import org.junit.jupiter.api.Tag;
@@ -33,7 +34,7 @@ class TemporaryAccountsServiceTest {
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(4);
     private final TripRiderRepository riders = mock(TripRiderRepository.class);
-    private final UserService service = new UserService(users, riders, passwords,
+    private final UserService service = new UserService(users, riders, mock(DepositAccountRepository.class), passwords,
             Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC));
 
     private void databaseAssignsId(long id) {
