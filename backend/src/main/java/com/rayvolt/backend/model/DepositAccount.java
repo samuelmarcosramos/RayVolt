@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 public class DepositAccount {
     @Id private Long riderId;
     private BigDecimal availableBalance;
+    private String cardToken;
+    private String cardLast4;
 
     protected DepositAccount() { }
 
@@ -22,6 +24,41 @@ public class DepositAccount {
 
     public static DepositAccount fundedSandbox(Long riderId) {
         return new DepositAccount(riderId, new BigDecimal("40.00"));
+    }
+
+    public static DepositAccount empty(Long riderId) {
+        return new DepositAccount(riderId, BigDecimal.ZERO.setScale(2));
+    }
+
+    public void linkCard(String token, String last4) {
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("Sandbox card token is required");
+        }
+        this.cardToken = token;
+        this.cardLast4 = last4;
+    }
+
+    public boolean hasCard() {
+        return cardToken != null && !cardToken.isBlank();
+    }
+
+    public void topUp(BigDecimal amount) {
+        if (!hasCard()) {
+            throw new ConflictException("Link a company card before topping up");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Top-up amount must be positive");
+        }
+        availableBalance = availableBalance.add(amount);
+    }
+
+    public BigDecimal deductUpToBalance(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal deducted = availableBalance.min(amount);
+        availableBalance = availableBalance.subtract(deducted);
+        return deducted;
     }
 
     public void hold(BigDecimal amount) {
@@ -41,5 +78,8 @@ public class DepositAccount {
         availableBalance = availableBalance.add(amount);
     }
 
+    public Long getRiderId() { return riderId; }
     public BigDecimal getAvailableBalance() { return availableBalance; }
+    public String getCardToken() { return cardToken; }
+    public String getCardLast4() { return cardLast4; }
 }

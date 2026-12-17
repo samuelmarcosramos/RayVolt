@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,12 +49,22 @@ public class MaintenanceTicketService {
     private final PaymentGateway payments;
     private final Clock clock;
     private final BusinessEvents events;
+    private final WorkerWalletService wallet;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
             ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
             CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock,
             BusinessEvents events) {
+        this(tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, payments, clock, events, null);
+    }
+
+    @Autowired
+    public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
+            ScooterRepository scooters, HubRepository hubs,
+            ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
+            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock,
+            BusinessEvents events, WorkerWalletService wallet) {
         this.tickets = tickets;
         this.users = users;
         this.scooters = scooters;
@@ -67,6 +78,7 @@ public class MaintenanceTicketService {
         this.payments = payments;
         this.clock = clock;
         this.events = events;
+        this.wallet = wallet;
     }
 
     @Transactional
@@ -197,6 +209,7 @@ public class MaintenanceTicketService {
         Trip trip = damagedTrip(ticket);
         trip.chargeDamage(fee);
         settle(trip);
+        if (wallet != null) wallet.chargeAdditionalPenalty(trip.getRiderId(), trip, fee);
         events.count(BusinessEvents.Event.DAMAGE_CONFIRMED);
         return tickets.save(ticket);
     }

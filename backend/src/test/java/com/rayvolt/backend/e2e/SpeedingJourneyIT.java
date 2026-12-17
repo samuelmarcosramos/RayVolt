@@ -33,10 +33,8 @@ class SpeedingJourneyIT extends RideJourneySupport {
         report(40, 21, 40.6043, -8.7202, PositionStatus.MOVING, false);
         report(60, 0, 40.6108, -8.7175, PositionStatus.AT_HUB, true);
         finish(page);
-        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Trips").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.COLUMNHEADER, new Page.GetByRoleOptions().setName("Speeding charges")))
-                .isVisible();
-        assertThat(page.getByRole(AriaRole.CELL, new Page.GetByRoleOptions()
-                .setName("€2.00 in Production yard, 18.4 km/h (limit 10 km/h)").setExact(true))).isVisible();
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("My trips").setExact(true)).click();
+        assertThat(page.getByRole(AriaRole.ARTICLE).getByRole(AriaRole.LISTITEM))
+                .hasText("Speeding(Production yard, 18.4 km/h (limit 10 km/h))€2.00");
     }
 }

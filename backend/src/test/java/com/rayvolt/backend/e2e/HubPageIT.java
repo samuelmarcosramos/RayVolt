@@ -69,6 +69,7 @@ class HubPageIT {
         E2eLogin.as(page, port, Role.OPERATOR, users, passwords);
         page.navigate("http://localhost:" + port + "/hubs");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add hub")).click();
+        assertThat(page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true))).isFocused();
         page.getByLabel("Name", new Page.GetByLabelOptions().setExact(true)).fill("Double click gate");
         page.getByLabel("Department").fill("Security");
         page.getByLabel("Capacity").fill("3");
