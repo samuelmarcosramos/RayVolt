@@ -123,6 +123,8 @@ public class BusinessKpiService {
         BigDecimal noHubTotal = BigDecimal.ZERO;
         long damageCount = 0;
         BigDecimal damageTotal = BigDecimal.ZERO;
+        long speedingCount = 0;
+        BigDecimal speedingTotal = BigDecimal.ZERO;
 
         for (Trip trip : completedTrips) {
             if (trip.getOvertimeCharge() != null && trip.getOvertimeCharge().signum() > 0) {
@@ -137,12 +139,15 @@ public class BusinessKpiService {
                 damageCount++;
                 damageTotal = damageTotal.add(trip.getDamageCharge());
             }
+            speedingCount += trip.getSpeedingCharges().size();
+            speedingTotal = speedingTotal.add(trip.getSpeedingCharge());
         }
 
         return List.of(
                 new PenaltyKpi("OVERTIME", overtimeCount, overtimeTotal),
                 new PenaltyKpi("NO_HUB", noHubCount, noHubTotal),
-                new PenaltyKpi("DAMAGE", damageCount, damageTotal)
+                new PenaltyKpi("DAMAGE", damageCount, damageTotal),
+                new PenaltyKpi("SPEEDING", speedingCount, speedingTotal)
         );
     }
 

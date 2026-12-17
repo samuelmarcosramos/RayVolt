@@ -19,7 +19,7 @@ export type FleetUsageKpi = {
   usageShare: number
 }
 
-export type PenaltyType = 'OVERTIME' | 'NO_HUB' | 'DAMAGE'
+export type PenaltyType = 'OVERTIME' | 'NO_HUB' | 'DAMAGE' | 'SPEEDING'
 
 export type PenaltyKpi = {
   type: PenaltyType
@@ -44,7 +44,7 @@ export type BusinessKpisResponse = {
 }
 
 const PERIOD_VALUES: BusinessKpisResponse['period'][] = ['TODAY', 'LAST_7_DAYS', 'LAST_30_DAYS']
-const PENALTY_TYPES: PenaltyType[] = ['OVERTIME', 'NO_HUB', 'DAMAGE']
+const PENALTY_TYPES: PenaltyType[] = ['OVERTIME', 'NO_HUB', 'DAMAGE', 'SPEEDING']
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null

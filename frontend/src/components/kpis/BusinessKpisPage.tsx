@@ -18,6 +18,7 @@ const PENALTY_LABELS: Record<PenaltyType, string> = {
   OVERTIME: 'Overtime',
   NO_HUB: 'Outside hub',
   DAMAGE: 'Damage',
+  SPEEDING: 'Speeding',
 }
 
 const currency = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' })

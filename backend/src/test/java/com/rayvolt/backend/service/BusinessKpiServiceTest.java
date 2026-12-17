@@ -9,6 +9,7 @@ import com.rayvolt.backend.model.MaintenanceTicketStatus;
 import com.rayvolt.backend.model.MaintenanceTicketType;
 import com.rayvolt.backend.model.ScooterState;
 import com.rayvolt.backend.model.ScooterStatus;
+import com.rayvolt.backend.model.SpeedZone;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
@@ -43,12 +44,16 @@ class BusinessKpiServiceTest {
         Instant from = KpiPeriod.LAST_7_DAYS.startFrom(now);
 
         Trip tripWithPenalties = endedTrip(1L, Instant.parse("2026-12-11T10:00:00Z"),
-                Instant.parse("2026-12-11T10:25:00Z"), null, 15, new BigDecimal("0.50"));
+                Instant.parse("2026-12-11T10:25:00Z"), null, 15, new BigDecimal("0.50"),
+                new SpeedZone(2L, "Production yard", 40.6043, -8.7202, 120, 10),
+                new SpeedZone(3L, "Loading docks", 40.6020, -8.7135, 110, 15));
         Trip cleanTrip = endedTrip(2L, Instant.parse("2026-12-10T09:00:00Z"),
                 Instant.parse("2026-12-10T09:10:00Z"), 2L, 30, new BigDecimal("0.50"));
+        Trip secondMainGateTrip = endedTrip(1L, Instant.parse("2026-12-11T13:00:00Z"),
+                Instant.parse("2026-12-11T13:10:00Z"), 2L, 30, new BigDecimal("0.50"));
 
         when(trips.findByEndedAtIsNotNullAndEndedAtGreaterThanEqual(from))
-                .thenReturn(List.of(tripWithPenalties, cleanTrip));
+                .thenReturn(List.of(tripWithPenalties, cleanTrip, secondMainGateTrip));
         when(hubs.findAll()).thenReturn(List.of(
                 new Hub(1L, "Main Gate", 10, 40.64, -8.66),
                 new Hub(2L, "Assembly Hall", 10, 40.65, -8.67)
@@ -66,21 +71,24 @@ class BusinessKpiServiceTest {
         BusinessKpisResponse result = service.summarize(KpiPeriod.LAST_7_DAYS);
 
         assertThat(result.period()).isEqualTo(KpiPeriod.LAST_7_DAYS);
-        assertThat(result.totalTrips()).isEqualTo(2);
+        assertThat(result.totalTrips()).isEqualTo(3);
         assertThat(result.tripsPerDay()).hasSize(7);
         assertThat(result.tripsPerDay()).contains(
                 new BusinessKpisResponse.DailyTripCount(LocalDate.of(2026, 12, 10), 1),
-                new BusinessKpisResponse.DailyTripCount(LocalDate.of(2026, 12, 11), 1)
+                new BusinessKpisResponse.DailyTripCount(LocalDate.of(2026, 12, 11), 2)
         );
-        assertThat(result.tripsPerHub()).extracting(BusinessKpisResponse.HubTripCount::hubName)
-                .containsExactly("Assembly Hall", "Main Gate");
+        assertThat(result.tripsPerHub()).containsExactly(
+                new BusinessKpisResponse.HubTripCount(1L, "Main Gate", 2),
+                new BusinessKpisResponse.HubTripCount(2L, "Assembly Hall", 1)
+        );
         assertThat(result.fleetUsage().inUseCount()).isEqualTo(3L);
         assertThat(result.fleetUsage().activeFleetCount()).isEqualTo(12L);
         assertThat(result.fleetUsage().usageShare()).isCloseTo(0.25, offset(0.0001));
         assertThat(result.penalties()).containsExactly(
                 new BusinessKpisResponse.PenaltyKpi("OVERTIME", 1L, new BigDecimal("2.50")),
                 new BusinessKpisResponse.PenaltyKpi("NO_HUB", 1L, new BigDecimal("5.00")),
-                new BusinessKpisResponse.PenaltyKpi("DAMAGE", 0L, BigDecimal.ZERO)
+                new BusinessKpisResponse.PenaltyKpi("DAMAGE", 0L, BigDecimal.ZERO),
+                new BusinessKpisResponse.PenaltyKpi("SPEEDING", 2L, new BigDecimal("4.00"))
         );
         assertThat(result.sla().onTimeCount()).isEqualTo(1L);
         assertThat(result.sla().closedCount()).isEqualTo(2L);
@@ -105,8 +113,11 @@ class BusinessKpiServiceTest {
     }
 
     private Trip endedTrip(Long startHubId, Instant startedAt, Instant endedAt, Long endHubId,
-            int maxMinutes, BigDecimal overtimeRate) {
+            int maxMinutes, BigDecimal overtimeRate, SpeedZone... speedingZones) {
         Trip trip = new Trip(1L, 5L, startedAt, startHubId, 10.0, maxMinutes, overtimeRate);
+        for (SpeedZone zone : speedingZones) {
+            trip.chargeSpeeding(zone, 20, startedAt);
+        }
         ScooterState endState = mock(ScooterState.class);
         when(endState.getOdometerKm()).thenReturn(12.0);
         when(endState.getLat()).thenReturn(40.64);

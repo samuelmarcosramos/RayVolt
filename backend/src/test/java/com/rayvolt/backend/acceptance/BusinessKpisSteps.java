@@ -124,7 +124,8 @@ public class BusinessKpisSteps {
         assertThat(response.penalties()).containsExactly(
                 new BusinessKpisResponse.PenaltyKpi("OVERTIME", 1L, new BigDecimal("1.50")),
                 new BusinessKpisResponse.PenaltyKpi("NO_HUB", 1L, new BigDecimal("5.00")),
-                new BusinessKpisResponse.PenaltyKpi("DAMAGE", 1L, new BigDecimal("12.00"))
+                new BusinessKpisResponse.PenaltyKpi("DAMAGE", 1L, new BigDecimal("12.00")),
+                new BusinessKpisResponse.PenaltyKpi("SPEEDING", 0L, BigDecimal.ZERO)
         );
     }
 

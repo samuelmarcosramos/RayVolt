@@ -93,7 +93,6 @@ class BusinessKpisIT {
                 now.minus(5, ChronoUnit.DAYS), 0, "0.00", "5.00");
 
         // 1 on-time closed ticket today -> 100% SLA
-        // --- ALTERAR APENAS ESTE INSERT ---
         String ticketType = MaintenanceTicketType.values()[0].name();
         jdbc.sql("""
                 INSERT INTO maintenance_tickets
@@ -150,10 +149,11 @@ class BusinessKpisIT {
         jdbc.sql("""
                 INSERT INTO trips (rider_id, scooter_id, started_at, start_hub_id, start_odometer_km,
                                    max_minutes, overtime_rate, ended_at, end_hub_id, km_ridden,
-                                   overtime_minutes, overtime_charge, no_hub_charge, unlock_confirmed)
+                                   overtime_minutes, overtime_charge, no_hub_charge, unlock_confirmed,
+                                   client_price_per_km)
                 VALUES (:rider, :scooter, :started, :startHub, 10.0,
                         15, 0.50, :ended, :endHub, 2.0,
-                        :otMin, CAST(:ot AS NUMERIC), CAST(:nh AS NUMERIC), true)
+                        :otMin, CAST(:ot AS NUMERIC), CAST(:nh AS NUMERIC), true, 0.25)
                 """)
                 .param("rider", riderId).param("scooter", scooterId)
                 .param("started", Timestamp.from(startedAt)).param("startHub", startHubId)

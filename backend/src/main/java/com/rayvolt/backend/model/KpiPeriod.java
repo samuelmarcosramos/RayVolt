@@ -4,7 +4,6 @@ import com.rayvolt.backend.errors.BadRequestException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 public enum KpiPeriod {
@@ -33,23 +32,11 @@ public enum KpiPeriod {
         };
     }
 
-    public int totalDays() {
-        return switch (this) {
-            case TODAY -> 1;
-            case LAST_7_DAYS -> 7;
-            case LAST_30_DAYS -> 30;
-        };
-    }
-
     public LocalDate firstDate(Instant now) {
         return startFrom(now).atZone(ZoneOffset.UTC).toLocalDate();
     }
 
     public LocalDate lastDate(Instant now) {
         return now.atZone(ZoneOffset.UTC).toLocalDate();
-    }
-
-    public long daysBetweenInclusive(Instant now) {
-        return ChronoUnit.DAYS.between(firstDate(now), lastDate(now)) + 1;
     }
 }
