@@ -163,6 +163,8 @@ public class WorkerWalletService {
         return rider;
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(description = "A worker's wallet; amounts in EUR", example = """
+            {"category": "WORKER", "hasCard": true, "cardToken": "sbx_tok_3f9c2a7e1b4d4e6f8a0b2c4d6e8f0a1b", "cardLast4": "4242", "availableBalance": 18.00, "pendingCharge": 0.00}""")
     public record WalletSummary(
             RiderCategory category,
             boolean hasCard,
