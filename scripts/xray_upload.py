@@ -6,8 +6,10 @@ from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 BASE_URL = 'https://xray.cloud.getxray.app/api/v2'
+BATCH_SIZE = 400
 
 
 def post(path, body, content_type, token=None, timeout=120):
@@ -29,6 +31,21 @@ def post(path, body, content_type, token=None, timeout=120):
         raise ValueError(f'Xray {endpoint} failed with HTTP {error.code}. Response body:\n{detail}') from None
 
 
+def split_report(report, size=BATCH_SIZE):
+    batches = []
+    count = 0
+    for suite in ET.parse(report).getroot().iter('testsuite'):
+        cases = len(suite.findall('testcase'))
+        if not batches or count + cases > size:
+            batches.append(ET.Element('testsuites'))
+            count = 0
+        batches[-1].append(suite)
+        count += cases
+    if not batches:
+        raise ValueError('No test suites found in the report')
+    return [ET.tostring(batch, encoding='utf-8', xml_declaration=True) for batch in batches]
+
+
 def upload(report):
     credentials = {key: os.environ.get('XRAY_' + key.upper(), '').strip() for key in ('client_id', 'client_secret')}
     if not all(credentials.values()):
@@ -40,10 +57,14 @@ def upload(report):
     for variable, parameter in [('XRAY_TEST_PLAN_KEY', 'testPlanKey'), ('XRAY_TEST_EXEC_KEY', 'testExecKey')]:
         if os.environ.get(variable):
             query[parameter] = os.environ[variable]
-    result = post('/import/execution/junit?' + urllib.parse.urlencode(query), report.read_bytes(), 'text/xml', token, timeout=600)
-    execution = result.get('testExecIssue', {}).get('key') or result.get('key')
-    if not execution:
-        raise ValueError('Xray response contained no Test Execution key')
+    batches = split_report(report)
+    for number, batch in enumerate(batches, 1):
+        result = post('/import/execution/junit?' + urllib.parse.urlencode(query), batch, 'text/xml', token, timeout=600)
+        execution = result.get('testExecIssue', {}).get('key') or result.get('key')
+        if not execution:
+            raise ValueError('Xray response contained no Test Execution key')
+        query['testExecKey'] = execution
+        print(f'Uploaded batch {number} of {len(batches)} to {execution}', flush=True)
     return execution
 
 

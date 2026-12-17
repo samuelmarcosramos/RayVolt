@@ -14,6 +14,7 @@ import com.rayvolt.backend.repository.MaintenanceTicketRepository;
 import com.rayvolt.backend.repository.ScooterStateRepository;
 import com.rayvolt.backend.repository.TripRepository;
 import com.rayvolt.backend.repository.TripRiderRepository;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -50,6 +51,10 @@ public class TripReadService {
         this.tickets = tickets;
     }
 
+    @Schema(description = "One page of the rider's ended trips, newest first, with itemized charges; hasNext tells if an "
+            + "older page exists. damageStatus is PENDING, CONFIRMED or REJECTED when damage was reported, else null",
+            example = """
+            {"trips": [{"id": 57, "scooterId": 12, "startedAt": "2026-12-10T10:00:00Z", "endedAt": "2026-12-10T10:41:00Z", "startHubId": 1, "startHubName": "Main Gate", "endHubId": 2, "endHubName": "Assembly", "durationMinutes": 41, "kmRidden": 3.4, "totalCharged": 5.00, "damageStatus": null, "charges": [{"reason": "overtime", "amount": 3.00, "detail": "6 min overtime"}, {"reason": "speeding", "amount": 2.00, "detail": "Yard, 22 km/h (limit 15 km/h)"}], "speedingCharges": [{"zoneId": 3, "zoneName": "Yard", "speedKmh": 22.0, "limitKmh": 15, "amount": 2.00, "recordedAt": "2026-12-10T10:20:00Z"}]}], "hasNext": false}""")
     public record History(List<TripHistoryResponse> trips, boolean hasNext) { }
 
     @Transactional(readOnly = true)
