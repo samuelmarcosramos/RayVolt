@@ -49,11 +49,14 @@ class AccessRulesTest {
     @MockitoBean PaymentGateway payments;
     @MockitoBean TripRulesService rules;
     @MockitoBean CategoryRulesService categoryRules;
+    @MockitoBean SpeedZoneService speedZones;
     @MockitoBean BookingService bookings;
     @MockitoBean TripStartService tripStarts;
     @MockitoBean TripReadService tripReads;
     @MockitoBean MaintenanceTicketService tickets;
     @MockitoBean TechMetricsService techMetrics;
+    @MockitoBean WorkerWalletService wallet;
+    @MockitoBean BusinessKpiService businessKpis;
     @MockitoBean ClientPricingService pricing;
     @MockitoBean BillingService billing;
 
@@ -78,6 +81,9 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/trips/1", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/current", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/terms", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/wallet", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/wallet/card", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/wallet/top-up", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/bookings/current", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/bookings", RIDERS),
                 new Endpoint(HttpMethod.DELETE, "/api/bookings/1", RIDERS),
@@ -96,7 +102,10 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/rules/categories", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/max-minutes", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/hours", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/rules/zones", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.PUT, "/api/rules/zones/1/speed-limit", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/types", EnumSet.of(CLIENT_MANAGER)),
+                new Endpoint(HttpMethod.GET, "/api/kpis?period=7d", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", METRICS_READERS),
                 new Endpoint(HttpMethod.GET, "/api/billing/monthly", EnumSet.of(OPERATOR, CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/pricing", ADMINS),

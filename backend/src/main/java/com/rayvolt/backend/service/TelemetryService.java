@@ -29,16 +29,19 @@ public class TelemetryService {
     private final SseService sse;
     private final ScooterLifecycleService lifecycle;
     private final HubRepository hubs;
+    private final SpeedingService speeding;
     private final Timer lag;
 
     public TelemetryService(ScooterRepository scooters, ScooterStateRepository states, Clock clock,
-            SseService sse, ScooterLifecycleService lifecycle, HubRepository hubs, MeterRegistry meters) {
+            SseService sse, ScooterLifecycleService lifecycle, HubRepository hubs, SpeedingService speeding,
+            MeterRegistry meters) {
         this.scooters = scooters;
         this.states = states;
         this.clock = clock;
         this.sse = sse;
         this.lifecycle = lifecycle;
         this.hubs = hubs;
+        this.speeding = speeding;
         this.lag = Timer.builder("rayvolt.telemetry.lag")
                 .serviceLevelObjectives(Duration.ofMillis(100), Duration.ofMillis(250), Duration.ofMillis(500),
                         Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(5), Duration.ofSeconds(10))
@@ -68,6 +71,7 @@ public class TelemetryService {
         states.save(state);
         recordLag(reading.timestamp(), receivedAt);
         Scooter scooter = active.get();
+        speeding.check(scooter, reading);
         if (reading.status() == PositionStatus.AT_HUB) {
             updateHub(scooter, reading.hubId());
         }

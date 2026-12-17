@@ -15,7 +15,9 @@ class TripReadServiceTest {
     private final TripRepository trips = mock(TripRepository.class);
     private final TripRiderRepository riders = mock(TripRiderRepository.class);
     private final ScooterStateRepository states = mock(ScooterStateRepository.class);
-    private final TripReadService service = new TripReadService(trips, riders, states);
+    private final HubRepository hubs = mock(HubRepository.class);
+    private final MaintenanceTicketRepository tickets = mock(MaintenanceTicketRepository.class);
+    private final TripReadService service = new TripReadService(trips, riders, states, hubs, tickets);
     private final Instant now = Instant.parse("2026-11-25T10:00:00Z");
 
     @Test

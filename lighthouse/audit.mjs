@@ -156,6 +156,7 @@ const flows = [
     { path: '/', name: 'Home' },
     { path: '/availability', name: 'Find a scooter' },
     { path: '/trips', name: 'Trips' },
+    { path: '/wallet', name: 'Company card' },
   ] },
   { name: 'operator', role: 'OPERATOR', steps: [
     { path: '/fleet', name: 'Fleet dashboard' },
@@ -169,6 +170,7 @@ const flows = [
   ] },
   { name: 'client-manager', role: 'CLIENT_MANAGER', steps: [
     { path: '/rules', name: 'Rules' },
+    { path: '/kpis', name: 'Business KPIs' },
   ] },
   { name: 'admin', account: admin, steps: [
     { path: '/metrics', name: 'Metrics' },

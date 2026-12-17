@@ -61,6 +61,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/scooters/available").hasRole(rider)
                 .requestMatchers("/api/bookings", "/api/bookings/**").hasRole(rider)
                 .requestMatchers("/api/trips", "/api/trips/**").hasRole(rider)
+                .requestMatchers("/api/wallet", "/api/wallet/**").hasRole(rider)
                 .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets").hasRole(operator)
                 .requestMatchers(HttpMethod.GET, "/api/maintenance-tickets/open",
                         "/api/maintenance-tickets/technicians").hasRole(operator)
@@ -73,6 +74,7 @@ public class SecurityConfig {
                         "/api/maintenance-tickets/*/damage/confirm", "/api/maintenance-tickets/*/damage/reject")
                         .hasRole(Role.TECHNICIAN.name())
                 .requestMatchers("/api/rules", "/api/rules/**").hasRole(Role.CLIENT_MANAGER.name())
+                .requestMatchers("/api/kpis", "/api/kpis/**").hasRole(Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/billing/monthly").hasAnyRole(operator, Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/pricing").hasRole(Role.ADMIN.name())
                 .requestMatchers("/api/metrics/**").hasAnyRole(Role.CLIENT_MANAGER.name(), Role.ADMIN.name())

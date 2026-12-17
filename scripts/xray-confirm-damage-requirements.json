@@ -3,6 +3,7 @@
   "com.rayvolt.backend.e2e.DamageDecisionJourneyIT": ["PT-59"],
   "com.rayvolt.backend.model.MaintenanceTicketDamageTest": ["PT-59"],
   "com.rayvolt.backend.model.TripDamageChargeTest": ["PT-59"],
+  "com.rayvolt.backend.repository.DefaultDamageFeeMigrationIT": ["PT-59"],
   "com.rayvolt.backend.service.ConfirmDamageIT": ["PT-59"],
   "com.rayvolt.backend.service.MaintenanceTicketDamageServiceTest": ["PT-59"]
 }
