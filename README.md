@@ -1,5 +1,7 @@
 # RayVolt
 
+[![CI](https://github.com/samuelmarcosramos/RayVolt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/samuelmarcosramos/RayVolt/actions/workflows/ci.yml)
+
 > Valdren Works gets e-scooters for its workers and guards without owning a fleet: RayVolt supplies, maintains and runs them.
 
 ## Project abstract
@@ -48,9 +50,12 @@ Every member is also a developer.
 
 | What | Link |
 |---|---|
+| Deployed application | Production: <http://deti-tqs-15.ua.pt:3000>, staging: <http://deti-tqs-15.ua.pt:3001> (UA network) |
+| API documentation | Swagger UI: <http://deti-tqs-15.ua.pt:3000/api/docs> (UA network) |
+| Static analysis dashboard | SonarCloud: <https://sonarcloud.io/project/overview?id=samuelmarcosramos_RayVolt> |
+| Observability dashboard | Grafana: <http://deti-tqs-15.ua.pt:3000/grafana/d/rayvolt-slos/rayvolt-slos>, Jaeger: <http://deti-tqs-15.ua.pt:3000/jaeger/> (UA network) |
 | Jira backlog | <https://ua-team-e2msb3m6.atlassian.net/jira/software/projects/PT/boards/2/backlog> |
+| Jira quality dashboard (Xray) | <https://ua-team-e2msb3m6.atlassian.net/jira/dashboards/10001> |
+| CI/CD pipeline | GitHub Actions: <https://github.com/samuelmarcosramos/RayVolt/actions/workflows/ci.yml> |
+| Reports and presentation | [Product Specification](docs/RayVolt-Product-Specification.pdf), [QA Manual](docs/RayVolt-Quality-Manual.pdf), [Presentation](docs/RayVolt-TQS-2026-27-presentation.pdf) |
 | Related repositories | none |
-| API documentation | Swagger UI: `/api/docs` (backend) |
-| Static analysis dashboard | not available yet |
-| Observability dashboard | Grafana: <http://deti-tqs-15.ua.pt:3000/grafana/d/rayvolt-slos/rayvolt-slos> (UA network) |
-| Deployed application | not available yet |
