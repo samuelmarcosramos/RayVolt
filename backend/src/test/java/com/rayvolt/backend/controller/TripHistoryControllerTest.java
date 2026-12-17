@@ -30,7 +30,7 @@ class TripHistoryControllerTest {
         TripHistoryResponse trip = new TripHistoryResponse(
                 3L, 7L, Instant.EPOCH, Instant.EPOCH.plusSeconds(2161), 2L, "North Gate", 2L, "North Gate",
                 36L, 12.5, new BigDecimal("1.00"),"NONE",
-                List.of(new TripChargeDto("overtime", new BigDecimal("1.00"), "2 min overtime")));
+                List.of(new TripChargeDto("overtime", new BigDecimal("1.00"), "2 min overtime")), List.of());
         when(service.history(1L, 0)).thenReturn(new TripReadService.History(List.of(trip), false));
         mvc.perform(get("/api/trips").with(rider("1"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.trips[0].startHubName").value("North Gate"))
