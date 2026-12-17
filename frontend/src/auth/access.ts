@@ -15,6 +15,7 @@ export const PAGES: Page[] = [
   { path: '/hubs', label: 'Hubs', roles: ['OPERATOR'] },
   { path: '/metrics', label: 'Metrics', roles: ['CLIENT_MANAGER', 'ADMIN'] },
   { path: '/rules', label: 'Rules', roles: ['CLIENT_MANAGER'] },
+  { path: '/kpis', label: 'KPIs', roles: ['CLIENT_MANAGER'] },
   { path: '/users', label: 'Accounts', roles: ['ADMIN'] },
   { path: '/revenue', label: 'Revenue', roles: ['OPERATOR'] },
   { path: '/pricing', label: 'Pricing', roles: ['ADMIN'] },

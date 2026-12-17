@@ -40,5 +40,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     @Query("SELECT COALESCE(SUM(t.pendingCharge), 0) FROM Trip t WHERE t.riderId = :riderId AND t.pendingCharge > 0")
     BigDecimal sumPendingChargesByRiderId(Long riderId);
+
+    java.util.List<Trip> findByEndedAtIsNotNullAndEndedAtGreaterThanEqual(java.time.Instant from);
 }
 
