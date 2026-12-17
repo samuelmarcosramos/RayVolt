@@ -75,6 +75,7 @@ public class SecurityConfig {
                         .hasRole(Role.TECHNICIAN.name())
                 .requestMatchers("/api/rules", "/api/rules/**").hasRole(Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/kpis", "/api/kpis/**").hasRole(Role.CLIENT_MANAGER.name())
+                .requestMatchers("/api/billing").hasRole(Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/billing/monthly").hasAnyRole(operator, Role.CLIENT_MANAGER.name())
                 .requestMatchers("/api/pricing").hasRole(Role.ADMIN.name())
                 .requestMatchers("/api/metrics/**").hasAnyRole(Role.CLIENT_MANAGER.name(), Role.ADMIN.name())

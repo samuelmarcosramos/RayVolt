@@ -107,6 +107,7 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.PUT, "/api/rules/categories/WORKER/types", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/kpis?period=7d", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/metrics/tech", METRICS_READERS),
+                new Endpoint(HttpMethod.GET, "/api/billing?month=2026-12", EnumSet.of(CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/billing/monthly", EnumSet.of(OPERATOR, CLIENT_MANAGER)),
                 new Endpoint(HttpMethod.GET, "/api/pricing", ADMINS),
                 new Endpoint(HttpMethod.PUT, "/api/pricing", ADMINS),
