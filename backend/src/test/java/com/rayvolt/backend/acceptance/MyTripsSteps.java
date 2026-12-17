@@ -92,10 +92,11 @@ public class MyTripsSteps {
         jdbc.sql("""
                 INSERT INTO trips (rider_id, scooter_id, started_at, start_hub_id, start_odometer_km,
                                    max_minutes, overtime_rate, ended_at, end_hub_id, km_ridden,
-                                   overtime_minutes, overtime_charge, no_hub_charge, unlock_confirmed)
+                                   overtime_minutes, overtime_charge, no_hub_charge, unlock_confirmed,
+                                   client_price_per_km)
                 VALUES (:rider, :scooter, :started, :startHub, 10.0,
                         30, 0.50, :ended, :endHub, 2.5,
-                        0, 0.00, 0.00, true)
+                        0, 0.00, 0.00, true, 0.25)
                 """)
                 .param("rider", riderAId)
                 .param("scooter", scooterId)
@@ -107,13 +108,14 @@ public class MyTripsSteps {
 
         Instant t2Start = Instant.parse("2026-12-10T10:00:00Z");
         Instant t2End = Instant.parse("2026-12-10T10:22:00Z");
-        jdbc.sql("""
+                jdbc.sql("""
                 INSERT INTO trips (rider_id, scooter_id, started_at, start_hub_id, start_odometer_km,
                                    max_minutes, overtime_rate, ended_at, end_hub_id, km_ridden,
-                                   overtime_minutes, overtime_charge, no_hub_charge, unlock_confirmed)
-                VALUES (:rider, :scooter, :started, :startHub, 12.5,
+                                   overtime_minutes, overtime_charge, no_hub_charge, unlock_confirmed,
+                                   client_price_per_km)
+                VALUES (:rider, :scooter, :started, :startHub, 10.0,
                         15, 0.50, :ended, NULL, 3.8,
-                        2, 1.00, 5.00, true)
+                        2, 1.00, 5.00, true, 0.25)
                 """)
                 .param("rider", riderAId)
                 .param("scooter", scooterId)
@@ -121,6 +123,7 @@ public class MyTripsSteps {
                 .param("startHub", secondHubId)
                 .param("ended", Timestamp.from(t2End))
                 .update();
+
     }
 
     @Given("a rider has no completed trips")

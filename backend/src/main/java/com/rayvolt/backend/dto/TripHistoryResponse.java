@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import com.rayvolt.backend.model.SpeedingCharge;
+
 public record TripHistoryResponse(
         Long id,
         Long scooterId,
@@ -17,6 +19,7 @@ public record TripHistoryResponse(
         double kmRidden,
         BigDecimal totalCharged,
         String damageStatus,
-        List<TripChargeDto> charges
+        List<TripChargeDto> charges,
+        List<SpeedingCharge> speedingCharges
 ) {
 }

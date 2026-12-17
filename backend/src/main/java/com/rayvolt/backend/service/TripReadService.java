@@ -146,7 +146,7 @@ public class TripReadService {
                 kmRidden,
                 trip.getTotalCharge(),
                 damageStatus,
-                List.copyOf(charges));
+                List.copyOf(charges), trip.getSpeedingCharges());
     }
 
     private String hubName(Long hubId, Map<Long, String> hubNames) {
