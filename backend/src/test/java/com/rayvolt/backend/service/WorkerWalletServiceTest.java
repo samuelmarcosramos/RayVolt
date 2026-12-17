@@ -116,4 +116,127 @@ class WorkerWalletServiceTest {
         assertThat(settled.availableBalance()).isEqualByComparingTo("14.00");
         assertThat(settled.pendingCharge()).isEqualByComparingTo("0.00");
     }
+
+    // In order to cover >80% code analysis
+        @Test
+    void summaryHandlesMissingAccountAndNullPending() {
+        when(riders.findById(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));
+        when(accounts.findById(1L)).thenReturn(Optional.empty());
+        when(trips.sumPendingChargesByRiderId(1L)).thenReturn(null);
+
+        WorkerWalletService.WalletSummary result = service.summary(1L);
+        assertThat(result.hasCard()).isFalse();
+        assertThat(result.cardToken()).isNull();
+        assertThat(result.cardLast4()).isNull();
+        assertThat(result.availableBalance()).isEqualByComparingTo("0.00");
+        assertThat(result.pendingCharge()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void summaryThrowsWhenRiderNotFound() {
+        when(riders.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.summary(99L))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("Rider account not found");
+    }
+
+    @Test
+    void topUpRejectsInvalidAmountsAndMissingAccount() {
+        when(riders.findById(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));
+
+        assertThatThrownBy(() -> service.topUp(1L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("greater than 0");
+        assertThatThrownBy(() -> service.topUp(1L, BigDecimal.ZERO))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("greater than 0");
+        assertThatThrownBy(() -> service.topUp(1L, new BigDecimal("10.123")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("at most 2 decimal places");
+
+        when(accounts.findByRiderIdForUpdate(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.topUp(1L, new BigDecimal("10.00")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Link a company card");
+    }
+
+    @Test
+    void topUpStopsSettlingPendingTripsWhenBalanceRunsOut() {
+        when(riders.findById(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));
+        DepositAccount account = DepositAccount.empty(1L);
+        account.linkCard("sbx_tok_abc", "4242");
+        when(accounts.findByRiderIdForUpdate(1L)).thenReturn(Optional.of(account));
+        when(accounts.findById(1L)).thenReturn(Optional.of(account));
+
+        Trip t1 = new Trip(1L, 7L, Instant.parse("2026-12-15T08:00:00Z"), 2L, 10.0, 30, new BigDecimal("0.50"));
+        t1.setPendingCharge(new BigDecimal("15.00"));
+        Trip t2 = new Trip(1L, 7L, Instant.parse("2026-12-15T09:00:00Z"), 2L, 10.0, 30, new BigDecimal("0.50"));
+        t2.setPendingCharge(new BigDecimal("8.00"));
+
+        when(trips.findPendingTripsByRiderIdForUpdate(1L)).thenReturn(List.of(t1, t2));
+        when(trips.sumPendingChargesByRiderId(1L)).thenReturn(new BigDecimal("13.00"));
+
+        WorkerWalletService.WalletSummary result = service.topUp(1L, new BigDecimal("10.00"));
+        assertThat(t1.getPendingCharge()).isEqualByComparingTo("5.00");
+        assertThat(t2.getPendingCharge()).isEqualByComparingTo("8.00");
+        assertThat(result.availableBalance()).isEqualByComparingTo("0.00");
+        assertThat(result.pendingCharge()).isEqualByComparingTo("13.00");
+    }
+
+    @Test
+    void chargePenaltyIgnoresInvalidInputsAndNonWorkers() {
+        Trip trip = new Trip(1L, 7L, Instant.parse("2026-12-15T09:00:00Z"), 2L, 10.0, 30, new BigDecimal("0.50"));
+
+        service.chargePenalty(null, trip, new BigDecimal("5.00"));
+        service.chargePenalty(1L, null, new BigDecimal("5.00"));
+        service.chargePenalty(1L, trip, null);
+        service.chargePenalty(1L, trip, BigDecimal.ZERO);
+
+        when(riders.findById(99L)).thenReturn(Optional.empty());
+        service.chargePenalty(99L, trip, new BigDecimal("5.00"));
+
+        when(riders.findById(2L)).thenReturn(Optional.of(
+                new TripRider(2L, RiderCategory.CONTRACTOR, true, LocalDate.of(2027, 1, 1))));
+        service.chargePenalty(2L, trip, new BigDecimal("5.00"));
+
+        verify(accounts, never()).save(any());
+        verify(trips, never()).save(any());
+    }
+
+    @Test
+    void chargeAdditionalPenaltyDeductsAndAddsRemainderToPending() {
+        Trip trip = new Trip(1L, 7L, Instant.parse("2026-12-15T09:00:00Z"), 2L, 10.0, 30, new BigDecimal("0.50"));
+        trip.setPendingCharge(new BigDecimal("2.00"));
+
+        service.chargeAdditionalPenalty(null, trip, new BigDecimal("5.00"));
+        service.chargeAdditionalPenalty(1L, null, new BigDecimal("5.00"));
+        service.chargeAdditionalPenalty(1L, trip, BigDecimal.ZERO);
+
+        when(riders.findById(2L)).thenReturn(Optional.of(
+                new TripRider(2L, RiderCategory.CONTRACTOR, true, LocalDate.of(2027, 1, 1))));
+        service.chargeAdditionalPenalty(2L, trip, new BigDecimal("5.00"));
+        verify(accounts, never()).save(any());
+
+        when(riders.findById(1L)).thenReturn(Optional.of(new TripRider(1L, RiderCategory.WORKER, true, null)));
+        DepositAccount account = new DepositAccount(1L, new BigDecimal("3.00"));
+        when(accounts.findByRiderIdForUpdate(1L)).thenReturn(Optional.of(account));
+
+        service.chargeAdditionalPenalty(1L, trip, new BigDecimal("10.00"));
+
+        assertThat(account.getAvailableBalance()).isEqualByComparingTo("0.00");
+        assertThat(trip.getPendingCharge()).isEqualByComparingTo("9.00");
+        verify(accounts).save(account);
+        verify(trips).save(trip);
+    }
+
+    @Test
+    void requireNoPendingChargesAllowsNullOrZero() {
+        when(trips.sumPendingChargesByRiderId(1L)).thenReturn(null);
+        service.requireNoPendingCharges(1L);
+
+        when(trips.sumPendingChargesByRiderId(1L)).thenReturn(BigDecimal.ZERO);
+        service.requireNoPendingCharges(1L);
+    }
+
 }
