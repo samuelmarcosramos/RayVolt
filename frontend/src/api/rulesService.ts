@@ -10,13 +10,13 @@ export type RuleValues = {
   speedingFee: number
   depositAmount: number
 }
-export type TripRules = { id: number; values: RuleValues; changedBy: string; changedAt: string }
+export type TripRules = { id: number; values: RuleValues; changedBy: string; changedByName: string; changedAt: string }
 
 function isRules(value: unknown): value is TripRules {
   if (typeof value !== 'object' || value === null) return false
   const rule = value as Partial<TripRules>
   const fields: (keyof RuleValues)[] = ['minimumBattery', 'graceMinutes', 'overtimeRate', 'noHubFee', 'damageFee', 'speedingFee', 'depositAmount']
-  return typeof rule.id === 'number' && typeof rule.changedBy === 'string' && typeof rule.changedAt === 'string'
+  return typeof rule.id === 'number' && typeof rule.changedBy === 'string' && typeof rule.changedByName === 'string' && typeof rule.changedAt === 'string'
     && typeof rule.values === 'object' && rule.values !== null
     && fields.every(key => typeof rule.values?.[key] === 'number' && Number.isFinite(rule.values[key]))
 }
@@ -37,6 +37,7 @@ export async function saveRules(values: RuleValues): Promise<TripRules> {
 
 export type CategoryRules = {
   category: RiderCategory; maxMinutes: number; allowedFrom: string; allowedUntil: string; timeZone: string
+  allowedTypes: string[]
 }
 
 /** Rider roles as the Rules page names them. */
@@ -54,6 +55,7 @@ function isCategoryRules(value: unknown): value is CategoryRules {
     && typeof rules.maxMinutes === 'number' && Number.isInteger(rules.maxMinutes)
     && typeof rules.allowedFrom === 'string' && typeof rules.allowedUntil === 'string'
     && typeof rules.timeZone === 'string'
+    && Array.isArray(rules.allowedTypes) && rules.allowedTypes.every(type => typeof type === 'string')
 }
 
 function isCategoryRulesList(value: unknown): value is CategoryRules[] {
@@ -73,4 +75,10 @@ export function saveMaxMinutes(category: RiderCategory, maxMinutes: number): Pro
 export function saveHours(category: RiderCategory, allowedFrom: string, allowedUntil: string): Promise<CategoryRules> {
   return requestJson(`/api/rules/categories/${category}/hours`, isCategoryRules,
     { method: 'PUT', body: { allowedFrom, allowedUntil } })
+}
+
+/** types are lower case (standard, cargo, patrol), at least one. */
+export function saveTypes(category: RiderCategory, types: string[]): Promise<CategoryRules> {
+  return requestJson(`/api/rules/categories/${category}/types`, isCategoryRules,
+    { method: 'PUT', body: { types } })
 }

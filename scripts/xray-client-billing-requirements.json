@@ -1,0 +1,20 @@
+{
+  "com.rayvolt.backend.service.ClientBillingServiceTest": [
+    "PT-100"
+  ],
+  "com.rayvolt.backend.controller.ClientBillingControllerTest": [
+    "PT-100"
+  ],
+  "com.rayvolt.backend.repository.ClientBillingRepositoryIT": [
+    "PT-100"
+  ],
+  "com.rayvolt.backend.acceptance.ClientBillingAcceptanceIT": [
+    "PT-100"
+  ],
+  "com.rayvolt.backend.e2e.ClientBillingPageIT": [
+    "PT-100"
+  ],
+  "*Client monthly billing*": [
+    "PT-100"
+  ]
+}

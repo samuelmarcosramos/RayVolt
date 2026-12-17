@@ -21,9 +21,19 @@ export type MapScooter = {
   alert: boolean
 }
 
+export type MapZone = {
+  id: number
+  name: string
+  lat: number
+  lon: number
+  radiusMeters: number
+  label: string
+}
+
 type SiteMapProps = {
   hubs: MapHub[]
   scooters?: MapScooter[]
+  zones?: MapZone[]
   selectedHubId: number | null
   onSelect: (hubId: number | null) => void
 }
@@ -58,7 +68,7 @@ function hubZoneClass(hub: MapHub, selected: boolean) {
   return classes.join(' ')
 }
 
-function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps) {
+function SiteMap({ hubs, scooters = [], zones = [], selectedHubId, onSelect }: SiteMapProps) {
   return (
     <div className="site-map" role="group" aria-label="Valdren Works site map">
       <MapContainer
@@ -76,6 +86,18 @@ function SiteMap({ hubs, scooters = [], selectedHubId, onSelect }: SiteMapProps)
         />
         <Polygon positions={[WORLD_RING, SITE_OUTLINE]} interactive={false} className="site-mask" />
         <Polygon positions={SITE_OUTLINE} interactive={false} className="site-outline" />
+        {zones.map((zone) => (
+          <Circle
+            key={`speed-zone-${zone.id}-${zone.label}`}
+            center={[zone.lat, zone.lon]}
+            radius={zone.radiusMeters}
+            className="speed-zone"
+          >
+            <Tooltip permanent direction="center" className="speed-zone-label">
+              {zone.label}
+            </Tooltip>
+          </Circle>
+        ))}
         {hubs.map((hub) => {
           const selected = selectedHubId === hub.id
           return (

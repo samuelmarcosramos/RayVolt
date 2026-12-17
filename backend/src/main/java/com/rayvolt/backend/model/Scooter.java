@@ -1,5 +1,6 @@
 package com.rayvolt.backend.model;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.rayvolt.backend.errors.BadRequestException;
 import com.rayvolt.backend.errors.ConflictException;
 import jakarta.persistence.Entity;
@@ -9,11 +10,16 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.List;
 import java.util.Objects;
 
 @Entity
 @Table(name = "scooters")
+@Schema(description = "A scooter of the fleet with its type, home hub and state", example = """
+        {"id": 12, "type": "Standard", "hubId": 1, "status": "AVAILABLE"}""")
 public class Scooter {
+    public static final List<String> TYPES = List.of("standard", "cargo", "patrol");
+
     public static final int MINIMUM_BATTERY_PERCENT = 10;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

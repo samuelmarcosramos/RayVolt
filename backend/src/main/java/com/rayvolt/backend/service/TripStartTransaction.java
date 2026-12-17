@@ -1,11 +1,11 @@
 package com.rayvolt.backend.service;
 
-import com.rayvolt.backend.model.DepositHold;
 import com.rayvolt.backend.errors.*;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
 import java.time.Instant;
 
@@ -22,11 +22,21 @@ public class TripStartTransaction {
     private final SseService sse;
     private final Clock clock;
     private final TripRulesService rules;
+    private final BusinessEvents events;
+    private final WorkerWalletService wallet;
 
     public TripStartTransaction(TripRepository trips, TripRiderRepository riders, TripPolicyRepository policies,
             TripBookingRepository bookings, ScooterRepository scooters, ScooterStateRepository states,
             ScooterLifecycleService lifecycle, PaymentGateway deposits,
-            SseService sse, Clock clock, TripRulesService rules) {
+            SseService sse, Clock clock, TripRulesService rules, BusinessEvents events) {
+        this(trips, riders, policies, bookings, scooters, states, lifecycle, deposits, sse, clock, rules, events, null);
+    }
+
+    @Autowired
+    public TripStartTransaction(TripRepository trips, TripRiderRepository riders, TripPolicyRepository policies,
+            TripBookingRepository bookings, ScooterRepository scooters, ScooterStateRepository states,
+            ScooterLifecycleService lifecycle, PaymentGateway deposits,
+            SseService sse, Clock clock, TripRulesService rules, BusinessEvents events, WorkerWalletService wallet) {
         this.trips = trips;
         this.riders = riders;
         this.policies = policies;
@@ -38,6 +48,8 @@ public class TripStartTransaction {
         this.sse = sse;
         this.clock = clock;
         this.rules = rules;
+        this.events = events;
+        this.wallet = wallet;
     }
 
     @Transactional
@@ -49,6 +61,9 @@ public class TripStartTransaction {
         TripRules snapshot = rules.current();
         Instant now = clock.instant();
         rider.requireActive(now.atZone(policy.zone()).toLocalDate());
+        if (wallet != null) {
+            wallet.requireNoPendingCharges(riderId);
+        }
         if (trips.existsByRiderIdAndEndedAtIsNull(riderId)) {
             throw new ConflictException("Rider already has an active trip");
         }
@@ -95,6 +110,7 @@ public class TripStartTransaction {
     public Trip confirm(Long id) {
         Trip trip = trips.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Trip not found"));
         trip.confirmUnlock();
+        events.count(BusinessEvents.Event.TRIP_STARTED);
         return trips.save(trip);
     }
 

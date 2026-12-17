@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useRide } from './useRide'
 import RidePanel from './RidePanel'
 import ActionButton from '../reusable/ActionButton'
@@ -7,9 +7,11 @@ import { getAvailableScooters, type AvailableScooter } from '../../api/availabil
 import { getHubs, type Hub } from '../../api/hubService'
 import { batteryColor } from '../../utils/fleet'
 import SiteMap, { type MapHub } from '../reusable/SiteMap'
+import { SCOOTER_TYPES } from '../../utils/scooterTypes'
+import { getWallet, type WalletSummary } from '../../api/walletService'
 import './ScooterAvailabilityPage.css'
 
-const TYPE_FILTERS = ['All', 'Standard', 'Cargo', 'Patrol']
+const currency = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' })
 
 function isOfType(scooter: AvailableScooter, type: string) {
   return type === 'All' || scooter.type.toLowerCase() === type.toLowerCase()
@@ -18,10 +20,17 @@ function isOfType(scooter: AvailableScooter, type: string) {
 function ScooterAvailabilityPage() {
   const [hubs, setHubs] = useState<Hub[]>([])
   const [scooters, setScooters] = useState<AvailableScooter[]>([])
+  const [wallet, setWallet] = useState<WalletSummary | null>(null)
   const [loadError, setLoadError] = useState(false)
   const ride = useRide()
   const [parameters, setParameters] = useSearchParams()
-  const selectedType = parameters.get('type') || 'All'
+  const allowedTypes = ride.terms?.allowedTypes
+  const typeFilters = useMemo(() => {
+    const types = allowedTypes ? SCOOTER_TYPES.filter((type) => allowedTypes.includes(type.toLowerCase())) : SCOOTER_TYPES
+    return types.length > 1 ? ['All', ...types] : [...types]
+  }, [allowedTypes])
+  const requestedType = parameters.get('type') || 'All'
+  const selectedType = typeFilters.includes(requestedType) ? requestedType : typeFilters[0]
   const hubParameter = parameters.get('hub')
   const selectedHubId = hubParameter ? Number(hubParameter) : null
   const [retry, setRetry] = useState(0)
@@ -39,13 +48,14 @@ function ScooterAvailabilityPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([getHubs(controller.signal), getAvailableScooters(controller.signal)])
-      .then(([loadedHubs, loadedScooters]) => {
+    Promise.all([getHubs(controller.signal), getAvailableScooters(controller.signal), getWallet(controller.signal).catch(() => null)])
+      .then(([loadedHubs, loadedScooters, loadedWallet]) => {
         if (controller.signal.aborted) return
         setLoadError(false)
         setLoading(false)
         setHubs(loadedHubs)
         setScooters(loadedScooters)
+        setWallet(loadedWallet)
       })
       .catch(() => {
         if (!controller.signal.aborted) { setLoadError(true); setLoading(false) }
@@ -53,7 +63,8 @@ function ScooterAvailabilityPage() {
     return () => controller.abort()
   }, [ride.revision, retry])
 
-  useEffect(() => { document.title = 'Find your ride | RayVolt' }, [])
+  const pendingCharge = wallet?.pendingCharge ?? 0
+  const hasPendingCharge = pendingCharge > 0
 
   const scootersOfType = useMemo(
     () => scooters.filter((scooter) => isOfType(scooter, selectedType)),
@@ -124,7 +135,7 @@ function ScooterAvailabilityPage() {
                       <ActionButton disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip || loadError}
                         aria-label={`Book scooter #${scooter.id}`} pending={ride.busy === 'book'}
                         onClick={() => { void ride.book(scooter.id) }}>Book</ActionButton>
-                      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip || loadError}
+                      <ActionButton emphasis="primary" disabled={ride.session !== 'ready' || !!ride.busy || !!ride.booking || !!ride.trip || loadError || hasPendingCharge}
                         aria-label={`Start trip on scooter #${scooter.id}`} pending={ride.busy === 'start'}
                         onClick={() => ride.requestStart(scooter.id)}>Start trip</ActionButton>
                     </div>
@@ -135,9 +146,9 @@ function ScooterAvailabilityPage() {
           )}
         </>
       )}
-      <p className="ride-panel-note">
-        Only scooters with at least 10% battery are shown.
-      </p>
+      {ride.terms && <p className="ride-panel-note">
+        Only scooters with at least {ride.terms.minimumBattery}% battery are shown.
+      </p>}
     </aside>
   )
 
@@ -151,7 +162,7 @@ function ScooterAvailabilityPage() {
         </div>
 
         <div className="ride-filters" role="group" aria-label="Filter by scooter type">
-          {TYPE_FILTERS.map((type) => (
+          {typeFilters.map((type) => (
             <button
               key={type}
               type="button"
@@ -166,7 +177,14 @@ function ScooterAvailabilityPage() {
         </div>
       </header>
 
-      <RidePanel ride={ride} />
+      {hasPendingCharge && (
+        <p className="error-message" role="alert" data-testid="pending-charge-banner">
+          Pending penalty charge: {currency.format(pendingCharge)}. You cannot start a new trip until it is paid.{' '}
+          <Link to="/wallet">Top up company card</Link>
+        </p>
+      )}
+
+      <RidePanel ride={ride} startBlocked={hasPendingCharge} />
       {loading && <p role="status">Loading hubs and scooters...</p>}
       {loadError && (
         <p className="error-message" role="alert">

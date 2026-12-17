@@ -53,7 +53,7 @@ public class SecurityConfig {
         // Riders are USER accounts: the rider endpoints look up the trip_riders row with the user's id.
         String rider = Role.USER.name();
         rules.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                .requestMatchers("/api/health", "/api/docs", "/api/docs/**").permitAll()
+                .requestMatchers("/api/health", "/api/docs", "/api/docs/**", "/api/swagger-ui/**").permitAll()
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/users", "/api/users/**").hasRole(Role.ADMIN.name())
                 .requestMatchers(HttpMethod.GET, "/api/hubs", "/api/hubs/*").authenticated()
@@ -61,6 +61,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/scooters/available").hasRole(rider)
                 .requestMatchers("/api/bookings", "/api/bookings/**").hasRole(rider)
                 .requestMatchers("/api/trips", "/api/trips/**").hasRole(rider)
+                .requestMatchers("/api/wallet", "/api/wallet/**").hasRole(rider)
                 .requestMatchers(HttpMethod.POST, "/api/maintenance-tickets").hasRole(operator)
                 .requestMatchers(HttpMethod.GET, "/api/maintenance-tickets/open",
                         "/api/maintenance-tickets/technicians").hasRole(operator)
@@ -73,7 +74,11 @@ public class SecurityConfig {
                         "/api/maintenance-tickets/*/damage/confirm", "/api/maintenance-tickets/*/damage/reject")
                         .hasRole(Role.TECHNICIAN.name())
                 .requestMatchers("/api/rules", "/api/rules/**").hasRole(Role.CLIENT_MANAGER.name())
-                .requestMatchers("/api/metrics/**").hasRole(Role.ADMIN.name())
+                .requestMatchers("/api/kpis", "/api/kpis/**").hasRole(Role.CLIENT_MANAGER.name())
+                .requestMatchers("/api/billing").hasRole(Role.CLIENT_MANAGER.name())
+                .requestMatchers("/api/billing/monthly").hasAnyRole(operator, Role.CLIENT_MANAGER.name())
+                .requestMatchers("/api/pricing").hasRole(Role.ADMIN.name())
+                .requestMatchers("/api/metrics/**").hasAnyRole(Role.CLIENT_MANAGER.name(), Role.ADMIN.name())
                 .requestMatchers(HttpMethod.GET, "/api/scooters", "/api/scooters/**").hasAnyRole(fleetReaders)
                 .requestMatchers("/api/scooters", "/api/scooters/**").hasRole(operator)
                 // New endpoints need login until a rule above names their roles.

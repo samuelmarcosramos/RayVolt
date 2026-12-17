@@ -22,20 +22,21 @@ import java.util.stream.Stream;
 
 @Service
 public class FleetService {
-    private static final Set<String> SCOOTER_TYPES = Set.of("standard", "cargo", "patrol");
     private static final Logger LOG = LoggerFactory.getLogger(FleetService.class);
     private final ScooterRepository scooters;
     private final HubRepository hubs;
     private final ScooterGateway gateway;
+    private final SseService sse;
 
     private final ScooterLifecycleService lifecycle;
 
     public FleetService(ScooterRepository scooters, HubRepository hubs, ScooterGateway gateway,
-            ScooterLifecycleService lifecycle) {
+            ScooterLifecycleService lifecycle, SseService sse) {
         this.scooters = scooters;
         this.hubs = hubs;
         this.gateway = gateway;
         this.lifecycle = lifecycle;
+        this.sse = sse;
     }
 
     public List<Scooter> list() {
@@ -54,7 +55,7 @@ public class FleetService {
             throw new BadRequestException("Scooter type must not be blank");
         }
         String normalizedType = type == null ? null : type.strip();
-        if (normalizedType != null && !SCOOTER_TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
+        if (normalizedType != null && !Scooter.TYPES.contains(normalizedType.toLowerCase(Locale.ROOT))) {
             throw new BadRequestException("Unsupported scooter type");
         }
         return scooters.findAvailable(hubId, normalizedType == null ? "" : normalizedType, minimumBattery);
@@ -70,6 +71,7 @@ public class FleetService {
         requireSpace(lockHubs(hubId).getFirst());
         Scooter saved = scooters.save(scooter);
         lifecycle.recordChange(null, saved, StateChangeCause.OPERATOR);
+        afterCommit(() -> sse.publish(saved.getId()));
         afterCommit(() -> gateway.registerScooter(saved.getId(), saved.getHubId()));
         return saved;
     }
@@ -83,7 +85,9 @@ public class FleetService {
             requireSpace(locked.stream().filter(hub -> hub.getId().equals(hubId)).findFirst().orElseThrow());
         }
         scooter.edit(type, hubId);
-        return scooters.save(scooter);
+        Scooter saved = scooters.save(scooter);
+        afterCommit(() -> sse.publish(saved.getId()));
+        return saved;
     }
 
     @Transactional
@@ -102,6 +106,7 @@ public class FleetService {
     @Transactional
     public Scooter changeStatus(Long id, ScooterStatus target, StateChangeCause cause) {
         Scooter saved = lifecycle.changeStatus(id, target, cause);
+        afterCommit(() -> sse.publish(saved.getId()));
         if (target == ScooterStatus.RETIRED) {
             afterCommit(() -> gateway.retireScooter(saved.getId(), saved.getHubId()));
         }

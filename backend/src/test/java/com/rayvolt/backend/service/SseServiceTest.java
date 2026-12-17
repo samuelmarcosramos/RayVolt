@@ -68,6 +68,16 @@ class SseServiceTest {
     }
 
     @Test
+    @Tag("PT-32")
+    void managementCanPublishRetirementEvenThoughItIsHiddenFromTheSnapshot() {
+        Scooter retired = new Scooter(3L, "Patrol", 1L, ScooterStatus.RETIRED);
+        when(scooters.findById(3L)).thenReturn(Optional.of(retired));
+        SseService publisher = spy(service);
+        publisher.publish(3L);
+        verify(publisher).publish(retired, null);
+    }
+
+    @Test
     void finishedListenerIsForgotten() {
         service.subscribe().complete();
         service.publish(new Scooter(1L, "Standard", 1L, ScooterStatus.AVAILABLE), null);

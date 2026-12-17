@@ -1,0 +1,11 @@
+.billing-page > p { color: var(--text-muted); }
+.billing-month { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+.billing-month input { padding: 0.65rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); color: var(--text); font: inherit; color-scheme: inherit; }
+.billing-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.billing-table-scroll { overflow-x: auto; }
+.billing-page table { width: 100%; border-collapse: collapse; }
+.billing-page caption { text-align: left; font-weight: 700; font-size: 1.15rem; padding-bottom: 1rem; }
+.billing-page th, .billing-page td { padding: 0.8rem; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+.billing-page th:first-child { text-align: left; }
+.billing-page thead th { color: var(--text-muted); }
+.billing-page tfoot { font-weight: 700; }

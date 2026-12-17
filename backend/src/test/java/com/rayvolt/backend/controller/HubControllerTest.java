@@ -73,4 +73,32 @@ class HubControllerTest {
         }
         verifyNoInteractions(service);
     }
+
+    @Test
+    void aNameWithOnlySpacesSaysTheNameIsWrong() throws Exception {
+        String blankName = body.replace("\"name\":\"Gate\"", "\"name\":\"   \"");
+        mvc.perform(post("/api/hubs").contentType("application/json").content(blankName))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Hub name and department must contain 1 to 120 characters"));
+        mvc.perform(put("/api/hubs/1").contentType("application/json").content(blankName))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Hub name and department must contain 1 to 120 characters"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void aCapacityTooBigForANumberSaysTheCapacityIsWrong() throws Exception {
+        String hugeCapacity = body.replace("\"capacity\":2", "\"capacity\":99999999999");
+        mvc.perform(post("/api/hubs").contentType("application/json").content(hugeCapacity))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("capacity: the value is not valid"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void aBodyThatIsNotJsonIsStillMalformed() throws Exception {
+        mvc.perform(post("/api/hubs").contentType("application/json").content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Request body is missing or malformed."));
+    }
 }

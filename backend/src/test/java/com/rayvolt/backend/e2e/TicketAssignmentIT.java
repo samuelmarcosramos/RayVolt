@@ -25,7 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.web.resources.static-locations=file:../frontend/dist/")
 @UsePlaywright(FleetDashboardIT.NoAnimations.class)
-@Tag("PT-39")
+@Tag("PT-39") @Tag("PT-84")
 class TicketAssignmentIT {
 
     private static final Path FRONTEND_BUILD = Path.of("../frontend/dist/index.html");
@@ -90,7 +90,7 @@ class TicketAssignmentIT {
     @Test
     void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
         Long scooter = addScooterAtMainGate();
-        addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician");
+        addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician Error");
         openFleet(page, scooter);
         showView(page, "Tickets");
         Long ticketId = createTicket(page, scooter, "Synthetic maintenance issue");
@@ -100,7 +100,7 @@ class TicketAssignmentIT {
                         .setContentType("application/json")
                         .setBody("{\"detail\":\"Synthetic assignment rejected by backend\"}")));
 
-        E2eSelect.choose(page, "Technician for ticket #" + ticketId, "Synthetic Technician");
+        E2eSelect.choose(page, "Technician for ticket #" + ticketId, "Synthetic Technician Error");
         assign(page, ticketId);
 
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Synthetic assignment rejected by backend");

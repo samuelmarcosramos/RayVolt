@@ -1,5 +1,6 @@
 package com.rayvolt.backend.service;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.rayvolt.backend.errors.ConflictException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
@@ -29,6 +30,7 @@ import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,11 +49,23 @@ public class MaintenanceTicketService {
     private final TripRepository trips;
     private final PaymentGateway payments;
     private final Clock clock;
+    private final BusinessEvents events;
+    private final WorkerWalletService wallet;
 
     public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
             ScooterRepository scooters, HubRepository hubs,
             ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
-            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock) {
+            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock,
+            BusinessEvents events) {
+        this(tickets, users, scooters, hubs, states, bookings, fleet, sse, commands, trips, payments, clock, events, null);
+    }
+
+    @Autowired
+    public MaintenanceTicketService(MaintenanceTicketRepository tickets, UserAccountRepository users,
+            ScooterRepository scooters, HubRepository hubs,
+            ScooterStateRepository states, BookingService bookings, FleetService fleet, SseService sse,
+            CommandService commands, TripRepository trips, PaymentGateway payments, Clock clock,
+            BusinessEvents events, WorkerWalletService wallet) {
         this.tickets = tickets;
         this.users = users;
         this.scooters = scooters;
@@ -64,6 +78,8 @@ public class MaintenanceTicketService {
         this.trips = trips;
         this.payments = payments;
         this.clock = clock;
+        this.events = events;
+        this.wallet = wallet;
     }
 
     @Transactional
@@ -110,6 +126,7 @@ public class MaintenanceTicketService {
                 LOG.warn("Could not publish maintenance ticket scooter state: {}", exception.getMessage());
             }
         });
+        events.count(BusinessEvents.Event.TICKET_OPENED);
         return ticket;
     }
 
@@ -183,6 +200,7 @@ public class MaintenanceTicketService {
         if (ticket.isFaultRelated() || (state != null && state.isFault())) {
             AfterCommit.run(() -> clearFault(scooterId));
         }
+        events.count(BusinessEvents.Event.TICKET_CLOSED);
         return closed;
     }
 
@@ -192,6 +210,8 @@ public class MaintenanceTicketService {
         Trip trip = damagedTrip(ticket);
         trip.chargeDamage(fee);
         settle(trip);
+        if (wallet != null) wallet.chargeAdditionalPenalty(trip.getRiderId(), trip, fee);
+        events.count(BusinessEvents.Event.DAMAGE_CONFIRMED);
         return tickets.save(ticket);
     }
 
@@ -263,9 +283,13 @@ public class MaintenanceTicketService {
         });
     }
 
+    @Schema(description = "A technician account to assign tickets to", example = """
+            {"id": 6, "displayName": "Rui Lopes"}""")
     public record TechnicianOption(Long id, String displayName) {
     }
 
+    @Schema(description = "A ticket of the logged-in technician with its scooter and hub", example = """
+            {"id": 31, "scooterId": 12, "scooterType": "Standard", "hubName": "North Gate", "type": "REPAIR", "priority": "HIGH", "slaDeadline": "2026-12-10T13:15:00Z", "status": "OPEN", "description": "Rear brake is loose", "assignedTechnicianId": 6}""")
     public record TechnicianTicket(Long id, Long scooterId, String scooterType, String hubName,
             MaintenanceTicketType type, MaintenanceTicketPriority priority, Instant slaDeadline,
             MaintenanceTicketStatus status, String description, Long assignedTechnicianId, DamageStatus damageStatus,
