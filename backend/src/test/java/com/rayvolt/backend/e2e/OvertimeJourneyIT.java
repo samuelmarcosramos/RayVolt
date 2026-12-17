@@ -38,12 +38,14 @@ class OvertimeJourneyIT extends RideJourneySupport {
         jdbc.sql("UPDATE scooter_state SET reading_at = :now WHERE scooter_id = :id")
                 .param("now", NOW.plusSeconds(seconds)).param("id", scooterId).update();
         finish(page);
-        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Trips").setExact(true)).click();
-        assertThat(page.getByRole(AriaRole.TABLE)).containsText(minutes + " min");
-        assertThat(page.getByRole(AriaRole.TABLE)).containsText(charge);
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("My trips").setExact(true)).click();
+        Locator trip = page.locator(".trip-card").first();
+        String overtime = minutes == 0 ? "No charges applied" : minutes + " min overtime";
+        assertThat(trip).containsText(overtime);
+        assertThat(trip).containsText(charge);
         page.reload();
-        assertThat(page.getByRole(AriaRole.TABLE)).containsText(minutes + " min");
-        assertThat(page.getByRole(AriaRole.TABLE)).containsText(charge);
+        assertThat(page.locator(".trip-card").first()).containsText(overtime);
+        assertThat(page.locator(".trip-card").first()).containsText(charge);
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Next").setExact(true))).isDisabled();
     }
 
@@ -53,11 +55,11 @@ class OvertimeJourneyIT extends RideJourneySupport {
         open(page);
         page.route("**/api/trips?page=0", route -> route.fulfill(new Route.FulfillOptions()
                 .setStatus(503).setContentType("application/problem+json").setBody("{}")));
-        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Trips").setExact(true)).click();
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("My trips").setExact(true)).click();
         assertThat(page.getByRole(AriaRole.ALERT)).containsText("Trips could not be loaded");
         page.unroute("**/api/trips?page=0");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Try again")).click();
-        assertThat(page.getByText("No completed trips.")).isVisible();
+        assertThat(page.getByText("No trips yet", new Page.GetByTextOptions().setExact(true))).isVisible();
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Previous").setExact(true))).isDisabled();
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Next").setExact(true))).isDisabled();
     }

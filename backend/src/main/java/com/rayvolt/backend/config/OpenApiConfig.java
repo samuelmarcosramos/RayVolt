@@ -45,6 +45,8 @@ public class OpenApiConfig {
                         tag("tickets", "Maintenance tickets of operators and technicians"),
                         tag("rules", "Trip rules and rider category rules, for client managers"),
                         tag("metrics", "Tech metrics against the SLOs, for admins"),
+                        tag("kpis", "Business KPIs, for client managers"),
+                        tag("wallet", "Company card and sandbox balance of workers"),
                         tag("billing", "Monthly revenue and the client price per km"),
                         tag("health", "Liveness check")))
                 .components(new Components()

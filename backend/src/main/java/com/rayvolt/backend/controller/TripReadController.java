@@ -24,9 +24,10 @@ public class TripReadController {
 
     @GetMapping
     @Operation(summary = "Read the authenticated rider's completed trips",
-            description = "Newest first, 20 per page (zero-based). Includes saved overtime minutes and charges. "
+            description = "Newest first, 20 per page (zero-based). Includes distance, duration, start and end hubs "
+                    + "and the itemized saved charges (overtime, no hub, speeding, damage). "
                     + "Riders (USER) only. Returns 400 for a negative page, 401 without login and 403 for non-riders.")
-    @ApiResponse(responseCode = "200", description = "One page of ended trips")
+    @ApiResponse(responseCode = "200", description = "One page of ended trips (an empty list when there are none)")
     @ApiResponse(responseCode = "400", description = "Page must be zero or greater")
     @ApiResponse(responseCode = "403", description = SecurityConfig.ACCESS_DENIED)
     public TripReadService.History history(
@@ -34,7 +35,6 @@ public class TripReadController {
             @RequestParam(defaultValue = "0") int page, Principal principal) {
         return service.history(UserIdentity.requireId(principal), page);
     }
-
     @GetMapping("/{id}")
     @Operation(summary = "Read the rider's trip outcome", description = "Riders (USER) only. Returns only the "
             + "authenticated rider's own trip, including its saved summary after an uncertain end response. Returns "

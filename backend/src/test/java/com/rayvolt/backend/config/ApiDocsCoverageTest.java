@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ApiDocsCoverageTest {
     private static final Set<String> AREAS = Set.of("auth", "users", "hubs", "scooters", "bookings", "trips",
-            "tickets", "rules", "metrics", "billing", "health");
+            "tickets", "rules", "metrics", "billing", "kpis", "wallet", "health");
     /** Open to everyone in SecurityConfig.accessRules. */
     private static final Set<String> PUBLIC = Set.of("POST /api/auth/login", "GET /api/health");
     /** Any logged-in account may call these, so they never answer 403. */

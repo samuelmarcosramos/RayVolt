@@ -44,6 +44,7 @@ public class Trip {
     private BigDecimal overtimeCharge;
     private BigDecimal noHubCharge;
     private BigDecimal damageCharge;
+    private BigDecimal pendingCharge = BigDecimal.ZERO;
     private BigDecimal clientPricePerKm;
     @Embedded private DepositSettlement depositSettlement;
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
@@ -177,6 +178,13 @@ public class Trip {
         depositSettlement = settlement;
     }
 
+    public void setPendingCharge(BigDecimal pendingCharge) {
+        if (pendingCharge == null || pendingCharge.signum() < 0) {
+            throw new IllegalArgumentException("Pending charge must not be negative");
+        }
+        this.pendingCharge = pendingCharge.setScale(2);
+    }
+
     public DepositSettlement getDepositSettlement() { return depositSettlement; }
     public BigDecimal getTotalCharge() {
         if (endedAt == null) return BigDecimal.ZERO;
@@ -200,6 +208,7 @@ public class Trip {
     public BigDecimal getOvertimeCharge() { return overtimeCharge; }
     public BigDecimal getNoHubCharge() { return noHubCharge; }
     public BigDecimal getDamageCharge() { return damageCharge; }
+    public BigDecimal getPendingCharge() { return pendingCharge == null ? BigDecimal.ZERO : pendingCharge; }
     public List<SpeedingCharge> getSpeedingCharges() { return List.copyOf(speedingCharges); }
 
     /** Sum of the speeding fees of this trip. */

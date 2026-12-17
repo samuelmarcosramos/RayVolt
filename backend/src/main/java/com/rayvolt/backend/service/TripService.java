@@ -5,6 +5,7 @@ import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
@@ -22,11 +23,20 @@ public class TripService {
     private final PaymentGateway deposits;
     private final ClientPricingService pricing;
     private final BusinessEvents events;
+    private final WorkerWalletService wallet;
 
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle,
             SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits,
             ClientPricingService pricing, BusinessEvents events) {
+        this(trips, scooters, states, hubs, lifecycle, sse, tickets, clock, deposits, pricing, events, null);
+    }
+
+    @Autowired
+    public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
+            HubRepository hubs, ScooterLifecycleService lifecycle,
+            SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits,
+            ClientPricingService pricing, BusinessEvents events, WorkerWalletService wallet) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
@@ -38,6 +48,7 @@ public class TripService {
         this.deposits = deposits;
         this.pricing = pricing;
         this.events = events;
+        this.wallet = wallet;
     }
 
     @Transactional
@@ -90,6 +101,7 @@ public class TripService {
         var clientRate = pricing.lockedRate();
         trip.end(clock.instant(), state, hubId, clientRate);
         if (settleDeposit) trip.settleDeposit(deposits.settle(id, trip.getTotalCharge()));
+        if (wallet != null) wallet.chargePenalty(trip.getRiderId(), trip, trip.getTotalCharge());
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);
