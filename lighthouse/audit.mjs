@@ -171,6 +171,7 @@ const flows = [
   { name: 'client-manager', role: 'CLIENT_MANAGER', steps: [
     { path: '/rules', name: 'Rules' },
     { path: '/kpis', name: 'Business KPIs' },
+    { path: '/billing', name: 'Billing' },
   ] },
   { name: 'admin', account: admin, steps: [
     { path: '/metrics', name: 'Metrics' },
