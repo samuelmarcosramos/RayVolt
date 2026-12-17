@@ -54,7 +54,7 @@ public class CompanyCardWalletSteps {
     private Long scooterId;
     private Exception lastError;
 
-    @Before("@PT-56")
+    @Before(value = "@PT-56", order = 20000)
     public void cleanState() {
         lastError = null;
         for (String table : List.of("deposit_holds", "deposit_accounts", "trip_bookings", "trips", "trip_riders",

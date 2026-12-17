@@ -209,6 +209,7 @@ public class MaintenanceTicketService {
         Trip trip = damagedTrip(ticket);
         trip.chargeDamage(fee);
         settle(trip);
+        if (wallet != null) wallet.chargeAdditionalPenalty(trip.getRiderId(), trip, fee);
         events.count(BusinessEvents.Event.DAMAGE_CONFIRMED);
         return tickets.save(ticket);
     }

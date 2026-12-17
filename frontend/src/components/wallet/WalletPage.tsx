@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getWallet, linkCompanyCard, topUpWallet, type WalletSummary } from '../../api/walletService'
+import { formProblem } from '../../utils/formCheck'
 import ActionButton from '../reusable/ActionButton'
 import './WalletPage.css'
 
@@ -41,9 +42,11 @@ export default function WalletPage() {
   async function handleLinkCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (linkingCard) return
+    setCardMessage('')
+    const problem = formProblem(event.currentTarget)
+    if (problem) { setCardError(problem); return }
     setLinkingCard(true)
     setCardError('')
-    setCardMessage('')
     try {
       const updated = await linkCompanyCard(cardNumber, expiry, cvc)
       setWallet(updated)
@@ -61,14 +64,12 @@ export default function WalletPage() {
   async function handleTopUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (toppingUp) return
+    setTopUpMessage('')
+    const problem = formProblem(event.currentTarget)
+    if (problem) { setTopUpError(problem); return }
     const parsed = Number(amount)
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setTopUpError('Enter a positive amount to top up.')
-      return
-    }
     setToppingUp(true)
     setTopUpError('')
-    setTopUpMessage('')
     try {
       const updated = await topUpWallet(parsed)
       setWallet(updated)
@@ -131,7 +132,7 @@ export default function WalletPage() {
           </div>
 
           <div className="wallet-forms-grid">
-            <form className="wallet-form" onSubmit={(e) => { void handleLinkCard(e) }} aria-labelledby="link-card-heading">
+            <form className="wallet-form" onSubmit={(e) => { void handleLinkCard(e) }} aria-labelledby="link-card-heading" noValidate>
               <h2 id="link-card-heading">{wallet.hasCard ? 'Replace company card' : 'Link company card'}</h2>
               <p className="wallet-muted">
                 Sandbox test cards: <code>4242 4242 4242 4242</code> (valid) or <code>4000 0000 0000 0002</code> (refused). Only the sandbox token is stored.
@@ -191,7 +192,7 @@ export default function WalletPage() {
               </ActionButton>
             </form>
 
-            <form className="wallet-form" onSubmit={(e) => { void handleTopUp(e) }} aria-labelledby="top-up-heading">
+            <form className="wallet-form" onSubmit={(e) => { void handleTopUp(e) }} aria-labelledby="top-up-heading" noValidate>
               <h2 id="top-up-heading">Top up balance</h2>
               <p className="wallet-muted">Add sandbox funds to your linked company card. Any pending penalties are paid automatically.</p>
 

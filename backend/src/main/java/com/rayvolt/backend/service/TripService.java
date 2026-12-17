@@ -5,7 +5,6 @@ import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.model.*;
 import com.rayvolt.backend.repository.*;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +25,7 @@ public class TripService {
     private final BusinessEvents events;
     private final WorkerWalletService wallet;
 
-        public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
+    public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle,
             SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits,
             ClientPricingService pricing, BusinessEvents events) {
@@ -51,7 +50,6 @@ public class TripService {
         this.events = events;
         this.wallet = wallet;
     }
-
 
     @Transactional
     public Trip endForRider(Long id, Long riderId) {
@@ -103,6 +101,7 @@ public class TripService {
         var clientRate = pricing.lockedRate();
         trip.end(clock.instant(), state, hubId, clientRate);
         if (settleDeposit) trip.settleDeposit(deposits.settle(id, trip.getTotalCharge()));
+        if (wallet != null) wallet.chargePenalty(trip.getRiderId(), trip, trip.getTotalCharge());
         lifecycle.changeStatus(scooter.getId(), state.isFault() ? ScooterStatus.MAINTENANCE
                 : ScooterStatus.AVAILABLE, state.isFault() ? StateChangeCause.TELEMETRY : StateChangeCause.USER);
         Trip saved = trips.save(trip);
