@@ -4,6 +4,7 @@ import com.rayvolt.backend.dto.TripChargeDto;
 import com.rayvolt.backend.dto.TripHistoryResponse;
 import com.rayvolt.backend.model.Hub;
 import com.rayvolt.backend.model.ScooterState;
+import com.rayvolt.backend.model.SpeedZone;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
@@ -46,6 +47,7 @@ class TripHistoryServiceTest {
         when(endState.getOdometerKm()).thenReturn(54.2);
         when(endState.getLat()).thenReturn(40.64);
         when(endState.getLon()).thenReturn(-8.66);
+        trip.chargeSpeeding(new SpeedZone(2L, "Production yard", 40.6043, -8.7202, 120, 10), 18.4, now.plusSeconds(60));
         trip.end(now.plusSeconds(17 * 60), endState, null);
         ReflectionTestUtils.setField(trip, "damageCharge", new BigDecimal("10.00"));
 
@@ -66,10 +68,11 @@ class TripHistoryServiceTest {
         assertThat(item.durationMinutes()).isEqualTo(17L);
         assertThat(item.kmRidden()).isCloseTo(4.2, org.assertj.core.data.Offset.offset(0.001));
         assertThat(item.damageStatus()).isEqualTo("CONFIRMED");
-        assertThat(item.totalCharged()).isEqualByComparingTo("16.00");
+        assertThat(item.totalCharged()).isEqualByComparingTo("18.00");
         assertThat(item.charges()).containsExactly(
                 new TripChargeDto("overtime", new BigDecimal("1.00"), "2 min overtime"),
                 new TripChargeDto("no hub", new BigDecimal("5.00"), "Ended outside hub"),
+                new TripChargeDto("speeding", new BigDecimal("2.00"), "Production yard, 18.4 km/h (limit 10 km/h)"),
                 new TripChargeDto("damage", new BigDecimal("10.00"), "Confirmed damage fee"));
         assertThatThrownBy(() -> service.history(1L, -1))
                 .isInstanceOf(com.rayvolt.backend.errors.BadRequestException.class);

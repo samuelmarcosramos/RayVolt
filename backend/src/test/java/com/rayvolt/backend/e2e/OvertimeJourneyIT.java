@@ -40,10 +40,11 @@ class OvertimeJourneyIT extends RideJourneySupport {
         finish(page);
         page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("My trips").setExact(true)).click();
         Locator trip = page.locator(".trip-card").first();
-        assertThat(trip).containsText(minutes + " min");
+        String overtime = minutes == 0 ? "No charges applied" : minutes + " min overtime";
+        assertThat(trip).containsText(overtime);
         assertThat(trip).containsText(charge);
         page.reload();
-        assertThat(page.locator(".trip-card").first()).containsText(minutes + " min");
+        assertThat(page.locator(".trip-card").first()).containsText(overtime);
         assertThat(page.locator(".trip-card").first()).containsText(charge);
         assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Next").setExact(true))).isDisabled();
     }

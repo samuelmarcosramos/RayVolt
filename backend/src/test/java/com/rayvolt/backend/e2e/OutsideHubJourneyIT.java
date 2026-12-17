@@ -60,7 +60,7 @@ class OutsideHubJourneyIT extends RideJourneySupport {
             org.assertj.core.api.Assertions.assertThat(operator.evaluate("() => window.pt58Document")).isEqualTo(true);
             page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("My trips").setExact(true)).click();
             Locator trip = page.locator(".trip-card").first();
-            assertThat(trip).containsText("No hub");
+            assertThat(trip).containsText(position == PositionStatus.AT_HUB ? "No charges applied" : "No hub");
             assertThat(trip).containsText(charge);
             page.reload();
             assertThat(page.locator(".trip-card").first()).containsText(charge);
