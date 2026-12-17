@@ -148,11 +148,13 @@ public class BusinessKpisSteps {
             String damageCharge) {
         jdbc.sql("""
                 INSERT INTO trips (rider_id, scooter_id, started_at, start_hub_id, start_odometer_km,
-                                   max_minutes, overtime_rate, ended_at, end_hub_id, km_ridden,
-                                   overtime_minutes, overtime_charge, no_hub_charge, damage_charge, unlock_confirmed)
+                   max_minutes, overtime_rate, ended_at, end_hub_id, km_ridden,
+                   overtime_minutes, overtime_charge, no_hub_charge, damage_charge,
+                   unlock_confirmed, client_price_per_km)
                 VALUES (:rider, :scooter, :started, :startHub, 10.0,
                         15, 0.50, :ended, :endHub, 2.0,
-                        :otMin, CAST(:ot AS NUMERIC), CAST(:nh AS NUMERIC), CAST(:dmg AS NUMERIC), true)
+                        :otMin, CAST(:otCharge AS NUMERIC), CAST(:noHubCharge AS NUMERIC), CAST(:damageCharge AS NUMERIC),
+                        true, 0.25)
                 """)
                 .param("rider", riderId)
                 .param("scooter", scooterId)
