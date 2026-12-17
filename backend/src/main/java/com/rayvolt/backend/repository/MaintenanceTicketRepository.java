@@ -13,6 +13,9 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
     @Query("SELECT t.scooterId FROM MaintenanceTicket t WHERE t.id = :id")
     Optional<Long> findScooterIdById(Long id);
 
+    @Query("SELECT t.tripId, t.damageStatus FROM MaintenanceTicket t WHERE t.tripId IN :tripIds AND t.damageStatus IS NOT NULL")
+    List<Object[]> findDamageStatusesByTripIds(java.util.Collection<Long> tripIds);
+    
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM MaintenanceTicket t WHERE t.id = :id")
     Optional<MaintenanceTicket> findByIdForUpdate(Long id);
