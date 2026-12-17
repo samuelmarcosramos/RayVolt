@@ -26,7 +26,7 @@ class RoleMenusIT {
 
     @ParameterizedTest(name = "{0} sees {1}")
     @CsvSource(delimiter = ';', value = {
-            "USER;           Home,Trips,Find a scooter;  /fleet",
+            "USER;           Home,My trips,Company card,Find a scooter;  /fleet",
             "OPERATOR;       Home,Fleet,Hubs,Revenue;      /availability",
             "TECHNICIAN;     Home,Fleet,Technician tickets; /hubs",
             "CLIENT_MANAGER; Home,Fleet,Metrics,Rules,KPIs; /hubs",

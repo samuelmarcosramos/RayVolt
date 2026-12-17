@@ -96,12 +96,12 @@ Feature: Hold and settle sandbox deposits for contractors and visitors
     When the deposit journey starts
     And the deposit journey ends after 600 seconds outside with damage false
     Then the journey ends with no deposit settlement
-    And the sandbox available balance is "40.00" EUR
+    And the sandbox available balance is "<balance>" EUR
 
     Examples:
-      | category       |
-      | WORKER         |
-      | SECURITY_GUARD |
+      | category       | balance |
+      | WORKER         | 35.00   |
+      | SECURITY_GUARD | 40.00   |
 
   Scenario: A damage report keeps the deposit held for the technician
     Given a deposit journey for a VISITOR with sandbox balance "40.00"

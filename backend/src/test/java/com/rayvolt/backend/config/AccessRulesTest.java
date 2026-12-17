@@ -55,6 +55,7 @@ class AccessRulesTest {
     @MockitoBean TripReadService tripReads;
     @MockitoBean MaintenanceTicketService tickets;
     @MockitoBean TechMetricsService techMetrics;
+    @MockitoBean WorkerWalletService wallet;
     @MockitoBean BusinessKpiService businessKpis;
     @MockitoBean ClientPricingService pricing;
     @MockitoBean BillingService billing;
@@ -80,6 +81,9 @@ class AccessRulesTest {
                 new Endpoint(HttpMethod.GET, "/api/trips/1", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/current", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/trips/terms", RIDERS),
+                new Endpoint(HttpMethod.GET, "/api/wallet", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/wallet/card", RIDERS),
+                new Endpoint(HttpMethod.POST, "/api/wallet/top-up", RIDERS),
                 new Endpoint(HttpMethod.GET, "/api/bookings/current", RIDERS),
                 new Endpoint(HttpMethod.POST, "/api/bookings", RIDERS),
                 new Endpoint(HttpMethod.DELETE, "/api/bookings/1", RIDERS),

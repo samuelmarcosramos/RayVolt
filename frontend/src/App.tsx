@@ -14,6 +14,7 @@ import TechMetricsPage from './components/metrics/TechMetricsPage'
 import UsersPage from './components/users/UsersPage'
 import TripsPage from './components/trips/TripsPage'
 import RulesPage from './components/rules/RulesPage'
+import WalletPage from './components/wallet/WalletPage'
 import BusinessKpisPage from './components/kpis/BusinessKpisPage'
 import RevenuePage from './components/revenue/RevenuePage'
 import PricingPage from './components/pricing/PricingPage'
@@ -32,6 +33,7 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/availability" element={<RequireRole roles={rolesFor('/availability')}><ScooterAvailabilityPage /></RequireRole>} />
             <Route path="/trips" element={<RequireRole roles={rolesFor('/trips')}><TripsPage /></RequireRole>} />
+            <Route path="/wallet" element={<RequireRole roles={rolesFor('/wallet')}><WalletPage /></RequireRole>} />
             <Route path="/fleet" element={<RequireRole roles={rolesFor('/fleet')}><FleetPage /></RequireRole>} />
             <Route path="/technician/tickets" element={<RequireRole roles={rolesFor('/technician/tickets')}><TechnicianTicketsPage /></RequireRole>} />
             <Route path="/hubs" element={<RequireRole roles={rolesFor('/hubs')}><HubsPage /></RequireRole>} />

@@ -7,6 +7,7 @@ import com.rayvolt.backend.errors.ForbiddenException;
 import com.rayvolt.backend.errors.NotFoundException;
 import com.rayvolt.backend.model.Hub;
 import com.rayvolt.backend.model.ScooterState;
+import com.rayvolt.backend.model.SpeedingCharge;
 import com.rayvolt.backend.model.Trip;
 import com.rayvolt.backend.repository.HubRepository;
 import com.rayvolt.backend.repository.MaintenanceTicketRepository;
@@ -115,6 +116,11 @@ public class TripReadService {
             charges.add(new TripChargeDto("no hub", noHub, "Ended outside hub"));
         }
 
+        for (SpeedingCharge speeding : trip.getSpeedingCharges()) {
+            String speed = BigDecimal.valueOf(speeding.getSpeedKmh()).stripTrailingZeros().toPlainString();
+            charges.add(new TripChargeDto("speeding", speeding.getAmount(), speeding.getZoneName() + ", "
+                    + speed + " km/h (limit " + speeding.getLimitKmh() + " km/h)"));
+        }
 
         BigDecimal damage = trip.getDamageCharge();
         if (damage != null && damage.signum() > 0) {
