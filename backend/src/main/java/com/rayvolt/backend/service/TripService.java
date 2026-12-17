@@ -26,19 +26,18 @@ public class TripService {
     private final BusinessEvents events;
     private final WorkerWalletService wallet;
 
-    public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
+        public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle,
             SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits,
-            BusinessEvents events) {
-        this(trips, scooters, states, hubs, lifecycle, sse, tickets, clock, deposits, events, null);
+            ClientPricingService pricing, BusinessEvents events) {
+        this(trips, scooters, states, hubs, lifecycle, sse, tickets, clock, deposits, pricing, events, null);
     }
 
     @Autowired
     public TripService(TripRepository trips, ScooterRepository scooters, ScooterStateRepository states,
             HubRepository hubs, ScooterLifecycleService lifecycle,
             SseService sse, MaintenanceTicketService tickets, Clock clock, PaymentGateway deposits,
-            BusinessEvents events, WorkerWalletService wallet) {
-            ClientPricingService pricing, BusinessEvents events) {
+            ClientPricingService pricing, BusinessEvents events, WorkerWalletService wallet) {
         this.trips = trips;
         this.scooters = scooters;
         this.states = states;
@@ -52,6 +51,7 @@ public class TripService {
         this.events = events;
         this.wallet = wallet;
     }
+
 
     @Transactional
     public Trip endForRider(Long id, Long riderId) {
