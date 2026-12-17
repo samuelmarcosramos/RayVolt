@@ -7,12 +7,12 @@ Feature: Client monthly billing
 
   Scenario: Current month totals and reconciled breakdowns
     When the client manager reads current billing
-    Then the bill for "2026-12" is 6.55 km and 0.96 EUR
+    Then the billing trips add 6.55 km and 0.96 EUR to the bill for "2026-12"
     And every billing breakdown sums to its monthly total
 
   Scenario: Select a past month
     When the client manager selects billing month "2026-11"
-    Then the bill for "2026-11" is 4 km and 1.20 EUR
+    Then the billing trips add 4 km and 1.20 EUR to the bill for "2026-11"
 
   Scenario: Months without completed trips
     When the client manager selects billing month "2024-02"
