@@ -153,7 +153,7 @@ public class BusinessKpisSteps {
                    unlock_confirmed, client_price_per_km)
                 VALUES (:rider, :scooter, :started, :startHub, 10.0,
                         15, 0.50, :ended, :endHub, 2.0,
-                        :otMin, CAST(:otCharge AS NUMERIC), CAST(:noHubCharge AS NUMERIC), CAST(:damageCharge AS NUMERIC),
+                        :otMin, CAST(:ot AS NUMERIC), CAST(:nh AS NUMERIC), CAST(:dmg AS NUMERIC),
                         true, 0.25)
                 """)
                 .param("rider", riderId)
