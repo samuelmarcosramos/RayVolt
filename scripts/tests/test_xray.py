@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 from scripts.xray_report import load_mappings, merge_reports
-from scripts.xray_upload import post, upload
+from scripts.xray_upload import post, split_report, upload
 
 
 class XrayReportsTest(unittest.TestCase):
@@ -87,13 +87,47 @@ class XrayReportsTest(unittest.TestCase):
     def test_upload_authenticates_and_sends_report_with_plan(self, post):
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / 'results.xml'
-            report.write_text('<testsuites/>')
+            report.write_text('<testsuites><testsuite name="Hubs"><testcase name="add"/></testsuite></testsuites>')
             self.assertEqual(upload(report), 'PT-501')
         auth, request = post.call_args_list
         self.assertEqual(request.kwargs, {'timeout': 600})
         self.assertEqual(auth.args[0], '/authenticate')
         self.assertEqual(json.loads(auth.args[1]), {'client_id': 'synthetic-id', 'client_secret': 'synthetic-secret'})
-        self.assertEqual(request.args, ('/import/execution/junit?projectKey=PT&testPlanKey=PT-500', b'<testsuites/>', 'text/xml', 'synthetic-token'))
+        path, body, content_type, token = request.args
+        self.assertEqual((path, content_type, token),
+                         ('/import/execution/junit?projectKey=PT&testPlanKey=PT-500', 'text/xml', 'synthetic-token'))
+        self.assertEqual([case.get('name') for case in ET.fromstring(body).iter('testcase')], ['add'])
+
+    def write_report(self, directory, sizes):
+        report = Path(directory) / 'results.xml'
+        report.write_text('<testsuites>' + ''.join(
+            f'<testsuite name="S{suite}">' + ''.join(f'<testcase name="S{suite}-{case}"/>' for case in range(size))
+            + '</testsuite>' for suite, size in enumerate(sizes)) + '</testsuites>')
+        return report
+
+    def test_split_keeps_every_test_once_and_suites_whole(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = self.write_report(directory, [2, 2, 1, 6, 1])
+            batches = [ET.fromstring(batch) for batch in split_report(report, size=4)]
+            expected = [case.get('name') for case in ET.parse(report).iter('testcase')]
+        self.assertEqual([[suite.get('name') for suite in batch] for batch in batches],
+                         [['S0', 'S1'], ['S2'], ['S3'], ['S4']])
+        self.assertEqual([case.get('name') for batch in batches for case in batch.iter('testcase')], expected)
+
+    def test_split_refuses_a_report_without_suites(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, 'No test suites'):
+                split_report(self.write_report(directory, []))
+
+    @patch.dict(os.environ, {'XRAY_CLIENT_ID': 'synthetic-id', 'XRAY_CLIENT_SECRET': 'synthetic-secret',
+                             'XRAY_TEST_PLAN_KEY': 'PT-500'}, clear=True)
+    @patch('scripts.xray_upload.post', side_effect=['synthetic-token', {'key': 'PT-501'}, {'key': 'PT-501'}])
+    def test_later_batches_join_the_first_execution(self, post):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(upload(self.write_report(directory, [300, 300])), 'PT-501')
+        self.assertEqual([call.args[0] for call in post.call_args_list[1:]],
+                         ['/import/execution/junit?projectKey=PT&testPlanKey=PT-500',
+                          '/import/execution/junit?projectKey=PT&testPlanKey=PT-500&testExecKey=PT-501'])
 
 
 if __name__ == '__main__':

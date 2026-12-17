@@ -13,16 +13,20 @@ not an Atlassian API token. Do not put credentials in files, logs or comments.
 The workflow archives backend Surefire/Failsafe, Playwright Failsafe and simulator
 pytest JUnit reports. The final `xray` job waits for all three producers and the
 `xray-tools` tests, merges their XML with `scripts/xray_report.py`, then invokes
-`scripts/xray_upload.py` once. Authentication uses the Cloud REST v2 endpoint;
-one JUnit import creates one Test Execution per workflow run. Retrying the upload
-job can create another execution, so check Xray before retrying a network timeout.
+`scripts/xray_upload.py` once. Authentication uses the Cloud REST v2 endpoint.
+The report is uploaded in batches of about 400 tests, because Xray's server closes
+requests after about 180 seconds (HTTP 504). Test suites are never split. The first
+batch creates the Test Execution and the others join it through `testExecKey`, so
+each workflow run still has one Test Execution. If a batch fails, the job fails and
+the execution keeps only the batches uploaded before it. Retrying the upload job
+creates another execution, so check Xray before retrying.
 
 Uploads run on pushes to dev/main and on workflow_dispatch. Ordinary pull requests
 run tests and archive reports without using Xray credentials or creating executions.
 The e2e job runs for the same upload events. Once the workflow is on the default
 branch, use Actions → CI → Run workflow for a manual check.
 
-The importer waits up to ten minutes for Xray to create/update automated Tests;
+The importer waits up to ten minutes per batch for Xray to create/update automated Tests;
 the reporting job is limited to fifteen minutes. HTTP failures include the response
 body in the log, with credentials redacted. A client timeout can occur after Xray
 has created an execution: inspect Jira before retrying to avoid duplicate runs.
@@ -78,6 +82,7 @@ environment variables for authorized manual use; CI creates a new execution.
 
 - Skipped upload: ordinary PRs do not upload; use a supported push or manual run.
 - HTTP 401/403: verify Xray credentials and account permissions.
+- HTTP 504: a batch took too long; lower `BATCH_SIZE` in `scripts/xray_upload.py`.
 - HTTP 400: verify PT issue types and required Jira fields.
 - Missing coverage: inspect the merged testcase requirements and Xray requirement types.
 - Missing reports: inspect the producer's test and artifact steps.
