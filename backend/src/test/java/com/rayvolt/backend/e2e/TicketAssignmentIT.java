@@ -90,7 +90,7 @@ class TicketAssignmentIT {
     @Test
     void operatorSeesBackendDetailWhenTicketAssignmentFails(Page page) {
         Long scooter = addScooterAtMainGate();
-        addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Error Technician");
+        addUserAccount("pt39-error-technician@e2e.valdren.example", Role.TECHNICIAN, "Synthetic Technician Error");
         openFleet(page, scooter);
         showView(page, "Tickets");
         Long ticketId = createTicket(page, scooter, "Synthetic maintenance issue");
@@ -100,7 +100,7 @@ class TicketAssignmentIT {
                         .setContentType("application/json")
                         .setBody("{\"detail\":\"Synthetic assignment rejected by backend\"}")));
 
-        E2eSelect.choose(page, "Technician for ticket #" + ticketId, "Synthetic Error Technician");
+        E2eSelect.choose(page, "Technician for ticket #" + ticketId, "Synthetic Technician Error");
         assign(page, ticketId);
 
         assertThat(page.getByRole(AriaRole.ALERT)).hasText("Synthetic assignment rejected by backend");
